@@ -1,0 +1,148 @@
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+
+sealed partial class Flick
+{
+    Settings options=Settings.Load();
+    readonly Radar radar=new Radar();
+    readonly Toast toast=new Toast();
+    readonly Preview preview=new Preview();
+    readonly ToolStripMenuItem[] choices=new ToolStripMenuItem[3];
+    Profile active;
+    Rectangle area;
+    bool studio,dragging;
+    Point initial;
+    int began,undoTime,fade;
+    IntPtr undoWindow;
+    bool Pill {get{return options.Display==Mode.Floating || !anywhere.Checked;}}
+    void Save()
+    {
+        options.Close=close.Checked;options.Wheel=wheel.Checked;options.Anywhere=anywhere.Checked;
+        try{options.Save();}catch(Exception ex){tray.ShowBalloonTip(4000,"Cannot save settings",ex.Message,ToolTipIcon.Warning);}
+    }
+    void SelectMode(Mode m)
+    {
+        options.Display=m;
+        for(int i=0;i<3;i++)choices[i].Checked=i==(int)m;
+        if(m!=Mode.Floating)anywhere.Checked=true;
+        CancelGesture();Save();
+    }
+    void OpenStudio()
+    {
+        if(studio)return;
+        studio=true;StopHook();CancelGesture();Hide();
+        try{
+            var copy=new Settings{Display=options.Display};
+            for(int i=0;i<3;i++){
+                var p=options.Profiles[i];
+                copy.Profiles[i]=new Profile(p.App,p.Enabled,String.Join("|",p.Map));
+            }
+            using(var form=new Studio(copy)){
+                form.ShowDialog();
+                if(form.Saved){options.Profiles=copy.Profiles;SelectMode(copy.Display);}
+            }
+        }finally{studio=false;checkedWindow=IntPtr.Zero;}
+    }
+    void Setup()
+    {
+        var mode=new ToolStripMenuItem("Display");
+        menu.Items.Add(mode);
+        foreach(Mode m in Enum.GetValues(typeof(Mode))){
+            Mode selected=m;
+            var item=new ToolStripMenuItem(m.ToString());
+            choices[(int)m]=item;item.Checked=options.Display==m;
+            item.Click+=delegate{SelectMode(selected);};mode.DropDownItems.Add(item);
+        }
+        var trails=Toggle("Fading trails",options.Trails);
+        trails.CheckedChanged+=delegate{options.Trails=trails.Checked;Save();};
+        var tabs=Toggle("Live tab preview",options.Preview);
+        tabs.CheckedChanged+=delegate{options.Preview=tabs.Checked;Save();};
+        var undo=Toggle("Undo notification",options.Undo);
+        undo.CheckedChanged+=delegate{options.Undo=undo.Checked;Save();};
+        anywhere.CheckedChanged+=delegate{
+            if(!anywhere.Checked)SelectMode(Mode.Floating);
+            Save();
+        };
+        close.CheckedChanged+=delegate{Save();};wheel.CheckedChanged+=delegate{Save();};
+        toast.Click+=delegate{
+            toast.Hide();
+            if(target==undoWindow && unchecked((uint)(Environment.TickCount-undoTime))<4500)Run(Command.Restore);
+        };
+    }
+    void ResetVisuals()
+    {
+        radar.Hide();radar.Points.Clear();preview.Clear();toast.Hide();dragging=false;fade=0;
+    }
+    void Feedback(Command c)
+    {
+        if(c==Command.Close && options.Undo && options.Display!=Mode.Invisible &&
+           active.App=="brave" && active.Map[3]=="Ctrl+W" && active.Map[2]=="Ctrl+Shift+T"){
+            undoWindow=target;undoTime=Environment.TickCount;
+            toast.Bounds=new Rectangle(area.Left+(area.Width-206)/2,area.Bottom-76,206,44);toast.Show();
+        }
+        if((c==Command.Previous || c==Command.Next) && options.Display!=Mode.Invisible && options.Preview && active.App=="brave" && chord!=null)
+            preview.RefreshTab(target,area,scale);
+    }
+    void DrawGesture()
+    {
+        if(toast.Visible && unchecked((uint)(Environment.TickCount-undoTime))>4500)toast.Hide();
+        if(preview.Visible){
+            if(chord==null)preview.Clear();else preview.RefreshTab(target,area,scale);
+        }
+        if(options.Display==Mode.Invisible)return;
+        if(chord==null || !chord.Plain){
+            if(radar.Visible){
+                radar.Ring=false;
+                if(radar.Points.Count<2 || ++fade>5){radar.Hide();radar.Points.Clear();}
+                else{radar.Points.RemoveRange(0,Math.Max(1,radar.Points.Count/3));radar.Invalidate();}
+            }
+            return;
+        }
+        var p=Cursor.Position;
+        if(!Inside(p)){radar.Hide();return;}
+        if(!radar.Visible){
+            radar.Points.Clear();radar.Profile=active;radar.Zoom=Math.Min(scale,Math.Min(area.Width,area.Height)/320f);
+            int size=Math.Min((int)(550*scale),Math.Min(area.Width,area.Height));
+            radar.Bounds=new Rectangle(Math.Max(area.Left,Math.Min(area.Right-size,origin.X-size/2)),Math.Max(area.Top,Math.Min(area.Bottom-size,origin.Y-size/2)),size,size);
+            int r=(int)(158*radar.Zoom);
+            radar.Center=new Point(Math.Max(r,Math.Min(size-r,origin.X-radar.Left)),Math.Max(r,Math.Min(size-r,origin.Y-radar.Top)));
+            radar.Points.Add(new Point(origin.X-radar.Left,origin.Y-radar.Top));
+        }
+        int dx=p.X-origin.X,dy=p.Y-origin.Y;
+        radar.Ring=unchecked((uint)(Environment.TickCount-began))>=230;
+        radar.Selection=Gestures.Direction(dx,dy,(int)(56*scale));
+        if(options.Trails && (Math.Abs(dx)+Math.Abs(dy)>6)){
+            var next=new Point(p.X-radar.Left,p.Y-radar.Top);
+            if(next!=radar.Points[radar.Points.Count-1])radar.Points.Add(next);
+            if(radar.Points.Count>14)radar.Points.RemoveAt(0);
+        }
+        if(!radar.Visible && (radar.Ring || radar.Points.Count>1))radar.Show();
+        if(radar.Visible)radar.Invalidate();
+    }
+    Rectangle Docked()
+    {
+        int w=(int)(20*scale),len=Math.Min((int)(104*scale),Math.Min(area.Width,area.Height)/2);
+        bool side=options.Edge<2;
+        int x=side?(options.Edge==0?area.Left:area.Right-w):area.Left+(area.Width-len)*options.Offset/1000;
+        int y=!side?(options.Edge==2?area.Top:area.Bottom-w):area.Top+(area.Height-len)*options.Offset/1000;
+        return new Rectangle(x,y,side?w:len,side?len:w);
+    }
+    void Snap(Point p)
+    {
+        int[] distance={Math.Abs(p.X-area.Left),Math.Abs(area.Right-p.X),Math.Abs(p.Y-area.Top),Math.Abs(area.Bottom-p.Y)};
+        int edge=0;for(int i=1;i<4;i++)if(distance[i]<distance[edge])edge=i;
+        options.Edge=edge;
+        var bounds=Docked();
+        int v=edge<2?(p.Y-area.Top-bounds.Height/2)*1000/(area.Height-bounds.Height):(p.X-area.Left-bounds.Width/2)*1000/(area.Width-bounds.Width);
+        options.Offset=Math.Max(0,Math.Min(1000,v));Bounds=Docked();Save();
+    }
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        if(held!=MouseButtons.Left)return;
+        var p=Cursor.Position;
+        if(!dragging && Math.Max(Math.Abs(p.X-initial.X),Math.Abs(p.Y-initial.Y))<7*scale)return;
+        dragging=true;Location=new Point(p.X-start.X,p.Y-start.Y);
+    }
+}
+

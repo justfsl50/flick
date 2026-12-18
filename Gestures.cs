@@ -1,7 +1,7 @@
 using System;
 using System.Drawing;
 
-enum Command { None, Open, Restore, Close, Back, Forward, Previous, Next }
+public enum Command { None, Open, Restore, Close, Back, Forward, Previous, Next, Duplicate, History, Fullscreen }
 
 sealed class Gestures
 {
@@ -53,11 +53,21 @@ sealed class Gestures
         return Command.None;
     }
 
+    public static readonly Command[] Compass={Command.Forward,Command.Fullscreen,Command.Close,Command.History,Command.Back,Command.Restore,Command.Open,Command.Duplicate};
+    public static Command Direction(int dx,int dy,int threshold)
+    {
+        if((long)dx*dx+(long)dy*dy < (long)threshold*threshold) return Command.None;
+        double sector=Math.Atan2(dy,dx)*4/Math.PI;
+        int nearest=(int)Math.Round(sector);
+        if(Math.Abs(nearest-sector)>.44) return Command.None;
+        return Compass[(nearest+8)%8];
+    }
+
     public static string Shortcut(Command cmd)
     {
         switch (cmd)
         {
-            case Command.Open: return "^t";
+            case Command.Duplicate: return "%d%{ENTER}"; case Command.History: return "^h"; case Command.Fullscreen: return "{F11}"; case Command.Open: return "^t";
             case Command.Restore: return "^+t";
             case Command.Close: return "^w";
             case Command.Next: return "^{PGDN}";
@@ -76,6 +86,7 @@ sealed class Chord
     int count, last;
     bool scrolled, cancelled;
     readonly Gestures wheel = new Gestures(0);
+    public bool Scrolled {get{return scrolled;}}
     public bool Plain { get { return count == 0 && !scrolled && !cancelled; } }
 
     public void Tap(int now, int timeout)
@@ -95,7 +106,7 @@ sealed class Chord
     public Command Finish(int dx, int dy, int threshold)
     {
         if (cancelled || scrolled) return Command.None;
-        if (count == 0) return Gestures.Drag(dx,dy,threshold);
+        if (count == 0) return Gestures.Direction(dx,dy,threshold);
         if (Math.Max(Math.Abs(dx),Math.Abs(dy)) > threshold/3) return Command.None;
         return count == 2 ? Command.Open : count == 3 ? Command.Close : Command.None;
     }

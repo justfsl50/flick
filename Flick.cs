@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("0.2.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.3.0.0")]
 [assembly: System.Reflection.AssemblyProduct("Flick")]
 
 sealed partial class Flick : Form
@@ -19,14 +19,14 @@ sealed partial class Flick : Form
     [DllImport("user32.dll", CharSet=CharSet.Unicode)]
     static extern int GetClassName(IntPtr h, System.Text.StringBuilder name, int size);
 
-    readonly Timer clock = new Timer { Interval = 55 };
+    readonly Timer clock = new Timer { Interval = 25 };
     readonly Gestures gestures = new Gestures(Math.Min(SystemInformation.DoubleClickTime, 390));
     readonly NotifyIcon tray = new NotifyIcon();
     readonly ContextMenuStrip menu = new ContextMenuStrip();
-    readonly ToolStripMenuItem pause, close, wheel, wide;
+    readonly ToolStripMenuItem pause, close, wheel;
     IntPtr target, checkedWindow;
     int checkedPid;
-    bool isBrave, hover;
+    bool eligible, hover;
     Point start;
     MouseButtons held;
     float scale = 1;
@@ -58,30 +58,25 @@ sealed partial class Flick : Form
         TopMost = true;
         DoubleBuffered = true;
         BackColor = Color.FromArgb(21,24,38);
-        menu.Items.Add("Flick   /   Brave").Enabled = false;
-        menu.Items.Add("Gesture guide", null, delegate {
-            MessageBox.Show("Anywhere in Brave, hold right and release after the gesture.\n\n" +
-                "Two left clicks     New tab\nThree left clicks   Close active tab\n" +
-                "Wheel                  Previous / next tab\nDrag up / down    New / close tab\n" +
-                "Drag left / right    Back / forward\n\n" +
-                "On the strip, double-click to open or triple-click to close.\n" +
-                "Ctrl+Shift+T restores a closed tab. Right-click the strip for options.",
-                "Flick   /   Gestures");
-        });
+        StartPosition=FormStartPosition.Manual;
+        Opacity=.92;
+        menu.Items.Add("Flick    /    0.3").Enabled=false;
+        menu.Items.Add("Studio and playground",null,delegate{BeginInvoke((Action)OpenStudio);});
         menu.Items.Add(new ToolStripSeparator());
-        pause = Toggle("Pause",false);
-        anywhere = Toggle("Gestures anywhere in Brave",true);
-        close = Toggle("Allow gestures to close tabs",true);
-        wheel = Toggle("Scroll to switch tabs",true);
-        wide = Toggle("Wider strip",false);
+        pause=Toggle("Pause",false);
+        anywhere=Toggle("Gestures anywhere",options.Anywhere);
+        close=Toggle("Allow close gesture",options.Close);
+        wheel=Toggle("Scroll to switch tabs",options.Wheel);
+        Setup();
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit Flick",null,delegate { Application.Exit(); });
-        tray.Text = "Flick 0.2 | Right-click for gestures";
+        tray.Text = "Flick 0.3 | Right-click for gestures";
         tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
         tray.DoubleClick += delegate { pause.Checked = !pause.Checked; };
         clock.Tick += Tick;
+        CreateHandle();
         clock.Start();
     }
 
@@ -90,26 +85,31 @@ sealed partial class Flick : Form
         if (h == IntPtr.Zero || IsIconic(h)) return false;
         int pid;
         GetWindowThreadProcessId(h,out pid);
-        if (h == checkedWindow && pid == checkedPid) return isBrave;
+        if (h == checkedWindow && pid == checkedPid) return eligible;
         checkedWindow = h;
         checkedPid = pid;
-        isBrave = false;
+        eligible = false;
         var name = new System.Text.StringBuilder(100);
         GetClassName(h,name,name.Capacity);
-        if (name.ToString() != "Chrome_WidgetWin_1") return false;
+        if(name.ToString()!="Chrome_WidgetWin_1" && name.ToString()!="CabinetWClass")return false;
         try
         {
             using (var p = Process.GetProcessById(pid))
-                isBrave = String.Equals(p.ProcessName,"brave",StringComparison.OrdinalIgnoreCase);
+                {
+                    string app=p.ProcessName;
+                    active=Array.Find(options.Profiles,q=>q.Enabled && String.Equals(q.App,app,StringComparison.OrdinalIgnoreCase) && (q.App=="explorer")==(name.ToString()=="CabinetWClass"));
+                    eligible=active!=null;
+                }
         }
         catch (ArgumentException) {}
         catch (InvalidOperationException) {}
         catch (System.ComponentModel.Win32Exception) {}
-        return isBrave;
+        return eligible;
     }
 
     void CancelGesture()
     {
+        ResetVisuals();
         CancelChord();
         gestures.Reset();
         held = MouseButtons.None;
@@ -122,35 +122,37 @@ sealed partial class Flick : Form
         IntPtr h = GetForegroundWindow();
         Rectangle r;
         Point top = Point.Empty;
-        if (pause.Checked || menu.Visible || !Match(h) || !GetClientRect(h,out r) ||
-            !ClientToScreen(h,ref top) || r.Height < 320 || r.Width < 400 ||
-            new Rectangle(top,r.Size).Contains(Screen.FromHandle(h).Bounds))
+        if (studio || pause.Checked || menu.Visible || !Match(h) || !GetClientRect(h,out r) ||
+            !ClientToScreen(h,ref top) || r.Height < 320 || r.Width < 400 || (active.App!="brave" &&
+            new Rectangle(top,r.Size).Contains(Screen.FromHandle(h).Bounds)))
         {
             StopHook();
-            if (Visible) { CancelGesture(); Hide(); }
+            if (target!=IntPtr.Zero || Visible) { CancelGesture(); Hide(); }
             target = IntPtr.Zero;
             return;
         }
         if (target != h) { CancelGesture(); target = h; }
         scale = Math.Max(1f, GetDpiForWindow(h)/96f);
-        int w = (int)((wide.Checked ? 24 : 13)*scale);
-        int height = Math.Min((int)(208*scale),r.Height/2);
-        // Maximized windows can extend a few pixels past the display.
-        int right = Math.Min(top.X + r.Width,Screen.FromHandle(h).Bounds.Right);
-        Rectangle next = new Rectangle(right-w,top.Y+(r.Height-height)/2,w,height);
-        if (next != Bounds) { CancelGesture(); Bounds = next; }
-        if (!Visible) Show();
+        var nextArea=Rectangle.Intersect(new Rectangle(top,r.Size),Screen.FromHandle(h).Bounds);
+        if(nextArea.Width<300 || nextArea.Height<250){StopHook();CancelGesture();Hide();target=IntPtr.Zero;return;}
+        if(area!=nextArea){CancelGesture();area=nextArea;}
+        if(Pill){
+            if(!dragging && Bounds!=Docked())Bounds=Docked();
+            if(!Visible)Show();
+        }else if(Visible)Hide();
+        DrawGesture();
         if (anywhere.Checked) StartHook(); else StopHook();
         if (held == MouseButtons.None) Run(gestures.Expire(Environment.TickCount));
     }
 
     void Run(Command c)
     {
-        string keys = Gestures.Shortcut(c);
-        if (keys == null || pause.Checked || !Visible || menu.Visible ||
+        if(active==null || c==Command.None)return;
+        string keys=Profile.KeysFor(active.Map[(int)c]);
+        if (keys == null || pause.Checked || studio || menu.Visible ||
             (c == Command.Close && !close.Checked) || ModifierKeys != Keys.None ||
             target == IntPtr.Zero || GetForegroundWindow() != target || !Match(target)) return;
-        try { SendKeys.SendWait(keys); }
+        try { SendKeys.SendWait(keys); Feedback(c); }
         catch (Exception ex)
         {
             pause.Checked = true;
@@ -174,6 +176,7 @@ sealed partial class Flick : Form
     {
         if (e.Button != MouseButtons.Left && e.Button != MouseButtons.Right) return;
         if (e.Button == MouseButtons.Right) gestures.Reset();
+        initial=Cursor.Position;dragging=false;
         start = e.Location;
         held = e.Button;
         Capture = true;
@@ -186,6 +189,7 @@ sealed partial class Flick : Form
         held = MouseButtons.None;
         Capture = false;
         Invalidate();
+        if(dragging){dragging=false;gestures.Reset();Snap(Cursor.Position);return;}
         int dx = e.X-start.X, dy = e.Y-start.Y;
         if (Math.Max(Math.Abs(dx),Math.Abs(dy)) < 7*scale)
         {
@@ -205,20 +209,25 @@ sealed partial class Flick : Form
     {
         var g = e.Graphics;
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        float x = Width/2f, y = Height/2f;
-        Color accent = held != MouseButtons.None ? Color.White :
-            (hover ? Color.Cyan : hook != IntPtr.Zero ? Color.Turquoise : Color.FromArgb(109,146,255));
-        using (var pen = new Pen(accent,2*scale))
-        {
-            g.DrawLine(pen,x,Height*.12f,x,Height*.35f);
-            g.DrawLine(pen,x,Height*.65f,x,Height*.88f);
-            for (int i=-1;i<=1;i++) g.DrawEllipse(pen,x-scale,y+i*9*scale,2*scale,2*scale);
+        int d=Math.Min(Width,Height);
+        using(var path=Art.Round(ClientRectangle,d)){
+            using(var b=new SolidBrush(Art.Panel))g.FillPath(b,path);
+        }
+        bool side=Height>Width;
+        using(var b=new SolidBrush(hover ? Color.White:Art.Mint))
+            for(int i=-1;i<=1;i++)g.FillEllipse(b,Width/2-2+(side?0:i*10),Height/2-2+(side?i*10:0),4,4);
+    }
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if(Width>1 && Height>1){
+            using(var path=Art.Round(ClientRectangle,Math.Min(Width,Height)))Region=new Region(path);
         }
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { StopHook(); clock.Dispose(); tray.Visible = false; tray.Dispose(); menu.Dispose(); }
+        if (disposing) { StopHook(); radar.Dispose(); toast.Dispose(); preview.Dispose(); clock.Dispose(); tray.Visible = false; tray.Dispose(); menu.Dispose(); }
         base.Dispose(disposing);
     }
 
@@ -234,13 +243,15 @@ sealed partial class Flick : Form
                 {
                     try { if (instance.WaitOne(100)) break; }
                     catch (System.Threading.AbandonedMutexException) { break; }
-                    if (MessageBox.Show("Flick is already running. To switch versions, right-click the old strip in Brave, choose Quit Flick, then click Retry.",
-                        "Flick 0.2",MessageBoxButtons.RetryCancel) != DialogResult.Retry) return;
+                    if (MessageBox.Show("Flick is already running. Quit the earlier copy from its tray icon or strip menu, then click Retry.",
+                        "Flick 0.3",MessageBoxButtons.RetryCancel) != DialogResult.Retry) return;
                 }
             }
             SetProcessDpiAwarenessContext((IntPtr)(-4));
             Application.EnableVisualStyles();
-            using (var strip = new Flick()) Application.Run();
+            using (var strip = new Flick()) { strip.BeginInvoke((Action)strip.OpenStudio); Application.Run(); }
         }
     }
 }
+
+

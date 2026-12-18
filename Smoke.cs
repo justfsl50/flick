@@ -10,6 +10,15 @@ class Smoke {
  if(f.Width!=13) throw new Exception();
  Application.DoEvents();
  }
+ using(var editor=new Studio(new Settings())){
+ editor.StartPosition=FormStartPosition.Manual; editor.Location=new System.Drawing.Point(-30000,-30000);editor.ShowInTaskbar=false;editor.Show();Application.DoEvents();
+ using(var img=new System.Drawing.Bitmap(editor.Width,editor.Height)){
+ editor.DrawToBitmap(img,new System.Drawing.Rectangle(0,0,img.Width,img.Height));
+ if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1")img.Save("bin/Studio.png");
+ }
+ }
  Console.WriteLine("Tray and form lifecycle OK");
  }
 }
+
+

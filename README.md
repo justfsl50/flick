@@ -1,37 +1,45 @@
-# Flick
+# Flick 0.3
 
-Mouse gestures for Brave on Windows | 0.2.0 preview | MIT
+Mouse gestures for Brave on Windows. Hold the right button where you are reading. Flick immediately or wait roughly a quarter second for the compass. Release inside the same window. A stationary right-click opens the usual menu.
 
-Hold the right mouse button anywhere inside the active Brave window. Scroll to change tabs, drag up to open one or drag down to close it. Release the button to finish. You can leave the pointer where you are reading.
+## Start
 
-## Gestures
+Quit the previous instance from the tray or strip menu. Extract the Windows ZIP and run Flick.exe as a normal user. To build from source, run build.cmd with .NET Framework 4.8 on x64 Windows 10 (1703+) or 11, then launch bin/Flick.exe. No package downloads.
+
+Studio opens on launch. Try the compass in the playground. Use the right button over the center and move at least 56 pixels before releasing. The playground reports the detected shortcut without sending it. Save changes or close Studio to activate live gestures. Reopen it from the tray icon. Double-click the icon to pause or resume.
+
+## Brave controls
 
 | While holding right | Action |
 | --- | --- |
-| Double-click left, then release right | Open a new tab |
-| Triple-click left, then release right | Close the active tab |
-| Scroll up or down | Previous or next tab |
-| Drag up or down | Open or close a tab |
-| Drag left or right | Back or forward |
+| Up or two left clicks | New tab |
+| Down or three left clicks | Close active tab |
+| Left or right | Back or forward |
+| Upper left | Restore last closed tab |
+| Upper right | Open the current address in another tab |
+| Lower left | History |
+| Lower right | Toggle fullscreen |
+| Wheel up or down | Switch to previous or next tab |
 
-Keep the pointer steady for clicks. For drags, move at least 56 logical pixels in one direction. Release inside Brave. Plain left-clicks still select text. A single right-click opens the usual menu on release. Sites that use right-drag, such as maps and 3D editors, may conflict with Flick. Turn off **Gestures anywhere in Brave** in the tray menu for those sites.
+Release right after completing all left clicks. Short and ambiguous drags cancel. Opening the current URL again does not copy form state or history. Closing the last tab can close the window. Undo sends Ctrl+Shift+T for 4.5 seconds in the same active Brave window with default close and restore bindings. It restores the latest closure, which may differ if you close another tab. Flick cannot verify whether Brave accepted a shortcut.
 
-The narrow strip halfway down the right edge is turquoise when anywhere gestures are available and blue in strip-only mode. On the strip, double-click left to open, triple-click left to close, or scroll to switch. Right-click for options. On the strip you can also right-drag up, down or left to open, close or go back, and left-drag left to go forward.
+## Display
 
-Closing the last tab may close the window. Press **Ctrl+Shift+T** to reopen a closed tab. Test with a spare blank tab first.
+- Dynamic is the default. Hold right to see the compass. Move to see a fading trail.
+- Floating adds a pill. Drag it with the left button to snap to any window edge. Double-click to open, triple-click to close, scroll to switch or right-click for options.
+- Invisible hides all overlays, including Undo. Use the tray icon for settings.
+- While holding right and scrolling, the selected tab changes immediately. Flick shows a live Windows DWM thumbnail of the active Brave window with its title. If thumbnails are unavailable, only the title may appear. Release right to dismiss. This is not a gallery of inactive tabs.
 
-## Get started
+The tray menu controls trails, previews, Undo, closing and wheel gestures. Disabling gestures anywhere switches to the floating pill. Consider this for maps and 3D editors that need right-drag.
 
-1. Quit any previous copy from its tray or strip menu.
-2. For a portable build, extract the ZIP and run **Flick.exe** as a normal user. To build from [source](https://github.com/justfsl50/flick/archive/refs/heads/main.zip), extract and run **build.cmd** on 64-bit Windows 10 (1703 or newer) or Windows 11 with .NET Framework 4.8. Then launch **bin/Flick.exe**.
-3. Focus Brave. Right-click the strip or tray icon for the guide, gesture controls, Pause or Quit. Double-click the tray icon to pause or resume. Settings reset on exit.
+## Profiles and shortcuts
 
-## Scope and privacy
+Only Brave starts enabled. VS Code and File Explorer are opt-in. Explorer tab commands require a tab-capable Windows version. Shortcuts depend on the active app and its keybindings. Set Ctrl, Alt or Shift combinations with letters, digits, arrows, Tab, Enter, PageUp, PageDown, Home, End, Delete, Insert, Esc or Backspace. F1 through F16 also work alone. Clear an entry to disable it. The close toggle controls the down/triple gesture only. Custom shortcuts can perform other actions. Test in the playground first.
 
-Flick checks the foreground window and process. While an eligible Brave window is active, anywhere mode uses a Windows low-level mouse hook. It filters mouse input locally, ignores injected events, and sends keyboard shortcuts to Brave. It does not record input, read page contents, contact a server or add itself to startup. Pausing or disabling anywhere mode removes the hook.
+Settings are stored under %LOCALAPPDATA%\Flick\settings.xml. Flick uses a low-level mouse hook while eligible windows are active and ignores injected events. It sends local shortcuts. No network, input logs, saved previews or automatic startup. Small windows, elevated apps, mixed DPI and custom mouse drivers may have limitations.
 
-The strip overlays a 13 by 208 logical pixel area and can overlap a scrollbar or tab. Commands act on the active tab. Full-screen and very small windows are excluded. Elevated sessions, multiple monitors, and nonstandard mouse drivers need more testing.
+## Verification
 
-## Development
+build.cmd runs gesture, shortcut and profile serialization tests and a form lifecycle smoke test. For manual verification, start with three blank tabs. Test all compass directions, normal right-click, triple-click, scrolling, Undo, disabling the close gesture, dragging the pill to each edge and switching focus mid-gesture. Check settings after restarting.
 
-Run **build.cmd** to compile and test. Gesture rules live in Gestures.cs, mouse handling in Anywhere.cs and the tray and strip in Flick.cs. Manually verify ordinary right-click, triple-click, wheel switching and cancellation when switching to another app before releasing right.
+MIT license.

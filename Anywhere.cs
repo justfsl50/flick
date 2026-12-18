@@ -54,7 +54,7 @@ sealed partial class Flick
     bool Inside(Point p)
     {
         return target != IntPtr.Zero && GetForegroundWindow() == target &&
-            !Bounds.Contains(p) && GetAncestor(WindowFromPoint(p),2) == target;
+            (!Visible || !Bounds.Contains(p)) && GetAncestor(WindowFromPoint(p),2) == target;
     }
 
     // Dispatch outside the mouse callback. Never send a stale command to another app.
@@ -104,6 +104,8 @@ sealed partial class Flick
         {
             if (ModifierKeys != Keys.None || (MouseButtons & MouseButtons.Left)!=0 ||
                 held != MouseButtons.None || !Inside(p)) return false;
+            if(toast.Visible && toast.Bounds.Contains(p))return false;
+            began=Environment.TickCount;fade=0;radar.Hide();radar.Points.Clear();toast.Hide();
             origin = p;
             gestures.Reset();
             chord = new Chord();
@@ -125,7 +127,7 @@ sealed partial class Flick
         }
         if (m == Wheel)
         {
-            if (!wheel.Checked) return false;
+            if (!wheel.Checked) { CancelChord(); return false; }
             Command c = chord.Scroll((short)(Marshal.ReadInt32(data,8)>>16));
             if (Inside(p)) QueueAction(c,false);
             return true;
@@ -139,3 +141,4 @@ sealed partial class Flick
         return true;
     }
 }
+
