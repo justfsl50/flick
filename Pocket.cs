@@ -10,7 +10,7 @@ sealed class Pocket : Form
     readonly object[] slots=new object[4];
     readonly Button[] buttons=new Button[4];
     public Pocket(){
-        Text="Flick   /   Pocket";ClientSize=new Size(404,306);BackColor=Style.Paper;
+        Style.Dark(this);Text="Flick   /   Pocket";ClientSize=new Size(404,306);BackColor=Style.Paper;
         TopMost=true;FormBorderStyle=FormBorderStyle.FixedToolWindow;
         StartPosition=FormStartPosition.CenterScreen;Font=Style.Font(14,false);
         status.Bounds=new Rectangle(14,249,380,53);
@@ -18,7 +18,7 @@ sealed class Pocket : Form
         Controls.Add(status);
         for(int j=0;j<4;j++){
             int i=j;var b=buttons[i]=new Button{Bounds=new Rectangle(14+(j%2)*191,14+(j/2)*116,184,78),
-                Text="Drop here",BackColor=Color.White,FlatStyle=FlatStyle.Flat,AllowDrop=true,
+                Text="Drop here",BackColor=Style.Surface,ForeColor=Style.Ink,FlatStyle=FlatStyle.Flat,AllowDrop=true,
                 AccessibleName="Pocket "+(i+1),BackgroundImageLayout=ImageLayout.Zoom,UseMnemonic=false};
             b.FlatAppearance.BorderColor=Style.Gray;
             b.DragEnter+=delegate(object sender,DragEventArgs e){

@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
 [assembly: System.Reflection.AssemblyProduct("Flick")]
 
 sealed partial class Flick : Form
@@ -22,7 +22,7 @@ sealed partial class Flick : Form
     readonly Timer clock = new Timer { Interval = 25 };
     readonly Gestures gestures = new Gestures(Math.Min(SystemInformation.DoubleClickTime, 390));
     readonly NotifyIcon tray = new NotifyIcon();
-    readonly ContextMenuStrip menu = new ContextMenuStrip();
+    readonly ContextMenuStrip menu = new ContextMenuStrip{BackColor=Style.Surface,ForeColor=Style.Ink,Renderer=new DarkMenu()};
     readonly ToolStripMenuItem pause, close, wheel;
     IntPtr target, checkedWindow;
     int checkedPid;
@@ -66,7 +66,7 @@ sealed partial class Flick : Form
         BackColor = Color.FromArgb(21,24,38);
         StartPosition=FormStartPosition.Manual;
         Opacity=.92;
-        menu.Items.Add("Flick    /    1.0").Enabled=false;
+        menu.Items.Add("Flick    /    1.1").Enabled=false;
         menu.Items.Add("Pocket",null,delegate{BeginInvoke((Action)OpenPocket);});
         menu.Items.Add("Gesture settings",null,delegate{BeginInvoke((Action)OpenStudio);});
         menu.Items.Add(new ToolStripSeparator());
@@ -78,7 +78,7 @@ sealed partial class Flick : Form
         menu.Items.Add("Check for updates",null,delegate{CheckUpdates(true);});
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit Flick",null,delegate { Application.Exit(); });
-        tray.Text = "Flick 1.0 | Right-click for gestures";
+        tray.Text = "Flick 1.1 | Right-click for gestures";
         tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
@@ -94,7 +94,7 @@ sealed partial class Flick : Form
         if(checking)return;
         checking=true;
         var client=new System.Net.WebClient();
-        client.Headers["User-Agent"]="Flick-Windows/1.0";
+        client.Headers["User-Agent"]="Flick-Windows/1.1";
         client.DownloadStringCompleted+=delegate(object sender,System.Net.DownloadStringCompletedEventArgs args){
             checking=false;client.Dispose();if(IsDisposed)return;
             Version latest;
@@ -283,11 +283,11 @@ sealed partial class Flick : Form
                 if(System.Threading.EventWaitHandle.TryOpenExisting(@"Local\Flick.Open.1",out signal)){
                     using(signal)signal.Set();return;
                 }
-                using(var wait=new Form{Text="Flick 1.0",ClientSize=new Size(430,165),BackColor=Style.Paper,
+                using(var wait=new Form{Text="Flick 1.1",ClientSize=new Size(430,165),BackColor=Style.Paper,
                     FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen})
                 using(var poll=new Timer{Interval=350})
                 {
-                    wait.Controls.Add(new Label{Text="Flick is already running",Font=Style.Font(19,true),ForeColor=Style.Ink,Bounds=new Rectangle(20,16,395,32)});
+                    Style.Dark(wait);wait.Controls.Add(new Label{Text="Flick is already running",Font=Style.Font(19,true),ForeColor=Style.Ink,Bounds=new Rectangle(20,16,395,32)});
                     wait.Controls.Add(new Label{Text="Right-click the Flick tray icon and choose Quit Flick.\nThis window will switch to the new version automatically.",Font=Style.Font(14,false),ForeColor=Style.Muted,Bounds=new Rectangle(21,53,395,50)});
                     var cancel=new Chip{Text="Cancel",Bounds=new Rectangle(310,112,98,36),BackColor=Style.Paper};
                     cancel.Click+=delegate{wait.Close();};wait.Controls.Add(cancel);
@@ -298,7 +298,7 @@ sealed partial class Flick : Form
                     poll.Start();if(wait.ShowDialog()!=DialogResult.OK)return;
                 }
             }
-            using (var strip = new Flick()) { strip.BeginInvoke((Action)delegate{if(strip.options.CheckUpdates)strip.CheckUpdates(false);if(!strip.options.Welcomed)strip.OpenStudio();}); Application.Run(); }
+            using (var strip = new Flick()) { strip.BeginInvoke((Action)delegate{if(strip.options.CheckUpdates)strip.CheckUpdates(false);if(!strip.options.GuideSeen)strip.OpenStudio();}); Application.Run(); }
         }
     }
 }

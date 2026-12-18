@@ -98,26 +98,26 @@ class Tests
         legacy.Find("@all").Map[6]="Prev window";legacy.Upgrade();
         if(legacy.Find("@all").Map[6]!="")throw new Exception("Conflicting legacy binding");
         var serializer=new System.Xml.Serialization.XmlSerializer(typeof(Settings));
-        settings.Display=Mode.Floating;settings.Edge=3;settings.Offset=900;
+        settings.GuideSeen=true;settings.Display=Mode.Floating;settings.Edge=3;settings.Offset=900;
         settings.Profiles[1].Enabled=true;settings.Profiles[1].Map[1]="Ctrl+Shift+P";
         using(var stream=new System.IO.MemoryStream()){
             serializer.Serialize(stream,settings);stream.Position=0;
             var restored=(Settings)serializer.Deserialize(stream);
-            if(restored.Profiles.Length!=settings.Profiles.Length || !restored.Profiles[1].Enabled || restored.Edge!=3 ||
+            if(!restored.GuideSeen || restored.Profiles.Length!=settings.Profiles.Length || !restored.Profiles[1].Enabled || restored.Edge!=3 ||
                 restored.Display!=Mode.Floating || restored.Offset!=900 || Profile.KeysFor(restored.Profiles[1].Map[1])!="^+p")throw new Exception("roundtrip");
         }
         foreach(var profile in settings.Profiles){
             if(profile.Map.Length!=Profile.Labels.Length)throw new Exception("profile "+profile.App);
             for(int i=1;i<profile.Map.Length;i++){
                 string keys=Profile.KeysFor(profile.Map[i]);
-                if(profile.App=="brave" && keys!=Gestures.Shortcut((Command)i))throw new Exception("mapping "+i);
+                if(profile.App=="brave" && keys!=WindowsKeys.Shortcut((Command)i))throw new Exception("mapping "+i);
             }
         }
         foreach(string raw in new[]{"A","Ctrl+Ctrl+A","Ctrl+","Ctrl+{F4}","Ctrl+F100","F0","Alt+Tab+Shift"}){
             try{Profile.KeysFor(raw);throw new Exception("invalid "+raw);}catch(FormatException){}
         }
         foreach (Command c in Enum.GetValues(typeof(Command)))
-            if (c != Command.None && Gestures.Shortcut(c) == null) throw new Exception(c.ToString());
+            if (c != Command.None && WindowsKeys.Shortcut(c) == null) throw new Exception(c.ToString());
         Console.WriteLine("Passed " + checks + " gesture checks and all key mappings.");
     }
 }

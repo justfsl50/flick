@@ -1,6 +1,10 @@
 using System;
 using System.Windows.Forms;
 class Smoke {
+ static void Send(Pad pad,string method,MouseButtons button){
+    typeof(Control).GetMethod(method,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)
+        .Invoke(pad,new object[]{new MouseEventArgs(button,1,120,65,120)});
+ }
  [STAThread] static void Main(){
  Application.EnableVisualStyles();
  using(var f=(Form)Activator.CreateInstance(typeof(Flick),true)){
@@ -20,6 +24,28 @@ class Smoke {
  editor.DrawToBitmap(img,new System.Drawing.Rectangle(0,0,img.Width,img.Height));
  if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1")img.Save("bin/Studio.png");
  }
+ }
+ using(var guide=new Guide(true)){
+    guide.StartPosition=FormStartPosition.Manual;guide.Location=new System.Drawing.Point(-30000,-30000);
+    guide.ShowInTaskbar=false;guide.Show();Application.DoEvents();
+    using(var whole=new System.Drawing.Bitmap(guide.Width,guide.Height)){
+        guide.DrawToBitmap(whole,new System.Drawing.Rectangle(System.Drawing.Point.Empty,whole.Size));
+        if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1")whole.Save("bin/Guide.png");
+    }
+    var pad=System.Linq.Enumerable.Single(System.Linq.Enumerable.OfType<Pad>(guide.Controls));
+    for(int i=0;i<4;i++){
+        Send(pad,"OnMouseDown",MouseButtons.Right);
+        for(int j=0;j<i;j++){
+            Send(pad,"OnMouseDown",MouseButtons.Left);
+            Send(pad,"OnMouseUp",MouseButtons.Left);
+        }
+        if(i<2)Send(pad,"OnMouseWheel",MouseButtons.None);
+        Send(pad,"OnMouseUp",MouseButtons.Right);
+        if(!System.Linq.Enumerable.Any(System.Linq.Enumerable.OfType<Label>(guide.Controls),l=>l.Text.StartsWith("Got it.")))throw new Exception("Guide step "+i);
+        ((Button)guide.AcceptButton).PerformClick();
+    }
+    if(guide.Visible)throw new Exception("Guide completion failed");
+    Console.WriteLine("Guide lifecycle OK");
  }
  using(var pocket=new Pocket()){
     var d=new DataObject();d.SetText("Flick sample");pocket.Store(0,d);

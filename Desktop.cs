@@ -49,6 +49,10 @@ sealed partial class Flick
             studio=null;checkedWindow=IntPtr.Zero;
         };
         form.Show();form.Activate();
+        if(!options.GuideSeen){
+            form.ShowGuide();
+            options.GuideSeen=true;Save();
+        }
     }
     void Setup()
     {

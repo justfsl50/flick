@@ -74,7 +74,7 @@ public sealed class Settings
 {
     public Mode Display=Mode.Dynamic;
     public bool WindowsFirst=true;
-    public bool CheckUpdates=false, Welcomed=false;
+    public bool CheckUpdates=false, Welcomed=false, GuideSeen=false;
     public static bool WindowAction(string action){return action=="Prev window" || action=="Next window";}
     public static bool AllowFullWindow(string app,string cls,bool browser){
         return browser || app=="explorer" || app=="Code" || app=="SystemSettings" || app=="ApplicationFrameHost" || cls=="ApplicationFrameWindow";

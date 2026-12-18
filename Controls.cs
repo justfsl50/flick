@@ -1,11 +1,20 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 static class Style
 {
-    public static Color Ink=Color.FromArgb(29,29,27),Muted=Color.FromArgb(89,88,83), Blue=Color.FromArgb(202,67,14),Paper=Color.FromArgb(249,248,245),Gray=Color.FromArgb(232,231,226);
+    public static Color Ink=Color.FromArgb(239,239,236),Muted=Color.FromArgb(178,179,178),
+        Blue=Color.FromArgb(151,195,249),Paper=Color.FromArgb(20,20,20),Gray=Color.FromArgb(47,47,47),
+        Surface=Color.FromArgb(31,31,31),Edge=Color.FromArgb(77,77,77),
+        Lilac=Color.FromArgb(205,178,246),Gold=Color.FromArgb(244,202,134);
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(IntPtr hwnd,int key,ref int value,int size);
+    public static void Dark(Form f){
+        f.ForeColor=Ink;
+        f.HandleCreated+=delegate{int on=1;if(DwmSetWindowAttribute(f.Handle,20,ref on,4)!=0)DwmSetWindowAttribute(f.Handle,19,ref on,4);};
+    }
     public static Font Font(float size,bool semibold){return new Font(semibold?"Segoe UI Semibold":"Segoe UI",size,FontStyle.Regular,GraphicsUnit.Pixel);}
     public static void Label(Graphics g,string text,Rectangle r,float size,Color color,bool bold=false,bool centered=false){
         using(var f=Font(size,bold))
@@ -21,7 +30,7 @@ static class Style
         Style.Fill(g,new Rectangle(0,0,w,h),22,Color.FromArgb(32,32,31));
         using(var dots=new SolidBrush(Color.FromArgb(63,63,60)))
             for(int x=13;x<w;x+=16)for(int y=18;y<h-10;y+=16)g.FillEllipse(dots,x,y,1.5f,1.5f);
-        using(var pen=new Pen(Color.FromArgb(250,105,43),2)){
+        using(var pen=new Pen(Style.Blue,2)){
             g.DrawArc(pen,61,19,258,258,224,44);
             g.DrawLine(pen,181,14,190,19);g.DrawLine(pen,190,19,182,26);
         }
@@ -38,8 +47,8 @@ sealed class Chip : Button
         var g=e.Graphics;g.Clear(BackColor);
         var rect=new Rectangle(1,1,Width-2,Height-3);
         if(Chosen)Style.Fill(g,new Rectangle(1,2,Width-2,Height-2),10,Color.FromArgb(26,28,44,68));
-        if(Primary || Chosen || hovered)Style.Fill(g,rect,Segment?10:12,Primary?(hovered?Color.FromArgb(173,54,10):Style.Blue):Chosen?Color.White:Style.Gray);
-        Style.Label(g,Text,rect,Segment?13:14,Primary?Color.White:Chosen?Style.Ink:Style.Muted,true,true);
+        if(Primary || Chosen || hovered)Style.Fill(g,rect,Segment?10:12,Primary?(hovered?Color.FromArgb(188,216,251):Style.Blue):Chosen?(hovered?Style.Edge:Color.FromArgb(57,57,57)):Style.Gray);
+        Style.Label(g,Text,rect,Segment?13:14,Primary?Style.Paper:Chosen?Style.Ink:Style.Muted,true,true);
         if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,new Rectangle(4,4,Width-8,Height-8));
     }
 }
@@ -49,8 +58,8 @@ sealed class Switch : CheckBox
     protected override void OnPaint(PaintEventArgs e){
         var g=e.Graphics;g.Clear(BackColor);
         Style.Label(g,Checked?"Enabled":"Disabled",new Rectangle(0,0,65,Height),13,Style.Muted);
-        Style.Fill(g,new Rectangle(65,4,39,23),23,Checked?Style.Blue:Color.FromArgb(182,186,196));
-        g.FillEllipse(Brushes.White,Checked?83:67,6,19,19);
+        Style.Fill(g,new Rectangle(65,4,39,23),23,Checked?Style.Blue:Style.Edge);
+        g.FillEllipse(Brushes.Black,Checked?83:67,6,19,19);
         if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,ClientRectangle);
     }
 }
@@ -72,7 +81,7 @@ sealed class Row : Panel
         Click+=delegate{Input.Focus();};
     }
     protected override void OnPaint(PaintEventArgs e){
-        var g=e.Graphics;g.Clear(Color.White);
+        var g=e.Graphics;g.Clear(Style.Surface);
         Glass.Icon(g,Action,22,18,.77f,Style.Muted);
         Style.Label(g,Caption,new Rectangle(42,0,194,35),14,Style.Ink,true);
         Style.Fill(g,new Rectangle(236,4,163,28),14,Style.Paper);
@@ -99,5 +108,21 @@ sealed class ShortcutBox : TextBox
             try{Profile.KeysFor(shortcut);Text=shortcut;SelectAll();return true;}catch(FormatException){}
         }
         return base.ProcessCmdKey(ref msg,data);
+    }
+}
+
+sealed class DarkMenu : ToolStripProfessionalRenderer {
+    public DarkMenu():base(new Palette()){RoundedEdges=false;}
+    protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){
+        e.TextColor=e.Item.Enabled?Style.Ink:Style.Muted;base.OnRenderItemText(e);
+    }
+    sealed class Palette:ProfessionalColorTable{
+        public override Color ToolStripDropDownBackground{get{return Style.Surface;}}
+        public override Color ImageMarginGradientBegin{get{return Style.Surface;}}
+        public override Color ImageMarginGradientMiddle{get{return Style.Surface;}}
+        public override Color ImageMarginGradientEnd{get{return Style.Surface;}}
+        public override Color MenuItemSelected{get{return Style.Edge;}}
+        public override Color MenuItemBorder{get{return Style.Edge;}}
+        public override Color MenuBorder{get{return Style.Gray;}}
     }
 }
