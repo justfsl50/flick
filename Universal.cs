@@ -5,59 +5,39 @@ using System.Windows.Forms;
 
 sealed partial class Flick
 {
-    delegate bool Visit(IntPtr h,IntPtr data);
-    [DllImport("user32.dll")]static extern bool EnumWindows(Visit callback,IntPtr data);
-    [DllImport("user32.dll")]static extern bool IsWindowVisible(IntPtr h);
-    [DllImport("user32.dll")]static extern bool IsWindowEnabled(IntPtr h);
-    [DllImport("user32.dll")]static extern IntPtr GetWindow(IntPtr h,int index);
-    [DllImport("user32.dll",EntryPoint="GetWindowLongW")]static extern int WindowStyle(IntPtr h,int index);
-    [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowTextLength(IntPtr h);
-    [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr h);
-    [DllImport("user32.dll")]static extern bool ShowWindowAsync(IntPtr h,int how);
-    [DllImport("dwmapi.dll")]static extern int DwmGetWindowAttribute(IntPtr h,int attr,out int result,int bytes);
     [DllImport("user32.dll")]static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
-    readonly List<IntPtr> windows=new List<IntPtr>();
-    int position;
     bool switching;
-    void CancelSwitch(){
-        if(switching)preview.Clear();
-        switching=false;windows.Clear();
-    }
-    bool SelectableWindow(IntPtr h){
-        int cloaked,pid;
-        if(!IsWindowVisible(h)||!IsWindowEnabled(h)||GetWindow(h,4)!=IntPtr.Zero ||
-           (WindowStyle(h,-20)&0x08000080)!=0 || GetWindowTextLength(h)==0 ||
-           (DwmGetWindowAttribute(h,14,out cloaked,4)==0 && cloaked!=0))return false;
-        GetWindowThreadProcessId(h,out pid);
-        try{using(var p=System.Diagnostics.Process.GetProcessById(pid))return !Settings.Blocked(p.ProcessName);}
-        catch(Exception){return false;}
-    }
+    int lastSwitch;
+    static void Key(byte code,bool up){keybd_event(code,0,up?2u:0u,UIntPtr.Zero);}
+    // Let Windows choose the MRU order and own the preview, including shell apps.
     void Cycle(int direction){
         if(!switching){
-            preview.Clear();windows.Clear();windows.Add(target);position=0;
-            EnumWindows(delegate(IntPtr h,IntPtr d){
-                if(h!=target && SelectableWindow(h))windows.Add(h);
-                return true;
-            },IntPtr.Zero);
-            switching=true;
+            if(ModifierKeys!=Keys.None || GetForegroundWindow()!=target)return;
+            radar.Hide();preview.Clear();toast.Hide();
+            switching=true;Key(18,false);
         }
-        position=(position+direction+windows.Count)%windows.Count;
-        preview.Clear();
-        if(options.Display!=Mode.Invisible)preview.RefreshTab(windows[position],area,scale);
+        lastSwitch=Environment.TickCount;
+        bool reverse=direction<0;
+        try{
+            if(reverse)Key(16,false);
+            Key(9,false);Key(9,true);
+        }finally{if(reverse)Key(16,true);}
     }
-    void CommitSwitch(){
+    void EndSwitch(bool cancel){
         if(!switching)return;
-        IntPtr selected=windows[position];CancelSwitch();
-        if(selected==target || GetForegroundWindow()!=target || !SelectableWindow(selected))return;
-        if(IsIconic(selected))ShowWindowAsync(selected,9);
-        SetForegroundWindow(selected);
+        switching=false;
+        try{if(cancel){Key(27,false);Key(27,true);}}
+        finally{Key(18,true);}
     }
+    void CancelSwitch(){EndSwitch(true);}
+    void CommitSwitch(){EndSwitch(false);}
     void SystemGesture(string action){
         if(action=="Next window" || action=="Prev window"){
             Cycle(action=="Next window"?1:-1);
-            if(chord==null)CommitSwitch();
+            CommitSwitch();
             return;
         }
+        if(action=="Pocket"){OpenPocket();return;}
         byte[] keys;
         switch(action){
             case "Task view":keys=new byte[]{91,9};break;

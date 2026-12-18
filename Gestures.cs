@@ -86,19 +86,24 @@ sealed class Chord
     int count, last;
     bool scrolled, cancelled;
     readonly Gestures wheel = new Gestures(0);
-    public bool WindowMode {get{return count==1 && !cancelled;}}
+    readonly bool windowsFirst;
+    bool windowMode;
+    public Chord(bool preferWindows=false){windowsFirst=preferWindows;}
+    public bool WindowMode {get{return scrolled && windowMode;}}
     public bool Scrolled {get{return scrolled;}}
     public bool Plain { get { return count == 0 && !scrolled && !cancelled; } }
 
     public void Tap(int now, int timeout)
     {
-        if (scrolled || (count > 0 && unchecked((uint)(now-last)) > timeout)) cancelled = true;
+        if(scrolled)return;
+        if ((count > 0 && unchecked((uint)(now-last)) > timeout)) cancelled = true;
         last = now;
         count++;
     }
 
     public Command Scroll(int delta)
     {
+        if(!scrolled)windowMode=windowsFirst ? count==0 : count==1;
         scrolled = true;
         if (count > 1 || cancelled) return Command.None;
         return wheel.Scroll(delta);

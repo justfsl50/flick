@@ -6,7 +6,7 @@ if not exist "%CSC%" exit /b 1
 if not exist bin mkdir bin
 "%CSC%" /nologo /warnaserror /target:exe /out:bin\Tests.exe Tests.cs Gestures.cs Profiles.cs || exit /b 1
 bin\Tests.exe || exit /b 1
-"%CSC%" /nologo /warnaserror /optimize+ /target:winexe /win32icon:flick.ico /out:bin\Flick.exe Flick.cs Anywhere.cs Gestures.cs Desktop.cs Universal.cs Visuals.cs Glass.cs Controls.cs Profiles.cs Studio.cs || exit /b 1
-"%CSC%" /nologo /warnaserror /main:Smoke /win32icon:flick.ico /out:bin\Smoke.exe Flick.cs Anywhere.cs Gestures.cs Desktop.cs Universal.cs Visuals.cs Glass.cs Controls.cs Profiles.cs Studio.cs Smoke.cs || exit /b 1
+"%CSC%" /nologo /warnaserror /optimize+ /target:winexe /win32icon:flick.ico /out:bin\Flick.exe Flick.cs Anywhere.cs Gestures.cs Desktop.cs Pocket.cs Universal.cs Visuals.cs Glass.cs Controls.cs Profiles.cs Studio.cs || exit /b 1
+"%CSC%" /nologo /warnaserror /main:Smoke /win32icon:flick.ico /out:bin\Smoke.exe Flick.cs Anywhere.cs Gestures.cs Desktop.cs Pocket.cs Universal.cs Visuals.cs Glass.cs Controls.cs Profiles.cs Studio.cs Smoke.cs || exit /b 1
 bin\Smoke.exe || exit /b 1
 echo Built bin\Flick.exe

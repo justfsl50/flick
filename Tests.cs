@@ -80,6 +80,23 @@ class Tests
         chord=new Chord();chord.Tap(50,350);Check(Command.Next,chord.Scroll(-120));
         if(!chord.WindowMode)throw new Exception();
         Check(Command.None,chord.Finish(0,100,56));
+        foreach(bool prefer in new[]{false,true}){
+            for(int taps=0;taps<3;taps++){
+                var input=new Chord(prefer);
+                for(int n=0;n<taps;n++)input.Tap(n*100,350);
+                Check(Command.None,input.Scroll(60));
+                bool locked=input.WindowMode;
+                input.Tap(320,350);
+                if(input.WindowMode!=locked || (taps<2 && locked!=(prefer==(taps==0))))throw new Exception("Wheel route changed");
+                Check(taps<2?Command.Previous:Command.None,input.Scroll(60));
+                Check(taps<2?Command.Next:Command.None,input.Scroll(-120));
+                Check(Command.None,input.Finish(0,120,56));
+            }
+        }
+        if(settings.Resolve("explorer","CabinetWClass")==null || settings.Resolve("SystemSettings","ApplicationFrameWindow")==null ||
+           !Settings.AllowFullWindow("SystemSettings","Window",false) || !Settings.AllowFullWindow("explorer","CabinetWClass",false))throw new Exception("Shell routing");
+        legacy.Find("@all").Map[6]="Prev window";legacy.Upgrade();
+        if(legacy.Find("@all").Map[6]!="")throw new Exception("Conflicting legacy binding");
         var serializer=new System.Xml.Serialization.XmlSerializer(typeof(Settings));
         settings.Display=Mode.Floating;settings.Edge=3;settings.Offset=900;
         settings.Profiles[1].Enabled=true;settings.Profiles[1].Map[1]="Ctrl+Shift+P";

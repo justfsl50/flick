@@ -21,6 +21,10 @@ class Smoke {
  if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1")img.Save("bin/Studio.png");
  }
  }
+ using(var pocket=new Pocket()){
+    var d=new DataObject();d.SetText("Flick sample");pocket.Store(0,d);
+    if(!Array.Exists(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Cast<Control>(pocket.Controls)),x=>x.Text=="Flick sample"))throw new Exception("Pocket");
+ }
  using(var radar=new Radar()){
  radar.Bounds=new System.Drawing.Rectangle(-30000,-30000,280,280);
  radar.Profile=Profile.Defaults("brave");radar.Center=new System.Drawing.Point(140,140);radar.Zoom=1;

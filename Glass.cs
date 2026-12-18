@@ -41,7 +41,7 @@ static class Glass
     {
         int r=radius;
         var rect=new Rectangle(-r,-r,2*r,2*r);
-        using(var wash=new LinearGradientBrush(rect,Color.FromArgb(opacity,57,66,88),Color.FromArgb(opacity+30,11,16,31),76))
+        using(var wash=new LinearGradientBrush(rect,Color.FromArgb(opacity,62,62,61),Color.FromArgb(opacity+30,17,17,16),76))
             g.FillEllipse(wash,rect);
         using(var lighting=new LinearGradientBrush(rect,Color.FromArgb(200,255,255,255),Color.FromArgb(36,255,255,255),65)){
             lighting.InterpolationColors=new ColorBlend{
@@ -52,7 +52,7 @@ static class Glass
     }
     static string Symbol(string value){
         int i=Array.IndexOf(Profile.SystemActions,value);
-        if(i>=0)return new[]{"Tasks","Desk","Snip","Vol +","Vol -","Mute","Desk <","Desk >","Prev","Next","Prev","Next","Play"}[i];
+        if(i>=0)return new[]{"Tasks","Desk","Snip","Vol +","Vol -","Mute","Desk <","Desk >","Prev","Next","Prev","Next","Play","Pocket"}[i];
         string[] parts=value.Split('+');return parts[parts.Length-1];
     }
     public static void Draw(Graphics g,Point center,float scale,Profile profile,Command selected)
@@ -82,8 +82,8 @@ static class Glass
                 using(var accent=new SolidBrush(c==Command.Close && profile.Map[(int)c]=="Ctrl+W"?Color.FromArgb(255,255,91,88):Color.White))
                     g.FillEllipse(accent,x-20,y-20,40,40);
             }
-            Color fg=on && (c!=Command.Close || profile.Map[(int)c]!="Ctrl+W")?Art.Ink:Color.FromArgb(disabled?90:250,255,255,255);
-            if(!on)Icon(g,c,x,y+1,1.05f,Color.FromArgb(70,0,0,0));
+            Color fg=on && (c!=Command.Close || profile.Map[(int)c]!="Ctrl+W")?Art.Ink:Color.FromArgb(disabled?64:250,255,255,255);
+            if(!on && !disabled && !Profile.SystemAction(profile.Map[(int)c]))Icon(g,c,x,y+1,1.05f,Color.FromArgb(70,0,0,0));
             if(!disabled && (Profile.SystemAction(profile.Map[(int)c]) || profile.Map[(int)c]!=profile.Template().Map[(int)c]))
                 Art.Text(g,Symbol(profile.Map[(int)c]),new Rectangle((int)x-23,(int)y-11,46,22),fg,11);
             else Icon(g,c,x,y,1.05f,fg);

@@ -1,11 +1,11 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 static class Style
 {
-    public static Color Ink=Color.FromArgb(27,30,42),Muted=Color.FromArgb(93,101,124), Blue=Color.FromArgb(26,105,237),Paper=Color.FromArgb(248,249,252),Gray=Color.FromArgb(231,234,241);
+    public static Color Ink=Color.FromArgb(29,29,27),Muted=Color.FromArgb(89,88,83), Blue=Color.FromArgb(202,67,14),Paper=Color.FromArgb(249,248,245),Gray=Color.FromArgb(232,231,226);
     public static Font Font(float size,bool semibold){return new Font(semibold?"Segoe UI Semibold":"Segoe UI",size,FontStyle.Regular,GraphicsUnit.Pixel);}
     public static void Label(Graphics g,string text,Rectangle r,float size,Color color,bool bold=false,bool centered=false){
         using(var f=Font(size,bold))
@@ -18,24 +18,13 @@ static class Style
         using(var path=Art.Round(rect,d))using(var b=new SolidBrush(color))g.FillPath(b,path);
     }
     public static void Landscape(Graphics g,int w,int h){
-        var state=g.Save();g.ScaleTransform(w/380f,h/460f);g.SmoothingMode=SmoothingMode.AntiAlias;
-        using(var path=Art.Round(new Rectangle(0,0,380,460),42)){
-            g.SetClip(path,CombineMode.Intersect);
-            using(var b=new LinearGradientBrush(new Rectangle(0,-1,380,462),Color.White,Color.Black,90)){
-                b.InterpolationColors=new ColorBlend{Colors=new[]{Color.FromArgb(201,222,255),Color.FromArgb(215,219,255),Color.FromArgb(255,224,213),Color.FromArgb(105,147,230)},Positions=new[]{0f,.37f,.65f,1f}};
-                g.FillRectangle(b,0,0,380,460);
-            }
-            for(int i=0;i<5;i++){
-                int top=235+i*44;
-                using(var wave=new GraphicsPath()){
-                    wave.AddBezier(-10,top-35,142,top-122+40*i,194,top+152-28*i,390,top-118+18*i);
-                    wave.AddLine(390,495,-10,495);wave.CloseFigure();
-                    using(var b=new LinearGradientBrush(new Rectangle(0,80,380,420),Color.FromArgb(105+i*26,199-37*i,185-31*i,255-20*i),Color.FromArgb(200,40,96,192),65+i*13))
-                        g.FillPath(b,wave);
-                    using(var p=new Pen(Color.FromArgb(i>2?15:105,255,255,255),1))g.DrawPath(p,wave);
-                }
-            }
-        }g.Restore(state);
+        Style.Fill(g,new Rectangle(0,0,w,h),22,Color.FromArgb(32,32,31));
+        using(var dots=new SolidBrush(Color.FromArgb(63,63,60)))
+            for(int x=13;x<w;x+=16)for(int y=18;y<h-10;y+=16)g.FillEllipse(dots,x,y,1.5f,1.5f);
+        using(var pen=new Pen(Color.FromArgb(250,105,43),2)){
+            g.DrawArc(pen,61,19,258,258,224,44);
+            g.DrawLine(pen,181,14,190,19);g.DrawLine(pen,190,19,182,26);
+        }
     }
 }
 sealed class Chip : Button
@@ -48,8 +37,8 @@ sealed class Chip : Button
     protected override void OnPaint(PaintEventArgs e){
         var g=e.Graphics;g.Clear(BackColor);
         var rect=new Rectangle(1,1,Width-2,Height-3);
-        if(Chosen)Style.Fill(g,new Rectangle(1,2,Width-2,Height-2),15,Color.FromArgb(26,28,44,68));
-        if(Primary || Chosen || hovered)Style.Fill(g,rect,Segment?15:20,Primary?(hovered?Color.RoyalBlue:Style.Blue):Chosen?Color.White:Style.Gray);
+        if(Chosen)Style.Fill(g,new Rectangle(1,2,Width-2,Height-2),10,Color.FromArgb(26,28,44,68));
+        if(Primary || Chosen || hovered)Style.Fill(g,rect,Segment?10:12,Primary?(hovered?Color.FromArgb(173,54,10):Style.Blue):Chosen?Color.White:Style.Gray);
         Style.Label(g,Text,rect,Segment?13:14,Primary?Color.White:Chosen?Style.Ink:Style.Muted,true,true);
         if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,new Rectangle(4,4,Width-8,Height-8));
     }

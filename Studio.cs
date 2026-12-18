@@ -15,10 +15,16 @@ sealed class Studio : Form
     Point start;
     Command highlight;
     Profile current;
-    string message="Ready to practice";
+    string message="Try a gesture";
     int previous=-1;
     public bool Saved;
-    static readonly string[] names={"","Up or double-click","Upper left","Down or triple-click","Left","Right","Scroll up","Scroll down","Upper right","Lower left","Lower right"};
+    public Action OpenPocket;
+    readonly Chip swap=new Chip();
+    void RefreshWheel(){
+        swap.Text=options.WindowsFirst?"Windows first":"Tabs first";
+        pad.Invalidate();Invalidate();
+    }
+    static readonly string[] names={"","Up or double-click","Upper left","Down or triple-click","Left","Right","App scroll up","App scroll down","Upper right","Lower left","Lower right"};
     static readonly string[] hints={"Hold right to reveal the compass.","Drag the floating handle to any edge.","Gestures work with all overlays hidden."};
     void Place(Control c,int x,int y,int w,int h,string label){
         c.Bounds=new Rectangle(x,y,w,h);c.Text=label;c.BackColor=Style.Paper;Controls.Add(c);
@@ -37,28 +43,37 @@ sealed class Studio : Form
     protected override void OnPaint(PaintEventArgs e){
         var g=e.Graphics;g.Clear(Style.Paper);
         g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        g.DrawIcon(Icon,new Rectangle(28,23,32,32));Style.Label(g,"Flick",new Rectangle(64,17,140,42),30,Style.Ink,true);
-        Style.Label(g,"Practice",new Rectangle(26,71,210,35),20,Style.Ink,true);
-        Style.Label(g,"Shortcuts",new Rectangle(439,71,216,35),20,Style.Ink,true);
-        Style.Label(g,"Test gestures without changing tabs.",new Rectangle(26,103,396,26),14,Style.Muted);
-        Style.Label(g,"Press a shortcut or right-click a field for system actions.",new Rectangle(439,103,414,26),14,Style.Muted);
-        Style.Fill(g,new Rectangle(435,142,417,384),28,Color.White);
-        Style.Fill(g,new Rectangle(434,20,420,40),20,Style.Gray);
-        Style.Fill(g,new Rectangle(28,534,380,40),20,Style.Gray);
-        Style.Label(g,hints[(int)options.Display],new Rectangle(28,579,380,28),13,Style.Muted,false,true);
+        g.DrawIcon(Icon,new Rectangle(27,20,31,31));
+        Style.Label(g,"Flick",new Rectangle(64,12,110,44),28,Style.Ink,true);
+        Style.Label(g,"Practice",new Rectangle(26,76,250,30),20,Style.Ink,true);
+        Style.Label(g,"Hold right and drag. Nothing runs here.",new Rectangle(26,106,395,24),14,Style.Muted);
+        Style.Label(g,"App gestures",new Rectangle(439,76,244,30),20,Style.Ink,true);
+        Style.Label(g,"Press a shortcut or right-click a field for actions.",new Rectangle(439,106,414,24),14,Style.Muted);
+        Style.Fill(g,new Rectangle(435,142,417,384),18,Color.White);
+        Style.Fill(g,new Rectangle(434,15,420,40),12,Style.Gray);
+        Style.Fill(g,new Rectangle(28,555,380,40),12,Style.Gray);
+        Style.Label(g,hints[(int)options.Display],new Rectangle(28,596,380,28),13,Style.Muted,false,true);
+        Style.Label(g,"Scrolling",new Rectangle(27,443,220,32),17,Style.Ink,true);
+        string local=current==null || current.UsesBrowser || current.App=="explorer" || current.App=="Code"?"App tabs":
+            current.Map[6]=="" && current.Map[7]==""?"Off":"App action";
+        string one=options.WindowsFirst?"Windows":local, two=options.WindowsFirst?local:"Windows";
+        Style.Label(g,"Hold right and scroll",new Rectangle(27,483,245,24),14,Style.Muted);
+        Style.Label(g,one,new Rectangle(305,483,105,24),14,Style.Ink,true);
+        Style.Label(g,"Hold right, tap left, then scroll",new Rectangle(27,511,265,24),14,Style.Muted);
+        Style.Label(g,two,new Rectangle(305,511,105,24),14,Style.Ink,true);
         using(var pen=new Pen(Style.Gray))g.DrawLine(pen,28,65,851,65);
     }
     public Studio(Settings settings){
-        options=settings;Text="Flick 0.5   /   Gesture settings";BackColor=Style.Paper;Font=Style.Font(14,false);DoubleBuffered=true;
+        options=settings;Text="Flick 1.0   /   Mouse gestures";BackColor=Style.Paper;Font=Style.Font(14,false);DoubleBuffered=true;
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        AutoScaleMode=AutoScaleMode.None;ClientSize=new Size(880,624);
+        AutoScaleMode=AutoScaleMode.None;ClientSize=new Size(880,641);
         StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
-        Place(profiles,446,27,245,28,"");
+        Place(profiles,446,22,245,28,"");
         profiles.DropDownStyle=ComboBoxStyle.DropDownList;profiles.FlatStyle=FlatStyle.Flat;
         profiles.AccessibleName="Application profile";
         foreach(var p in options.Profiles)profiles.Items.Add(p.Title);
         profiles.SelectedIndexChanged+=delegate{SelectApp(profiles.SelectedIndex);};
-        var add=new Chip{Chosen=true};Place(add,700,23,146,34,"+ Add application");
+        var add=new Chip{Chosen=true};Place(add,700,18,146,34,"+ Add application");
         add.Click+=delegate{AddProfile();};
         Place(enabled,744,74,108,32,"Enable profile");
         int[] ids={1,3,5,4,2,8,9,10,6,7};
@@ -67,34 +82,37 @@ sealed class Studio : Form
             Place(row,439,149+k*37,407,37,"");
             var actions=new ContextMenuStrip();
             foreach(string item in Profile.SystemActions){
-                string value=item;
+                if(Settings.WindowAction(item) && (i==6 || i==7))continue;string value=item;
                 actions.Items.Add(value,null,delegate{row.Input.Text=value;});
             }
             actions.Items.Add(new ToolStripSeparator());
             actions.Items.Add("Disable gesture",null,delegate{row.Input.Clear();});
             row.Input.ContextMenuStrip=actions;
             row.Input.Disposed+=delegate{actions.Dispose();};
-            row.Input.TextChanged+=delegate{if(current!=null){current.Map[i]=boxes[i].Text.Trim();pad.Invalidate();}};
+            row.Input.TextChanged+=delegate{if(current!=null){current.Map[i]=boxes[i].Text.Trim();pad.Invalidate();Invalidate();}};
         }
-        Group(modes,33,537,123,Enum.GetNames(typeof(Mode)),delegate(int i){
+        Group(modes,33,558,123,Enum.GetNames(typeof(Mode)),delegate(int i){
             options.Display=(Mode)i;SelectGroup(modes,i);Invalidate();
         });
         SelectGroup(modes,(int)options.Display);
-        var reset=new Chip();Place(reset,432,550,132,40,"Reset profile");
+        var reset=new Chip();Place(reset,432,580,132,40,"Reset profile");
         reset.Click+=delegate{var p=current.Template();p.App=current.App;p.Browser=current.Browser;p.Enabled=enabled.Checked;LoadProfile(p);};
-        Place(pad,28,142,380,380,"");pad.TabStop=true;pad.AccessibleName="Gesture playground";
+        var pocket=new Chip{Chosen=true};Place(pocket,297,17,110,36,"Pocket");
+        pocket.Click+=delegate{if(OpenPocket!=null)OpenPocket();};
+        swap.Chosen=true;Place(swap,271,442,137,35,"");
+        swap.Click+=delegate{options.WindowsFirst=!options.WindowsFirst;demo=null;RefreshWheel();};
+        RefreshWheel();
+        Place(pad,28,142,380,286,"");pad.TabStop=true;pad.AccessibleName="Gesture playground";
         pad.Paint+=delegate(object sender,PaintEventArgs e){
-            var g=e.Graphics;Style.Landscape(g,380,380);
+            var g=e.Graphics;Style.Landscape(g,380,286);
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            Style.Label(g,"Hold right and drag from the center",new Rectangle(6,15,368,30),14,Style.Ink,true,true);
-            if(current!=null)Glass.Draw(g,new Point(190,181),1.07f,current,highlight);
-            Style.Label(g,message,new Rectangle(5,314,370,29),16,Color.White,true,true);
-            Style.Label(g,"You can also scroll or click left while holding right.",new Rectangle(5,340,370,25),13,Color.White,false,true);
+            if(current!=null)Glass.Draw(g,new Point(190,133),.94f,current,highlight);
+            Style.Label(g,message,new Rectangle(5,246,370,29),14,Color.White,true,true);
         };
         pad.MouseDown+=delegate(object sender,MouseEventArgs e){
             if(e.Button==MouseButtons.Right){
-                pad.Focus();start=e.Location;demo=new Chord();pad.Capture=true;highlight=Command.None;
-                message="Move in any direction";pad.Invalidate();
+                pad.Focus();start=e.Location;demo=new Chord(options.WindowsFirst);pad.Capture=true;highlight=Command.None;
+                message="Move, scroll or click left";pad.Invalidate();
             }else if(e.Button==MouseButtons.Left && demo!=null){
                 demo.Tap(Environment.TickCount,SystemInformation.DoubleClickTime);
                 Report(demo.Finish(0,0,56));
@@ -104,21 +122,25 @@ sealed class Studio : Form
             if(demo==null || demo.Scrolled)return;
             Report(demo.Finish(e.X-start.X,e.Y-start.Y,56));
         };
-        pad.MouseWheel+=delegate(object sender,MouseEventArgs e){if(demo!=null){ Report(demo.Scroll(e.Delta));if(demo.WindowMode)message="Switch windows"; }};
+        pad.MouseWheel+=delegate(object sender,MouseEventArgs e){if(demo!=null){ Report(demo.Scroll(e.Delta));if(demo.WindowMode)message="Switch windows";pad.Invalidate(); }};
         pad.MouseUp+=delegate(object sender,MouseEventArgs e){
             if(e.Button!=MouseButtons.Right || demo==null)return;
             if(!demo.Scrolled)Report(demo.Finish(e.X-start.X,e.Y-start.Y,56));
             demo=null;pad.Capture=false;
         };
         Deactivate+=delegate{demo=null;pad.Capture=false;};
-        var save=new Chip{Primary=true};Place(save,716,550,136,40,"Save & close");save.UseMnemonic=false;
-        var cancel=new Chip();Place(cancel,617,550,89,40,"Cancel");cancel.Click+=delegate{Close();};
+        var save=new Chip{Primary=true};Place(save,716,580,136,40,"Save & close");save.UseMnemonic=false;
+        var cancel=new Chip();Place(cancel,617,580,89,40,"Cancel");cancel.Click+=delegate{Close();};
+        var updates=new CheckBox{Checked=options.CheckUpdates,AutoSize=false};
+        Place(updates,440,539,410,30,"Check GitHub for updates on launch");
+        updates.CheckedChanged+=delegate{options.CheckUpdates=updates.Checked;};
         CancelButton=cancel;profiles.SelectedIndex=0;
         save.Click+=delegate{
             current.Enabled=enabled.Checked;
             for(int index=0;index<options.Profiles.Length;index++)for(int i=1;i<=10;i++){
                 var p=options.Profiles[index];
                 try{
+                    if((i==6||i==7) && Settings.WindowAction(p.Map[i]))throw new FormatException();
                     if(p.Map[i]=="Duplicate URL" && !p.UsesBrowser)throw new FormatException();
                     Profile.KeysFor(p.Map[i]);
                 }catch(FormatException){
@@ -151,11 +173,11 @@ sealed class Studio : Form
     }
     void SelectApp(int i){
         if(previous>=0)current.Enabled=enabled.Checked;
-        previous=i;LoadProfile(options.Profiles[i]);
+        previous=i;LoadProfile(options.Profiles[i]);Invalidate();
     }
     void LoadProfile(Profile p){
         current=options.Profiles[previous]=p;enabled.Checked=p.Enabled;
         for(int i=1;i<=10;i++)boxes[i].Text=p.Map[i];
-        highlight=Command.None;message="Ready to practice";pad.Invalidate();
+        highlight=Command.None;message="Try a gesture";pad.Invalidate();
     }
 }

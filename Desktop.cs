@@ -11,7 +11,8 @@ sealed partial class Flick
     readonly ToolStripMenuItem[] choices=new ToolStripMenuItem[3];
     Profile active;
     Rectangle area;
-    bool studio,dragging;
+    Studio studio;
+    bool dragging;
     Point initial;
     int began,undoTime,fade;
     IntPtr undoWindow;
@@ -30,20 +31,24 @@ sealed partial class Flick
     }
     void OpenStudio()
     {
-        if(studio)return;
-        studio=true;StopHook();CancelGesture();Hide();
-        try{
-            var copy=new Settings{Display=options.Display};
-            copy.Profiles=new Profile[options.Profiles.Length];
-            for(int i=0;i<options.Profiles.Length;i++){
-                var p=options.Profiles[i];
-                copy.Profiles[i]=new Profile(p.App,p.Enabled,String.Join("|",p.Map)){Browser=p.Browser};
+        if(studio!=null && !studio.IsDisposed){studio.WindowState=FormWindowState.Normal;studio.Activate();return;}
+        CancelGesture();Hide();
+        var copy=new Settings{Display=options.Display,WindowsFirst=options.WindowsFirst,CheckUpdates=options.CheckUpdates};
+        copy.Profiles=new Profile[options.Profiles.Length];
+        for(int i=0;i<options.Profiles.Length;i++){
+            var p=options.Profiles[i];
+            copy.Profiles[i]=new Profile(p.App,p.Enabled,String.Join("|",p.Map)){Browser=p.Browser};
+        }
+        var form=studio=new Studio(copy);
+        form.OpenPocket=OpenPocket;
+        form.FormClosed+=delegate{
+            if(form.Saved){
+                options.Profiles=copy.Profiles;options.WindowsFirst=copy.WindowsFirst;
+                options.Welcomed=true;options.CheckUpdates=copy.CheckUpdates;SelectMode(copy.Display);
             }
-            using(var form=new Studio(copy)){
-                form.ShowDialog();
-                if(form.Saved){options.Profiles=copy.Profiles;SelectMode(copy.Display);}
-            }
-        }finally{studio=false;checkedWindow=IntPtr.Zero;}
+            studio=null;checkedWindow=IntPtr.Zero;
+        };
+        form.Show();form.Activate();
     }
     void Setup()
     {

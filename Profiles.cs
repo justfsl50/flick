@@ -9,7 +9,7 @@ public sealed class Profile
 {
     public string App;
     public bool Browser;
-    public static readonly string[] SystemActions={"Task view","Desktop","Screenshot","Volume up","Volume down","Mute","Left desktop","Right desktop","Prev window","Next window","Prev track","Next track","Play/pause"};
+    public static readonly string[] SystemActions={"Task view","Desktop","Screenshot","Volume up","Volume down","Mute","Left desktop","Right desktop","Prev window","Next window","Prev track","Next track","Play/pause","Pocket"};
     public static bool SystemAction(string key){return Array.IndexOf(SystemActions,key)>=0;}
     public static bool IsBrowser(string app){
         return Array.Exists("brave chrome msedge firefox opera opera_gx vivaldi chromium thorium librewolf waterfox floorp zen arc browser duckduckgo mullvad-browser palemoon basilisk seamonkey ungoogled-chromium wavebox".Split(' '),x=>String.Equals(x,app,StringComparison.OrdinalIgnoreCase));
@@ -42,7 +42,7 @@ public sealed class Profile
         if(app=="Code") return new Profile(app,true,"|Ctrl+N|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown||Ctrl+P|F11");
         if(app=="explorer") return new Profile(app,true,"|Ctrl+T||Ctrl+W|Alt+Left|Alt+Right|Ctrl+Shift+Tab|Ctrl+Tab|||F11");
         if(app=="Spotify")return new Profile(app,true,"|Volume up|Ctrl+R|Volume down|Prev track|Next track|Ctrl+Shift+Left|Ctrl+Shift+Right|Ctrl+S|Play/pause|Mute");
-        if(app!="@browsers" && !IsBrowser(app))return new Profile(app,true,"|Task view|Left desktop|Desktop|Volume down|Volume up|Prev window|Next window|Right desktop|Mute|Screenshot");
+        if(app!="@browsers" && !IsBrowser(app))return new Profile(app,true,"|Task view|Left desktop|Desktop|Volume down|Volume up|||Right desktop|Mute|Screenshot");
         return new Profile(app,true,"|Ctrl+T|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown|Duplicate URL|Ctrl+H|F11");
     }
     public static string KeysFor(string value)
@@ -73,6 +73,12 @@ public sealed class Profile
 public sealed class Settings
 {
     public Mode Display=Mode.Dynamic;
+    public bool WindowsFirst=true;
+    public bool CheckUpdates=false, Welcomed=false;
+    public static bool WindowAction(string action){return action=="Prev window" || action=="Next window";}
+    public static bool AllowFullWindow(string app,string cls,bool browser){
+        return browser || app=="explorer" || app=="Code" || app=="SystemSettings" || app=="ApplicationFrameHost" || cls=="ApplicationFrameWindow";
+    }
     public bool Trails=true, Preview=true, Undo=true, Close=true, Wheel=true, Anywhere=true;
     public int Edge=1, Offset=500;
     public Profile[] Profiles={Profile.Defaults("brave"),Profile.Defaults("Code"),Profile.Defaults("explorer"),Profile.Defaults("@browsers"),Profile.Defaults("@all"),Profile.Defaults("Spotify")};
@@ -84,7 +90,8 @@ public sealed class Settings
     }
     public Profile Resolve(string app,string cls){
         if(Blocked(app) || cls=="#32770" || cls=="Progman" || cls=="WorkerW" || cls.StartsWith("Shell_") || cls=="#32768")return null;
-        if(app.Equals("explorer",StringComparison.OrdinalIgnoreCase) && cls!="CabinetWClass" && cls!="ExploreWClass")return null;
+        if(app.Equals("explorer",StringComparison.OrdinalIgnoreCase) && cls!="CabinetWClass" && cls!="ExploreWClass" && cls!="ExplorerWClass")return null;
+        if(app.StartsWith("@"))return null;
         var p=Find(app) ?? Find(Profile.IsBrowser(app)?"@browsers":"@all");
         return p!=null && p.Enabled?p:null;
     }
@@ -92,6 +99,9 @@ public sealed class Settings
         var all=new List<Profile>(Profiles);
         foreach(var p in new Settings().Profiles)if(Find(p.App)==null)all.Add(p);
         Profiles=all.ToArray();
+        foreach(var p in Profiles){
+            for(int i=6;i<=7;i++)if(WindowAction(p.Map[i]))p.Map[i]="";
+        }
     }
     static string PathName { get {return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Flick","settings.xml");} }
     public static Settings Load()

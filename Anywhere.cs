@@ -26,6 +26,7 @@ sealed partial class Flick
 
     void CancelChord()
     {
+        CancelSwitch();
         generation++;
         chord = null;
         leftHeld = false;
@@ -64,12 +65,13 @@ sealed partial class Flick
         int token = generation;
         IntPtr window = target;
         BeginInvoke((Action)delegate {
-            if (token != generation || window != target || GetForegroundWindow() != window ||
-                !anywhere.Checked || pause.Checked || menu.Visible) return;
-            if(windowsOnly || (!context && (command==Command.Previous || command==Command.Next) && (active.Map[(int)command]=="Next window" || active.Map[(int)command]=="Prev window"))){
-                if(ModifierKeys==Keys.None)Cycle((windowsOnly?command==Command.Next:active.Map[(int)command]=="Next window")?1:-1);
+            if(token!=generation || window!=target || !anywhere.Checked || pause.Checked || menu.Visible)return;
+            if(windowsOnly){
+                Cycle(command==Command.Next?1:-1);
+                return;
             }
-            else if (!context) Run(command);
+            if(switching || GetForegroundWindow()!=window)return;
+            if (!context) Run(command);
             else if (Inside(Cursor.Position) && MouseButtons == MouseButtons.None)
             {
                 // Replay an ordinary right click. Ignore generated events in Filter.
@@ -96,6 +98,21 @@ sealed partial class Flick
 
     bool HandleMouse(int m, IntPtr data)
     {
+        if(switching){
+            if(m==RightUp){
+                chord=null;leftHeld=false;
+                int captured=generation;
+                BeginInvoke((Action)delegate{if(captured==generation)CommitSwitch();});
+                return true;
+            }
+            if(m==Wheel && chord!=null){
+                var direction=chord.Scroll((short)(Marshal.ReadInt32(data,8)>>16));
+                QueueAction(direction,false,true);
+                return true;
+            }
+            if(m==LeftUp && leftHeld){leftHeld=false;return true;}
+            if(m==LeftDown || m==RightDown){CancelChord();return false;}
+        }
         if (m != RightDown && chord == null) return false;
         if (pause.Checked || menu.Visible || !anywhere.Checked || GetForegroundWindow()!=target)
         {
@@ -108,10 +125,10 @@ sealed partial class Flick
             if (ModifierKeys != Keys.None || (MouseButtons & MouseButtons.Left)!=0 ||
                 held != MouseButtons.None || !Inside(p)) return false;
             if(toast.Visible && toast.Bounds.Contains(p))return false;
-            CancelSwitch();began=Environment.TickCount;fade=0;radar.Hide();radar.Points.Clear();toast.Hide();
+            generation++;CancelSwitch();began=Environment.TickCount;fade=0;radar.Hide();radar.Points.Clear();toast.Hide();
             origin = p;
             gestures.Reset();
-            chord = new Chord();
+            chord = new Chord(options.WindowsFirst);
             return true;
         }
         if (m == RightUp)
@@ -123,7 +140,8 @@ sealed partial class Flick
             if(finished.Scrolled){
                 int token=generation;
                 BeginInvoke((Action)delegate{
-                    if(cancel || token!=generation || ModifierKeys!=Keys.None)CancelSwitch();
+                    if(token!=generation)return;
+                    if(cancel && !finished.WindowMode)CancelSwitch();
                     else CommitSwitch();
                 });
                 return true;
@@ -140,7 +158,7 @@ sealed partial class Flick
         {
             if (!wheel.Checked) { CancelChord(); return false; }
             Command c = chord.Scroll((short)(Marshal.ReadInt32(data,8)>>16));
-            if (Inside(p)) QueueAction(c,false,chord.WindowMode);
+            if (Inside(p) && ModifierKeys==Keys.None) QueueAction(c,false,chord.WindowMode);
             return true;
         }
         if (m == LeftDown)
