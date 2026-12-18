@@ -71,6 +71,12 @@ sealed class Row : Panel
     public readonly TextBox Input=new ShortcutBox();
     public Command Action;
     public string Caption;
+    string description;
+    public void Describe(string value){
+        description=value;
+        AccessibleName=Caption+", "+value;
+        Invalidate();
+    }
     public Row(int id,string caption){
         Action=(Command)id;Caption=caption;DoubleBuffered=true;
         Input.BorderStyle=BorderStyle.None;Input.Font=Style.Font(13,true);Input.TextAlign=HorizontalAlignment.Center;
@@ -82,6 +88,12 @@ sealed class Row : Panel
     }
     protected override void OnPaint(PaintEventArgs e){
         var g=e.Graphics;g.Clear(Style.Surface);
+        if(!Input.Visible){
+            Style.Label(g,Caption,new Rectangle(12,0,207,35),14,Style.Muted);
+            Style.Label(g,description??"Off",new Rectangle(228,0,171,35),14,description=="Off"?Style.Muted:Style.Ink,true);
+            using(var line=new Pen(Style.Gray))g.DrawLine(line,12,36,395,36);
+            return;
+        }
         Glass.Icon(g,Action,22,18,.77f,Style.Muted);
         Style.Label(g,Caption,new Rectangle(42,0,194,35),14,Style.Ink,true);
         Style.Fill(g,new Rectangle(236,4,163,28),14,Style.Paper);
@@ -92,8 +104,14 @@ sealed class Row : Panel
 
 sealed class ShortcutBox : TextBox
 {
+    protected override void OnKeyPress(KeyPressEventArgs e){
+        // Printable text is never a gesture. Accept only validated key chords.
+        if(!Char.IsControl(e.KeyChar))e.Handled=true;
+        base.OnKeyPress(e);
+    }
     protected override bool ProcessCmdKey(ref Message msg,Keys data)
     {
+        if(ReadOnly)return base.ProcessCmdKey(ref msg,data);
         Keys key=data&Keys.KeyCode;
         if(data==Keys.Back || data==Keys.Delete){Clear();return true;}
         if((data&(Keys.Alt|Keys.Control))!=0 || (key>=Keys.F1 && key<=Keys.F16)){
@@ -113,8 +131,16 @@ sealed class ShortcutBox : TextBox
 
 sealed class DarkMenu : ToolStripProfessionalRenderer {
     public DarkMenu():base(new Palette()){RoundedEdges=false;}
+    protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e){e.Graphics.Clear(Style.Surface);}
+    protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e){
+        using(var brush=new SolidBrush(e.Item.Selected?Style.Blue:Style.Surface))e.Graphics.FillRectangle(brush,new Rectangle(Point.Empty,e.Item.Size));
+    }
+    protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e){
+        e.ArrowColor=e.Item.Selected?Style.Paper:Style.Ink;base.OnRenderArrow(e);
+    }
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){
-        e.TextColor=e.Item.Enabled?Style.Ink:Style.Muted;base.OnRenderItemText(e);
+        e.TextColor=e.Item.Selected?Style.Paper:e.Item.Enabled?Style.Ink:Style.Muted;
+        TextRenderer.DrawText(e.Graphics,e.Text,e.TextFont,e.TextRectangle,e.TextColor,e.TextFormat);
     }
     sealed class Palette:ProfessionalColorTable{
         public override Color ToolStripDropDownBackground{get{return Style.Surface;}}

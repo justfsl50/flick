@@ -35,8 +35,27 @@ class Overlay : Form
     protected override CreateParams CreateParams {get{var p=base.CreateParams;p.ExStyle|=0x08000080|(pass?0x80020:0);return p;}}
     protected override void WndProc(ref Message m){if(m.Msg==0x21){m.Result=(IntPtr)3;return;}base.WndProc(ref m);}
 }
+// Delay only the hint. The gesture recognizer never waits for this timer.
+sealed class CompassDelay
+{
+    public const int DelayMs=300;
+    int token,stillSince;
+    Point anchor;
+    bool tracking;
+    public bool Ready(int gesture,int start,int now,Point origin,Point pointer,float scale)
+    {
+        if(!tracking || token!=gesture){
+            tracking=true;token=gesture;stillSince=start;anchor=origin;
+        }
+        if(Math.Max(Math.Abs(pointer.X-anchor.X),Math.Abs(pointer.Y-anchor.Y))>7*scale){
+            anchor=pointer;stillSince=now;
+        }
+        return unchecked((uint)(now-stillSince))>=DelayMs;
+    }
+}
 sealed class Radar : Layer
 {
+    public readonly CompassDelay Delay=new CompassDelay();
     public readonly List<Point> Points=new List<Point>();
     public Profile Profile;
     public Command Selection;

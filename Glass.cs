@@ -51,8 +51,19 @@ static class Glass
         }
     }
     static string Symbol(string value){
-        int i=Array.IndexOf(Profile.SystemActions,value);
-        if(i>=0)return new[]{"Tasks","Desk","Snip","Vol +","Vol -","Mute","Desk <","Desk >","Prev","Next","Prev","Next","Play","Pocket"}[i];
+        switch(value){
+            case "Task view":return "Tasks";
+            case "Desktop":return "Desk";
+            case "Screenshot":return "Snip";
+            case "Volume up":return "Vol +";
+            case "Volume down":return "Vol -";
+            case "Left desktop":return "Desk <";
+            case "Right desktop":return "Desk >";
+            case "Prev window":case "Prev track":return "Prev";
+            case "Next window":case "Next track":return "Next";
+            case "Play/pause":return "Play";
+            case "Clipboard history":return "Clips";
+        }
         string[] parts=value.Split('+');return parts[parts.Length-1];
     }
     public static void Draw(Graphics g,Point center,float scale,Profile profile,Command selected)
@@ -60,43 +71,49 @@ static class Glass
         var state=g.Save();g.TranslateTransform(center.X,center.Y);g.ScaleTransform(scale,scale);
         g.SmoothingMode=SmoothingMode.AntiAlias;
         g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        for(int i=13;i>0;i--){
-            using(var p=new Pen(Color.FromArgb(3+(13-i)/2,4,9,23),2*i))g.DrawEllipse(p,-106,-101,212,212);
-        }
-        Lens(g,106,146);
-        using(var rim=new Pen(Color.FromArgb(62,255,255,255),1.6f)){
-            g.DrawArc(rim,-104,-104,208,208,209,68);
-            g.DrawArc(rim,-104,-104,208,208,34,41);
-        }
-        using(var p=new Pen(Color.FromArgb(24,255,255,255),2))g.DrawEllipse(p,-103,-103,206,206);
+        // A single translucent surface keeps text legible over both light
+        // documents and dark editors. Unassigned directions stay empty.
+        using(var shadow=new SolidBrush(Color.FromArgb(42,0,0,0)))
+            g.FillEllipse(shadow,-96,-93,192,192);
+        Lens(g,94,185);
+        var defaults=profile.Template().Map;
         for(int i=0;i<8;i++){
-            var c=Gestures.Compass[i];bool on=selected==c;
+            var c=Gestures.Compass[i];
+            string binding=profile.Map[(int)c];
+            if(String.IsNullOrEmpty(binding))continue;
+            bool on=selected==c;
             double angle=i*Math.PI/4;
-            float x=(float)Math.Cos(angle)*78,y=(float)Math.Sin(angle)*78;
-            var offset=g.Save();g.RotateTransform(i*45+22.5f);
-            using(var tick=new Pen(Color.FromArgb(89,255,255,255),1))g.DrawLine(tick,93,0,99,0);
-            g.Restore(offset);
-            bool disabled=String.IsNullOrEmpty(profile.Map[(int)c]);
+            float x=(float)Math.Cos(angle)*70,y=(float)Math.Sin(angle)*70;
+            bool system=Profile.SystemAction(binding);
+            bool custom=binding!=defaults[(int)c];
             if(on){
-                using(var halo=new SolidBrush(Color.FromArgb(40,255,255,255)))g.FillEllipse(halo,x-24,y-24,48,48);
-                using(var accent=new SolidBrush(c==Command.Close && profile.Map[(int)c]=="Ctrl+W"?Color.FromArgb(255,255,91,88):Color.White))
-                    g.FillEllipse(accent,x-20,y-20,40,40);
+                using(var accent=new SolidBrush(binding=="Ctrl+W"?Color.FromArgb(255,169,160):Art.Mint))
+                    g.FillEllipse(accent,x-21,y-21,42,42);
             }
-            Color fg=on && (c!=Command.Close || profile.Map[(int)c]!="Ctrl+W")?Art.Ink:Color.FromArgb(disabled?64:250,255,255,255);
-            if(!on && !disabled && !Profile.SystemAction(profile.Map[(int)c]))Icon(g,c,x,y+1,1.05f,Color.FromArgb(70,0,0,0));
-            if(!disabled && (Profile.SystemAction(profile.Map[(int)c]) || profile.Map[(int)c]!=profile.Template().Map[(int)c]))
-                Art.Text(g,Symbol(profile.Map[(int)c]),new Rectangle((int)x-23,(int)y-11,46,22),fg,11);
-            else Icon(g,c,x,y,1.05f,fg);
+            Color fg=on?Art.Ink:Color.FromArgb(244,255,255,255);
+            if(system || custom){
+                Art.Text(g,Symbol(binding),new Rectangle((int)x-21,(int)y-10,42,20),fg,10);
+            }else if(binding=="Ctrl+P" || binding=="Ctrl+Shift+P"){
+                // File search and command palette share a search glyph.
+                using(var pen=new Pen(fg,1.8f){EndCap=LineCap.Round}){
+                    g.DrawEllipse(pen,x-8,y-8,12,12);
+                    g.DrawLine(pen,x+3,y+3,x+8,y+8);
+                }
+            }else Icon(g,c,x,y,1,fg);
         }
-        using(var line=new Pen(Color.FromArgb(55,255,255,255),1))g.DrawEllipse(line,-52,-52,104,104);
+        using(var line=new Pen(Color.FromArgb(43,255,255,255),1))g.DrawEllipse(line,-46,-46,92,92);
         if(selected!=Command.None){
-            using(var b=new SolidBrush(Color.FromArgb(108,12,16,30)))g.FillEllipse(b,-51,-51,102,102);
             string label=profile.Label(selected);
-            Art.Text(g,label,new Rectangle(-47,-30,94,21),Color.White,label.Length>11?11:13);
             string keys=profile.Map[(int)selected];
-            if(keys=="Duplicate URL")keys="Open URL";
-            if(keys==label)keys="Release";
-            Art.Text(g,keys,new Rectangle(-45,12,90,18),Color.FromArgb(213,239,245,255),10);
+            if(String.IsNullOrEmpty(keys)){
+                Art.Text(g,"Off",new Rectangle(-40,-11,80,22),Color.LightGray,12);
+            }else{
+                if(keys=="Duplicate URL")keys="Open URL";
+                if(keys==label)keys="Release";
+                if(label=="Clipboard history")label="Clipboard";
+                Art.Text(g,label,new Rectangle(-44,-22,88,20),Color.White,label.Length>11?10:12);
+                Art.Text(g,keys,new Rectangle(-44,4,88,18),Art.Mint,keys.Length>12?9:10);
+            }
         }else{
             using(var p=new Pen(Color.FromArgb(159,255,255,255),1.3f))g.DrawEllipse(p,-8,-8,16,16);
             g.FillEllipse(Brushes.White,-2,-2,4,4);

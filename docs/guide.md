@@ -1,27 +1,51 @@
-# Customize Flick
+# Flick 1.4 for Windows
 
-- Select an app and press a shortcut in a field. Right-click for system actions or clear the field to disable it. The scrolling preference applies across profiles.
-- Use **Add application** for a browser or app Flick does not recognize. The executable name identifies the app. Disable its profile to exclude it. Existing profile choices carry over except conflicting window actions in app scroll slots.
-- Choose Dynamic for an on-demand compass, Floating for a draggable handle, or Invisible to hide Flick overlays. Windows still shows its own task switcher.
-- Right-click the tray icon for Pause, wheel controls, Close controls, trails, browser previews and Undo. Undo sends Ctrl+Shift+T to the same browser window for 4.5 seconds. It restores the latest closure. Closing the last tab can close the window.
-- Pocket holds four temporary items. Drop plain text, bitmaps or file references onto slots, or choose Paste here. Click to copy or drag out to a compatible app. Closing Pocket clears its slots. It does not clear the Windows clipboard.
+## First minute
+
+Quit the older copy from its tray icon after saving anything in Pocket. Install the x64 MSI or extract the portable ZIP and start Flick.exe. Keep Defender enabled. This build is unsigned. If Windows blocks it, wait for a signed build.
+
+Try the four Quick start exercises inside the preview. They leave your tabs and windows alone. Open Quick start again from settings at any time.
+
+## Three gestures to remember
+
+1. Hold right and scroll to switch windows. Release right to choose.
+2. Hold right, tap left once and scroll to switch tabs in supported apps. Release right to finish.
+3. Hold right and pause to see the compass. Drag toward an action and release. Once you know it, drag immediately.
+
+The first scroll picks a mode until you release right. Choose Windows first in settings to swap the scroll order. To cancel a drag, return to the starting point before releasing or press Escape while holding right. Completed scroll actions take effect immediately. For the usual context menu, click right without moving.
+
+## What changes with the app
+
+| App | Up | Down | Left and right |
+| --- | --- | --- | --- |
+| Browser | New tab | Close tab | Back and forward |
+| File Explorer | New tab on supported Windows versions | Close tab or window | Back and forward |
+| Cursor and VS Code | New file | Close editor | Back and forward |
+| Windows Terminal | New tab | Off | Previous and next tab |
+| Desktop and taskbar | Task View | Show desktop | Volume |
+
+Hold right and double-click left for Up or triple-click left for Down. In a browser, upper left reopens a tab and upper right opens the current address again. Browser Undo is available for 4.5 seconds when using the default shortcuts. Closing the last tab can close the window.
+
+## Make it yours
+
+Double-click the tray icon. Flick follows the last supported window. Switch to another app and return to Flick to see its actions. Check the Automatic heading, choose Customize, then press a shortcut in a field or right-click for presets. Turn off Enabled to exclude that app. Save & close keeps edits. Cancel discards unsaved changes.
+
+Dynamic shows the compass after a pause. Floating adds a draggable edge handle. Invisible hides Flick overlays. Right-click the tray icon to pause or quit.
+
+## Pocket
+
+Open Pocket from settings or the tray. Drop text, an image or file references into one of four temporary slots. Click an empty row or press Ctrl+V to save clipboard content. Click an item or press 1 to 4 to copy it back. Drag it to another app or choose Replace to overwrite it from the clipboard. Closing Pocket forgets its contents. Clearing Pocket leaves the Windows clipboard alone. File references still need the original files.
 
 ## Privacy and limits
 
-Flick uses a Windows mouse hook and sends local shortcuts. It ignores simulated mouse events. No account, analytics or input history. Settings live in %LOCALAPPDATA%\Flick\settings.xml. Optional update checks read VERSION from GitHub. You choose whether to download and install a new build.
+Flick matches process names and window classes to preset shortcuts. Unknown apps get Windows controls. It cannot discover arbitrary app commands. Windows Settings and elevated Task Manager sessions may restrict gestures. Games, maps, Explorer right-drag menus and 3D tools can conflict with gestures. Pause Flick or disable it for that app. Secure desktops and some password managers are excluded. Exclusions cannot cover every app or individual field.
 
-Right-drag can conflict with games, maps, 3D tools and Explorer drag menus. Pause Flick to restore native behavior. Small windows, elevated apps, some full-screen programs, password managers and protected desktops may not work. App exclusions are partial. Browser fields cannot be identified individually. Alt+Tab follows your Windows preferences, including any Edge tabs Windows includes. A six-second idle timeout cancels a stuck window switch.
+Mouse gestures run locally. No analytics, automatic clipboard capture or input history. Settings are in %LOCALAPPDATA%/Flick/settings.xml. Optional update checks read VERSION from GitHub. Windows clipboard history has its own settings.
 
 ## Build and test
 
-Run **build.cmd** on x64 Windows. It compiles the executable and runs gesture, profile, Pocket and rendering tests. The resulting app is in bin. No packages are downloaded.
+Run build.cmd on Windows with .NET Framework 4.8. Use Python 3.12 x64 to run package.py and verify.py after building. Run dotnet run --project portable/checks with .NET 8. Set FLICK_BENCH=1 and run bin/Smoke.exe for a 30-second idle sample in the test process.
 
-For a manual release check, try the window gesture in File Explorer, Windows Settings and a browser. Check the active tab stays put. Then switch tabs inside Explorer and the browser, reverse the preference and verify both gestures. Check ordinary right-click, high-resolution wheels, rapid releases and switching focus mid-gesture.
+## Other platforms
 
-## Distribution and platform work
-
-Run python package.py with Windows x64 Python 3.12 after build.cmd to generate an unsigned per-user MSI. Test installation, repair and uninstall on a clean Windows account before public release. Sign the executable before packaging, then sign the MSI and verify both signatures for direct distribution. For the Store, build a separate MSIX using the publisher identity assigned in Partner Center.
-
-Run dotnet run --project portable/checks with .NET 8 to test the shared gesture recognizer. A native adapter begins a Chord on right down, passes left taps and normalized wheel deltas, then calls Finish on release. A full wheel detent is 120 units. Cancel on focus loss or lost capture. Keep ordinary clicks native, release any held modifiers on cancellation and suppress only recognized actions.
-
-The current desktop app runs on Windows. macOS needs a permission-aware mouse event adapter and native application switching. Linux needs separate desktop integration for X11 and Wayland compositors. Neither native port is included. The CI matrix tests recognition only on those systems.
+See the [macOS](../ports/mac/README.md) and [Linux X11](../ports/linux/README.md) instructions. Both are experimental command-line helpers. Native testing is pending.

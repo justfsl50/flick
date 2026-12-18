@@ -31,7 +31,7 @@ m.add_data(db,'FeatureComponents',[('Main','App')])
 m.add_data(db,'Registry',[('Installed',1,r'Software\Flick','InstalledVersion',version,'App')])
 m.add_data(db,'Shortcut',[('StartFlick','ProgramMenuFolder','Flick','App','[INSTALLDIR]Flick.exe',None,'Flick gestures',None,None,None,1,'INSTALLDIR')])
 cab=m.CAB('Flick.cab')
-for file,path in [('Flick.exe','bin/Flick.exe'),('Guide.md','README.md'),('License.txt','LICENSE')]:
+for file,path in [('Flick.exe','bin/Flick.exe'),('Guide.md','Guide12.md'),('License.txt','LICENSE')]:
     idx,key=cab.append(str(Path(path).resolve()),file,None)
     m.add_data(db,'File',[(key,'App',file,Path(path).stat().st_size,version+'.0' if idx==1 else None,None,512,idx)])
 cab.commit(db)

@@ -31,6 +31,9 @@ sealed partial class Flick
     }
     void CancelSwitch(){EndSwitch(true);}
     void CommitSwitch(){EndSwitch(false);}
+    internal static void ShowHistory(){
+        Key(91,false);try{Key(86,false);Key(86,true);}finally{Key(91,true);}
+    }
     void SystemGesture(string action){
         if(action=="Next window" || action=="Prev window"){
             Cycle(action=="Next window"?1:-1);
@@ -40,6 +43,7 @@ sealed partial class Flick
         if(action=="Pocket"){OpenPocket();return;}
         byte[] keys;
         switch(action){
+            case "Clipboard history":ShowHistory();return;
             case "Task view":keys=new byte[]{91,9};break;
             case "Desktop":keys=new byte[]{91,68};break;
             case "Screenshot":keys=new byte[]{91,16,83};break;

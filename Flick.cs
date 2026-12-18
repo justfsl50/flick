@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.0.0")]
 [assembly: System.Reflection.AssemblyProduct("Flick")]
 
 sealed partial class Flick : Form
@@ -19,7 +19,8 @@ sealed partial class Flick : Form
     [DllImport("user32.dll", CharSet=CharSet.Unicode)]
     static extern int GetClassName(IntPtr h, System.Text.StringBuilder name, int size);
 
-    readonly Timer clock = new Timer { Interval = 25 };
+    const int IdleInterval=64;
+    readonly Timer clock = new Timer { Interval = IdleInterval };
     readonly Gestures gestures = new Gestures(Math.Min(SystemInformation.DoubleClickTime, 390));
     readonly NotifyIcon tray = new NotifyIcon();
     readonly ContextMenuStrip menu = new ContextMenuStrip{BackColor=Style.Surface,ForeColor=Style.Ink,Renderer=new DarkMenu()};
@@ -66,7 +67,7 @@ sealed partial class Flick : Form
         BackColor = Color.FromArgb(21,24,38);
         StartPosition=FormStartPosition.Manual;
         Opacity=.92;
-        menu.Items.Add("Flick    /    1.1").Enabled=false;
+        menu.Items.Add("Flick    /    1.4.0").Enabled=false;
         menu.Items.Add("Pocket",null,delegate{BeginInvoke((Action)OpenPocket);});
         menu.Items.Add("Gesture settings",null,delegate{BeginInvoke((Action)OpenStudio);});
         menu.Items.Add(new ToolStripSeparator());
@@ -78,7 +79,7 @@ sealed partial class Flick : Form
         menu.Items.Add("Check for updates",null,delegate{CheckUpdates(true);});
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit Flick",null,delegate { Application.Exit(); });
-        tray.Text = "Flick 1.1 | Right-click for gestures";
+        tray.Text = "Flick 1.4.0 | Right-click for gestures";
         tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
@@ -94,7 +95,7 @@ sealed partial class Flick : Form
         if(checking)return;
         checking=true;
         var client=new System.Net.WebClient();
-        client.Headers["User-Agent"]="Flick-Windows/1.1";
+        client.Headers["User-Agent"]="Flick-Windows/1.4";
         client.DownloadStringCompleted+=delegate(object sender,System.Net.DownloadStringCompletedEventArgs args){
             checking=false;client.Dispose();if(IsDisposed)return;
             Version latest;
@@ -109,6 +110,37 @@ sealed partial class Flick : Form
         client.DownloadStringAsync(new Uri("https://raw.githubusercontent.com/justfsl50/flick/main/VERSION"));
     }
 
+    string lastApp="@shell";
+    IntPtr observed;
+    // Observe focus separately from pointer routing. Crossing the taskbar
+    // to open the tray should never replace the user's editing target.
+    void Observe(IntPtr h){
+        if(h==observed || h==IntPtr.Zero)return;
+        observed=h;
+        var name=new System.Text.StringBuilder(100);
+        GetClassName(h,name,name.Capacity);
+        string cls=name.ToString();
+        if(cls.StartsWith("Shell_"))return;
+        int pid;GetWindowThreadProcessId(h,out pid);
+        try{
+            using(var process=Process.GetProcessById(pid)){
+                string app=process.ProcessName;
+                var p=options.Context(app,cls);
+                if(p==null || app=="ApplicationFrameHost" || app=="ShellExperienceHost" || app=="StartMenuExperienceHost")return;
+                lastApp=p.App=="@shell"?"@shell":app;
+                if(studio!=null && !studio.IsDisposed && studio.Visible)studio.Follow(lastApp);
+            }
+        }catch(ArgumentException){}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+    }
+    IntPtr shell;
+    readonly System.Text.StringBuilder shellName=new System.Text.StringBuilder(100);
+    IntPtr ShellAt(Point point){
+        var root=GetAncestor(WindowFromPoint(point),2);
+        if(root==IntPtr.Zero)return IntPtr.Zero;
+        if(root==checkedWindow && eligible && active!=null && active.App!="@shell")return IntPtr.Zero;
+        if(GetClassName(root,shellName,shellName.Capacity)==0)return IntPtr.Zero;
+        return Settings.IsShell(shellName.ToString())?root:IntPtr.Zero;
+    }
     bool Match(IntPtr h)
     {
         if (h == IntPtr.Zero || IsIconic(h)) return false;
@@ -147,14 +179,46 @@ sealed partial class Flick : Form
         Invalidate();
     }
 
+    Point idlePointer;
+    int lastGeometry;
     void Tick(object sender, EventArgs args)
     {
         if(reopen.WaitOne(0)){OpenStudio();return;}
+        if(CancelRequested())return;
+        int interval=chord!=null || switching || held!=MouseButtons.None ? 16 :
+                     pause.Checked ? 250 : Pill ? 32 : IdleInterval;
+        if(clock.Interval!=interval)clock.Interval=interval;
         if(switching){
             if(pause.Checked || menu.Visible || unchecked((uint)(Environment.TickCount-lastSwitch))>6000)CancelChord();
             return;
         }
         IntPtr h = GetForegroundWindow();
+        Observe(h);
+        // Check focus every tick. Skip repeated window geometry and shell lookups
+        // while stationary. Inside() still validates the actual target on press.
+        var pointer=Cursor.Position;
+        int now=Environment.TickCount;
+        if(chord==null && h==target && h!=IntPtr.Zero && hook!=IntPtr.Zero &&
+           !Pill && !pause.Checked && !menu.Visible && !radar.Visible &&
+           !toast.Visible && !preview.Visible && held==MouseButtons.None &&
+           checkedWindow!=IntPtr.Zero && pointer==idlePointer &&
+           unchecked((uint)(now-lastGeometry))<500)return;
+        idlePointer=pointer;lastGeometry=now;
+        // Bind to the shell under the pointer, without giving it foreground focus.
+        // Never route a desktop shortcut to an unrelated foreground application.
+        var nextShell=anywhere.Checked && !pause.Checked && !menu.Visible && h!=IntPtr.Zero
+            ?(chord==null?ShellAt(pointer):shell):IntPtr.Zero;
+        if(shell!=nextShell){
+            CancelGesture();Hide();shell=nextShell;checkedWindow=IntPtr.Zero;target=IntPtr.Zero;
+        }
+        if(shell!=IntPtr.Zero){
+            if(target!=h)CancelGesture();
+            target=h;active=options.Find("@shell");
+            if(active==null || !active.Enabled){StopHook();Hide();return;}
+            scale=Math.Max(1f,GetDpiForWindow(shell)/96f);
+            area=Screen.FromPoint(chord==null?Cursor.Position:origin).Bounds;
+            DrawGesture();StartHook();return;
+        }
         Rectangle r;
         Point top = Point.Empty;
         if (pause.Checked || menu.Visible || !Match(h) || !GetClientRect(h,out r) ||
@@ -186,7 +250,8 @@ sealed partial class Flick : Form
         string keys=Profile.KeysFor(active.Map[(int)c]);
         if (keys == null || pause.Checked || menu.Visible ||
             (c == Command.Close && !close.Checked) || ModifierKeys != Keys.None ||
-            target == IntPtr.Zero || GetForegroundWindow() != target || !Match(target)) return;
+            target == IntPtr.Zero || GetForegroundWindow() != target || (shell==IntPtr.Zero && !Match(target))) return;
+        if(shell!=IntPtr.Zero && !Profile.SystemAction(keys))return;
         try {
             if(Profile.SystemAction(keys)){ SystemGesture(keys); return; }
             SendKeys.SendWait(keys); Feedback(c);
@@ -283,7 +348,7 @@ sealed partial class Flick : Form
                 if(System.Threading.EventWaitHandle.TryOpenExisting(@"Local\Flick.Open.1",out signal)){
                     using(signal)signal.Set();return;
                 }
-                using(var wait=new Form{Text="Flick 1.1",ClientSize=new Size(430,165),BackColor=Style.Paper,
+                using(var wait=new Form{Text="Flick 1.4",ClientSize=new Size(430,165),BackColor=Style.Paper,
                     FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen})
                 using(var poll=new Timer{Interval=350})
                 {

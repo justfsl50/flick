@@ -9,7 +9,7 @@ sealed class Guide : Form {
     readonly Chip next=new Chip{Primary=true}, back=new Chip();
     readonly Label heading=new Label(), instruction=new Label(), feedback=new Label();
     readonly string[] titles={"Switch windows","Switch browser tabs","Open a new tab","Close a tab"};
-    int step, taps;
+    int step, taps, selected;
     bool done;
     Chord chord;
     Point start;
@@ -38,16 +38,24 @@ sealed class Guide : Form {
         practice.MouseDown+=delegate(object s,MouseEventArgs e){
             if(e.Button==MouseButtons.Right){
                 practice.Focus();practice.Capture=true;start=e.Location;
-                chord=new Chord(windowsFirst);taps=0;done=false;
-                Status("Holding right. "+(step<2?(NeedsTap?"Tap left once, then scroll.":"Scroll the wheel."):"Click left "+(step==2?"twice.":"three times.")));
+                chord=new Chord(windowsFirst);taps=0;done=false;selected=1;
+                Status("Holding right. "+(step<2?(NeedsTap?"Tap left once, then scroll.":"Scroll the wheel."):(step==2?"Drag up or click left twice.":"Drag down or click left three times.")));
             }else if(e.Button==MouseButtons.Left && chord!=null && !chord.Scrolled){
                 chord.Tap(Environment.TickCount,SystemInformation.DoubleClickTime);taps++;
                 Status(taps+" left click"+(taps==1?"":"s")+(step<2&&NeedsTap?"   /   Scroll now":""));
             }
         };
+        practice.MouseMove+=delegate(object s,MouseEventArgs e){
+            if(step<2 || chord==null || chord.Scrolled || taps>0)return;
+            var gesture=chord.Finish(e.X-start.X,e.Y-start.Y,56);
+            done=gesture==(step==2?Command.Open:Command.Close);
+            Status(done?"Release right to finish.":step==2?"Move straight up.":"Move straight down.");
+        };
         practice.MouseWheel+=delegate(object s,MouseEventArgs e){
             if(chord==null)return;
-            if(chord.Scroll(e.Delta)!=Command.None){
+            Command direction=chord.Scroll(e.Delta);
+            if(direction!=Command.None){
+                selected=(selected+(direction==Command.Previous?2:1))%3;
                 done=step<2 && chord.WindowMode==(step==0);
                 Status((chord.WindowMode?"Window switch":"Tab switch")+" detected. Release right.");
             }
@@ -57,10 +65,12 @@ sealed class Guide : Form {
             if(e.Button!=MouseButtons.Right||chord==null)return;
             if(!chord.Scrolled){
                 var c=chord.Finish(e.X-start.X,e.Y-start.Y,56);
-                done=(step==2&&taps==2&&c==Command.Open)||(step==3&&taps==3&&c==Command.Close);
+                done=(step==2&&c==Command.Open)||(step==3&&c==Command.Close);
             }
+            if(done && step>=2)selected=step==2?3:0;
             chord=null;practice.Capture=false;
-            Status(done?"Got it. "+titles[step]+" worked here.":"Try again. Keep right held until the last step.");
+            string result=step<2?(step==0?"Window ":"Tab ")+(selected+1)+" selected.":step==2?"New tab opened.":"Tab closed.";
+            Status(done?"Got it. "+result:step<2?(NeedsTap?"Tap left once before scrolling.":"Scroll while holding only right."):"Start in the middle and drag straight "+(step==2?"up.":"down."));
         };
         Deactivate+=delegate{if(chord!=null)Page(step);};
         Page(0);
@@ -76,13 +86,13 @@ sealed class Guide : Form {
         feedback.Text=text;feedback.ForeColor=done?Style.Blue:Style.Muted;practice.Invalidate();
     }
     void Page(int n){
-        step=n;chord=null;taps=0;done=false;practice.Capture=false;
+        step=n;selected=1;chord=null;taps=0;done=false;practice.Capture=false;
         heading.Text=titles[n];
-        instruction.Text="Hold the right mouse button. "+(n<2?(NeedsTap?"Tap left once, then scroll.":"Scroll the wheel."):
-            n==2?"Double-click left.":"Triple-click left.")+"\n"+
-            (n==0?"Release right to select the window.":n==1?"Release right when you reach the tab you want.":n==2?"Release right to open the tab.":"Release right to close. In a browser, Ctrl+Shift+T reopens it.");
+        instruction.Text=n<2
+            ?"Hold right over the preview. "+(NeedsTap?"Tap left once, then scroll.":"Scroll the wheel.")+"\nRelease right to choose the highlighted "+(n==0?"window.":"tab.")
+            :"Hold right in the middle. Drag "+(n==2?"up":"down")+" and release.\nOr hold right and click left "+(n==2?"twice.":"three times.");
         back.Visible=n>0;next.Text=n==3?"Finish":"Next";
-        Status("Try it in the box above. Your windows and tabs stay put.");
+        Status("Practice here. Your real windows and tabs stay put.");
         Invalidate();
     }
     protected override void OnPaint(PaintEventArgs e){
@@ -96,21 +106,26 @@ sealed class Guide : Form {
     void DrawMouse(object s,PaintEventArgs e){
         var g=e.Graphics;g.Clear(Style.Paper);
         Style.Fill(g,practice.ClientRectangle,16,Style.Surface);
-        Style.Fill(g,new Rectangle(73,18,84,122),78,Style.Edge);
-        Style.Fill(g,new Rectangle(75,20,80,118),76,Style.Paper);
-        Style.Fill(g,new Rectangle(117,25,30,50),28,chord==null?Style.Blue:Style.Ink);
-        bool left=step>=2||NeedsTap;
-        Style.Fill(g,new Rectangle(83,25,29,50),28,left?Style.Lilac:Style.Gray);
-        Style.Fill(g,new Rectangle(108,33,14,33),14,Style.Paper);
-        Style.Fill(g,new Rectangle(111,36,8,26),8,step<2?Style.Gold:Style.Gray);
-        int y=step<2&&left?20:35;
-        Line(g,y,"Hold right",Style.Blue);y+=31;
-        if(left){Line(g,y,step<2?"Tap left once":step==2?"Click left twice":"Click left three times",Style.Lilac);y+=31;}
-        if(step<2){Line(g,y,"Scroll",Style.Gold);y+=31;}
-        Line(g,y,"Release right",Style.Muted);
-    }
-    static void Line(Graphics g,int y,string text,Color color){
-        Style.Fill(g,new Rectangle(218,y+9,9,9),9,color);
-        Style.Label(g,text,new Rectangle(239,y-2,261,30),16,Style.Ink,true);
+        // A local simulation gives immediate feedback without desktop input.
+        int count=3;
+        if(step>=2 && done && chord==null)count=step==2?4:2;
+        int gap=8, width=(486-gap*(count-1))/count;
+        for(int i=0;i<count;i++){
+            bool active=i==selected;
+            int left=22+i*(width+gap);
+            Rectangle tile=new Rectangle(left,24,width,step==0?84:40);
+            Style.Fill(g,tile,12,active?Style.Blue:Style.Gray);
+            Style.Label(g,(step==0?"Window ":"Tab ")+(i+1),tile,15,
+                        active?Style.Paper:Style.Ink,true,true);
+        }
+        if(step!=0){
+            Style.Fill(g,new Rectangle(22,70,486,38),10,Style.Paper);
+            Style.Label(g,step==1?"Switch tabs":step==2?"Drag up":"Drag down",
+                        new Rectangle(22,70,486,38),14,Style.Muted,false,true);
+        }
+        string tip=done && chord==null?"Try again or continue":chord==null?"Hold right here":
+            step>=2?(done?"Release right":step==2?"Move up":"Move down"):
+            NeedsTap && taps==0?"Tap left once":"Scroll the wheel";
+        Style.Label(g,tip,new Rectangle(22,114,486,32),14,Style.Ink,true,true);
     }
 }

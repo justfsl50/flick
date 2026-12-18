@@ -16,3 +16,7 @@ jobs:
       - run: dotnet run --project portable/checks
       - if: runner.os == 'Windows'
         run: .\build.cmd
+      - if: runner.os == 'macOS'
+        run: swiftc ports/mac/Flick.swift -o FlickMac && ./FlickMac --self-test
+      - if: runner.os == 'Linux'
+        run: python3 ports/linux/test_routing.py

@@ -22,7 +22,7 @@ try:
         cab=folder/'data.cab'
         cab.write_bytes(data.raw)
         subprocess.run(['expand.exe',str(cab),'-F:*',tmp],check=True)
-        for file,path in [('Flick.exe','bin/Flick.exe'),('Guide.md','README.md'),('License.txt','LICENSE')]:
+        for file,path in [('Flick.exe','bin/Flick.exe'),('Guide.md','Guide12.md'),('License.txt','LICENSE')]:
             assert (folder/file).read_bytes()==(base/path).read_bytes(),file
         print('All embedded files match.')
 finally:

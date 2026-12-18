@@ -7,19 +7,74 @@ class Smoke {
  }
  [STAThread] static void Main(){
  Application.EnableVisualStyles();
+ var delay=new CompassDelay();
+ var start=System.Drawing.Point.Empty;
+ var end=new System.Drawing.Point(100,0);
+ if(delay.Ready(1,0,299,start,start,1) || !delay.Ready(1,0,300,start,start,1) ||
+    delay.Ready(2,500,799,start,end,1) || delay.Ready(2,500,1098,start,end,1) ||
+    !delay.Ready(2,500,1099,start,end,1) ||
+    !delay.Ready(3,Int32.MaxValue-100,Int32.MinValue+199,start,start,1))
+    throw new Exception("Compass delay regression");
+ using(var bmp=new System.Drawing.Bitmap(320,320))
+ using(var surface=System.Drawing.Graphics.FromImage(bmp)){
+    int total=0;
+    foreach(var profile in new Settings().Profiles){
+        foreach(var command in Gestures.Compass){
+            Glass.Draw(surface,new System.Drawing.Point(160,160),1,profile,command);
+            total++;
+        }
+    }
+    foreach(var action in Profile.SystemActions){
+        var profile=Profile.Defaults("@shell");profile.Map[1]=action;
+        Glass.Draw(surface,new System.Drawing.Point(160,160),1,profile,Command.None);
+        total++;
+    }
+    Console.WriteLine(total+" compass renders passed");
+ }
  using(var f=(Form)Activator.CreateInstance(typeof(Flick),true)){
  f.Bounds=new System.Drawing.Rectangle(0,0,13,208);
  using(var b=new System.Drawing.Bitmap(13,208)) f.DrawToBitmap(b,f.ClientRectangle);
  Console.WriteLine("Strip: "+f.Width+" x "+f.Height);
  if(f.Width!=13) throw new Exception();
  Application.DoEvents();
+ if(Environment.GetEnvironmentVariable("FLICK_BENCH")=="1"){
+    using(var process=System.Diagnostics.Process.GetCurrentProcess())
+    using(var timer=new Timer{Interval=30000}){
+        {
+            var warmup=System.Diagnostics.Stopwatch.StartNew();
+            while(warmup.ElapsedMilliseconds<2000){Application.DoEvents();System.Threading.Thread.Sleep(20);}
+        }
+        var cpu=process.TotalProcessorTime;
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        timer.Tick+=delegate { timer.Stop(); Application.ExitThread(); };
+        timer.Start();
+        Application.Run();
+        watch.Stop();process.Refresh();
+        Console.WriteLine("Idle sample {0:F2}s, {1:F3}% of one core, working set {2:F1} MiB",
+            watch.Elapsed.TotalSeconds,100*(process.TotalProcessorTime-cpu).TotalSeconds/watch.Elapsed.TotalSeconds,
+            process.WorkingSet64/1048576.0);
+        return;
+    }
  }
- using(var editor=new Studio(new Settings())){
+ }
+ var preferences=new Settings();
+ using(var editor=new Studio(preferences)){
  editor.StartPosition=FormStartPosition.Manual; editor.Location=new System.Drawing.Point(-30000,-30000);editor.ShowInTaskbar=false;editor.Show();Application.DoEvents();
- var picker=(ComboBox)Array.Find(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Cast<Control>(editor.Controls)),x=>x is ComboBox);
- if(picker==null || picker.Items.Count<6)throw new Exception("Missing profiles");
- for(int i=picker.Items.Count-1;i>=0;i--){picker.SelectedIndex=i;Application.DoEvents();}
- Console.WriteLine("Checked "+picker.Items.Count+" profile views");
+ foreach(var p in new Settings().Profiles){editor.Follow(p.App);Application.DoEvents();}
+ editor.Follow("chrome");editor.Follow("Cursor");editor.Follow("brave");
+ if(preferences.Find("chrome")!=null)throw new Exception("Unedited app persisted");
+ editor.Follow("chrome");
+ var inputs=(TextBox[])typeof(Studio).GetField("boxes",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(editor);
+ if(inputs[1].Text!="Ctrl+T")throw new Exception("Browser defaults");
+ inputs[1].Text="Ctrl+P";
+ editor.Follow("Cursor");
+ if(inputs[1].Text!="Ctrl+N" || preferences.Resolve("firefox","Window").Map[1]!="Ctrl+T")throw new Exception("Shared edit");
+ editor.Follow("CHROME");
+ if(inputs[1].Text!="Ctrl+P")throw new Exception("Lost custom gesture");
+ editor.Follow("WindowsTerminal");
+ if(inputs[3].Text!="")throw new Exception("Terminal close");
+ editor.Follow("brave");
+ Console.WriteLine("Automatic views and isolated overrides checked");
  using(var img=new System.Drawing.Bitmap(editor.Width,editor.Height)){
  editor.DrawToBitmap(img,new System.Drawing.Rectangle(0,0,img.Width,img.Height));
  if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1")img.Save("bin/Studio.png");
@@ -49,6 +104,9 @@ class Smoke {
  }
  using(var pocket=new Pocket()){
     var d=new DataObject();d.SetText("Flick sample");pocket.Store(0,d);
+    for(int i=1;i<=4;i++){var item=new DataObject();item.SetText("Item "+i);pocket.Append(item);}
+    if(!System.Linq.Enumerable.Any(System.Linq.Enumerable.OfType<Button>(pocket.Controls),x=>x.Text=="Item 3"))throw new Exception("Append failed");
+    if(System.Linq.Enumerable.Any(System.Linq.Enumerable.OfType<Button>(pocket.Controls),x=>x.Text=="Item 4"))throw new Exception("Lost clip");
     if(!Array.Exists(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Cast<Control>(pocket.Controls)),x=>x.Text=="Flick sample"))throw new Exception("Pocket");
  }
  using(var radar=new Radar()){

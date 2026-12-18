@@ -1,64 +1,37 @@
 # Flick. Your mouse can do more.
 
-Switch windows, move between tabs, and go back a page without reaching for the keyboard. Flick brings mouse gestures to Windows, from your browser to File Explorer and VS Code.
+Hold the right mouse button and scroll to switch windows. Tap left before scrolling to move between tabs. Pause with right held and a small compass shows what you can do in the current app.
 
-**[Download Flick for Windows (.zip)](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.1.0-Windows.zip)** &nbsp; · &nbsp; [Quick start](#quick-start) &nbsp; · &nbsp; [User guide](docs/guide.md)
+## Download Flick 1.4.0
 
-Windows 10 & 11 · 1.1 preview · Free and open source · No account required
+| Platform | Download | What you get |
+| --- | --- | --- |
+| Windows 10 and 11 x64 | **[Installer](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.4.0-x64.msi)** or [portable ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.4.0-Windows.zip) | Desktop preview with gestures, compass, practice and Pocket |
+| macOS | [Swift source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.4.0-macOS.zip) | Experimental command-line helper. [Build and run](ports/mac/README.md) |
+| Linux X11 | [Python source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.4.0-Linux-X11.zip) | Experimental wheel and side-button helper. [Setup](ports/linux/README.md) |
 
-![Flick's dark settings window with a practice compass on the left and editable Brave gestures on the right](docs/settings.png)
+The Windows preview is unsigned. Keep Defender enabled. If Windows blocks the download, wait for a signed version. The Mac and Linux downloads require local setup and native testing. Wayland is unsupported.
 
-## One hand, two ways to scroll
+[What's new](CHANGELOG.md) / [User guide](docs/guide.md) / [Verify downloads](dist/SHA256SUMS.txt)
 
-**Switch windows.** Hold the right mouse button and scroll. Release it on the window you want.
+![Flick compass at rest, opening a tab and closing a tab](docs/compass.png)
 
-**Stay in the same app.** Hold right, tap left once, then scroll through tabs. The first scroll locks in your choice until you release right.
+## Quick start on Windows
 
-Prefer tabs first? Click **Windows first** in settings to swap the gestures.
+1. Save your Pocket items and quit any older copy. Install the MSI or extract the ZIP and run Flick.exe.
+2. Practice switching windows, switching tabs, opening and closing in the walkthrough.
+3. Try a right-button drag up in your browser for a new tab, or in Cursor for a new file. Return to the start before releasing to cancel.
 
-## Quick start
+![Interactive practice for switching windows](docs/quick-start.png)
 
-1. Download the ZIP above and choose **Extract All**. If an older copy is running, quit it from the system tray.
-2. Open **Flick.exe** and try the four gestures in **Quick start**. The practice box keeps your real windows and tabs untouched.
-3. Choose **Finish**, then **Save & close**. Double-click the lightning bolt near the clock to reopen settings. Right-click it to pause or quit.
+## Automatic gestures
 
-> **Unsigned preview** — If Windows blocks Flick, wait for a signed build. Keep Defender enabled and leave its protections in place.
+Flick uses the active app to pick shortcuts. Double-click the tray icon to see its actions. Choose Customize to change one. Unknown apps start with Windows controls.
 
-<details>
-<summary>See the interactive walkthrough</summary>
+![Automatic actions for Brave and the practice compass](docs/settings.png)
 
-![Quick start shows which mouse button to hold and when to scroll and release](docs/quick-start.png)
+## Development
 
-</details>
+Experimental source builds are available for [macOS](ports/mac/README.md) and [Linux X11](ports/linux/README.md). Both need native testing and have fewer features than Windows. Wayland is unsupported.
 
-## Browser gestures
-
-Hold the right button, perform a gesture, then release. A quick right-click still opens the usual menu.
-
-| To do this | While holding right |
-| --- | --- |
-| Switch windows | Scroll |
-| Switch tabs | Tap left once, then scroll |
-| Open a tab | Double-click left or drag up |
-| Close a tab | Triple-click left or drag down |
-| Reopen a closed tab | Drag diagonally up and left |
-| Go back or forward | Drag left or right |
-
-## Make it yours
-
-- **Compass** — Hold right without moving to see available actions. Drag toward one and release.
-- **App profiles** — Use the same movement for different tasks. Drag up to open a browser tab, create a file in VS Code, or turn up the volume in Spotify.
-- **Pocket** — Keep up to four snippets, images, or file references handy while moving between apps. Closing Pocket clears its slots.
-
-Flick processes gestures locally. It keeps no input history and collects no analytics. Optional update checks contact GitHub. [Privacy and limitations](docs/guide.md#privacy-and-limits)
-
-## Downloads
-
-| Windows 10 or 11 | Choose this if… |
-| --- | --- |
-| **[Portable ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.1.0-Windows.zip)** | You want to try Flick without installing it. Requires .NET Framework 4.8. |
-| [Experimental x64 installer](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.1.0-x64.msi) | You want a Start menu shortcut. Installation and removal still need testing on a clean PC. |
-
-The desktop app currently runs on Windows. There are no macOS or Linux builds yet.
-
-[Checksums](dist/SHA256SUMS.txt) · [Build from source](docs/guide.md#build-and-test) · [Report a bug](https://github.com/justfsl50/flick/issues/new) · [MIT license](LICENSE)
+[Signing Windows releases](docs/signing.md) / [Build and test](docs/guide.md#build-and-test) / [Checksums](dist/SHA256SUMS.txt) / [Privacy](docs/guide.md#privacy-and-limits) / [MIT license](LICENSE)

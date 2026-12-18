@@ -65,13 +65,21 @@ class Tests
             Check(Command.None,Gestures.Direction((int)(100*Math.Cos(angle+.3927)),(int)(100*Math.Sin(angle+.3927)),56));
         }
         var settings=new Settings();
+        foreach(var cls in new[]{"Progman","WorkerW","Shell_TrayWnd","Shell_SecondaryTrayWnd"}){
+            if(settings.Resolve("explorer",cls).App!="@shell")throw new Exception("Missing shell "+cls);
+        }
+        if(settings.Resolve("Taskmgr","TaskManagerWindow")==null || settings.Resolve("SystemSettings","Window")==null)throw new Exception("System profile");
+        foreach(var profileItem in settings.Profiles)foreach(var item in Shortcuts.For(profileItem))Profile.KeysFor(item[1]);
+        settings.Find("@shell").Enabled=false;
+        if(settings.Resolve("explorer","WorkerW")!=null)throw new Exception("Disabled shell");
+        settings.Find("@shell").Enabled=true;
         foreach(string browser in new[]{"chrome","msedge","firefox","Opera","vivaldi","zen","brave"}){
             if(!settings.Resolve(browser,"Window").UsesBrowser)throw new Exception(browser);
         }
         settings.Profiles[1].Enabled=false;var legacy=new Settings();
         Array.Resize(ref legacy.Profiles,3);
         legacy.Profiles[0].Map[1]="Ctrl+P";legacy.Upgrade();
-        if(legacy.Profiles.Length!=6 || legacy.Profiles[0].Map[1]!="Ctrl+P")throw new Exception("Migration");
+        if(legacy.Profiles.Length!=new Settings().Profiles.Length || legacy.Profiles[0].Map[1]!="Ctrl+P")throw new Exception("Migration");
         if(settings.Resolve("example","Window").Map[3]!="Desktop" || settings.Resolve("example","#32770")!=null ||
            settings.Resolve("KeePassXC","Window")!=null || settings.Resolve("Code","Window")!=null)throw new Exception("Exclusion");
         var extra=Profile.Defaults("Example");extra.Enabled=false;
@@ -97,6 +105,18 @@ class Tests
            !Settings.AllowFullWindow("SystemSettings","Window",false) || !Settings.AllowFullWindow("explorer","CabinetWClass",false))throw new Exception("Shell routing");
         legacy.Find("@all").Map[6]="Prev window";legacy.Upgrade();
         if(legacy.Find("@all").Map[6]!="")throw new Exception("Conflicting legacy binding");
+        var old=new Settings();
+        old.Find("@all").Enabled=false;
+        old.Find("@shell").Map[3]="Ctrl+W";
+        old.Find("Code").Map[2]="Duplicate URL";
+        Array.Resize(ref old.Profiles,9);
+        old.Upgrade();old.Upgrade();
+        if(old.Resolve("Cursor","Window")!=null || old.Find("@shell").Map[3]!="" ||
+           old.Find("Code").Map[2]!="" || old.Profiles.Length!=new Settings().Profiles.Length)
+            throw new Exception("Unsafe migration");
+        if(!Settings.AllowFullWindow("WindowsTerminal","Window",false) ||
+            old.Resolve("Flick","Window")!=null || old.Resolve("unknown","Window")!=null)
+            throw new Exception("App routing");
         var serializer=new System.Xml.Serialization.XmlSerializer(typeof(Settings));
         settings.GuideSeen=true;settings.Display=Mode.Floating;settings.Edge=3;settings.Offset=900;
         settings.Profiles[1].Enabled=true;settings.Profiles[1].Map[1]="Ctrl+Shift+P";

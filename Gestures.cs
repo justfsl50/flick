@@ -37,11 +37,12 @@ sealed class Gestures
 
     public Command Scroll(int amount)
     {
+        if(amount==0)return Command.None;
         clicks = 0;
         if (Math.Sign(amount) != Math.Sign(delta)) delta = 0;
         delta += amount;
         if (Math.Abs(delta) < 120) return Command.None;
-        delta = 0;
+        delta %= 120;
         return amount > 0 ? Command.Previous : Command.Next;
     }
 
@@ -71,7 +72,7 @@ sealed class Gestures
 sealed class Chord
 {
     int count, last;
-    bool scrolled, cancelled;
+    bool scrolled, cancelled, dragged;
     readonly Gestures wheel = new Gestures(0);
     readonly bool windowsFirst;
     bool windowMode;
@@ -79,6 +80,18 @@ sealed class Chord
     public bool WindowMode {get{return scrolled && windowMode;}}
     public bool Scrolled {get{return scrolled;}}
     public bool Plain { get { return count == 0 && !scrolled && !cancelled; } }
+
+    // A deliberate drag back to the center cancels the gesture. Remember
+    // the path even if the pointer returns between two compass frames.
+    public void Move(int dx,int dy,int threshold)
+    {
+        if(!dragged && (long)dx*dx+(long)dy*dy >= (long)threshold*threshold)
+            dragged=true;
+    }
+    public bool IsClick(int dx,int dy,int tolerance)
+    {
+        return Plain && !dragged && Math.Max(Math.Abs(dx),Math.Abs(dy)) < tolerance;
+    }
 
     public void Tap(int now, int timeout)
     {
@@ -100,7 +113,7 @@ sealed class Chord
     {
         if (cancelled || scrolled) return Command.None;
         if (count == 0) return Gestures.Direction(dx,dy,threshold);
-        if (Math.Max(Math.Abs(dx),Math.Abs(dy)) > threshold/3) return Command.None;
+        if (dragged || Math.Max(Math.Abs(dx),Math.Abs(dy)) > threshold/3) return Command.None;
         return count == 2 ? Command.Open : count == 3 ? Command.Close : Command.None;
     }
 }
