@@ -1,0 +1,232 @@
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+[assembly: System.Reflection.AssemblyVersion("0.1.0.0")]
+[assembly: System.Reflection.AssemblyProduct("Flake")]
+
+sealed class Flake : Form
+{
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out Rectangle rect);
+    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref Point point);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr mode);
+    [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    static extern int GetClassName(IntPtr h, System.Text.StringBuilder name, int size);
+
+    readonly Timer clock = new Timer { Interval = 55 };
+    readonly Gestures gestures = new Gestures(Math.Min(SystemInformation.DoubleClickTime, 390));
+    readonly NotifyIcon tray = new NotifyIcon();
+    readonly ContextMenuStrip menu = new ContextMenuStrip();
+    readonly ToolStripMenuItem pause, close, wheel, wide;
+    IntPtr target, checkedWindow;
+    int checkedPid;
+    bool isBrave, hover;
+    Point start;
+    MouseButtons held;
+    float scale = 1;
+
+    protected override bool ShowWithoutActivation { get { return true; } }
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ExStyle |= 0x08000080; // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
+            return cp;
+        }
+    }
+
+    ToolStripMenuItem Toggle(string label, bool initial)
+    {
+        var item = new ToolStripMenuItem(label) { Checked = initial, CheckOnClick = true };
+        item.CheckedChanged += delegate { CancelGesture(); };
+        menu.Items.Add(item);
+        return item;
+    }
+
+    Flake()
+    {
+        Text = "Flake";
+        FormBorderStyle = FormBorderStyle.None;
+        ShowInTaskbar = false;
+        TopMost = true;
+        DoubleBuffered = true;
+        BackColor = Color.FromArgb(21,24,38);
+        menu.Items.Add("Flake   /   Brave").Enabled = false;
+        menu.Items.Add("Gesture guide", null, delegate {
+            MessageBox.Show("Use the blue strip at the right edge of Brave.\n\n" +
+                "Double-click     New tab\nTriple-click       Restore last closed tab\n" +
+                "Scroll                Previous / next tab\n\nHold the right button and drag\n" +
+                "Up                     New tab\nDown                Close active tab\nLeft                   Back\n" +
+                "Left-button drag inward for Forward.\n\nRight-click the strip for options.",
+                "Flake   /   Gestures");
+        });
+        menu.Items.Add(new ToolStripSeparator());
+        pause = Toggle("Pause",false);
+        close = Toggle("Allow drag down to close",true);
+        wheel = Toggle("Scroll to switch tabs",true);
+        wide = Toggle("Wider strip",false);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Quit Flake",null,delegate { Application.Exit(); });
+        tray.Text = "Flake | Right-click for gestures";
+        tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        tray.ContextMenuStrip = menu;
+        tray.Visible = true;
+        tray.DoubleClick += delegate { pause.Checked = !pause.Checked; };
+        clock.Tick += Tick;
+        clock.Start();
+    }
+
+    bool Match(IntPtr h)
+    {
+        if (h == IntPtr.Zero || IsIconic(h)) return false;
+        int pid;
+        GetWindowThreadProcessId(h,out pid);
+        if (h == checkedWindow && pid == checkedPid) return isBrave;
+        checkedWindow = h;
+        checkedPid = pid;
+        isBrave = false;
+        var name = new System.Text.StringBuilder(100);
+        GetClassName(h,name,name.Capacity);
+        if (name.ToString() != "Chrome_WidgetWin_1") return false;
+        try
+        {
+            using (var p = Process.GetProcessById(pid))
+                isBrave = String.Equals(p.ProcessName,"brave",StringComparison.OrdinalIgnoreCase);
+        }
+        catch (ArgumentException) {}
+        catch (InvalidOperationException) {}
+        catch (System.ComponentModel.Win32Exception) {}
+        return isBrave;
+    }
+
+    void CancelGesture()
+    {
+        gestures.Reset();
+        held = MouseButtons.None;
+        if (Capture) Capture = false;
+        Invalidate();
+    }
+
+    void Tick(object sender, EventArgs args)
+    {
+        IntPtr h = GetForegroundWindow();
+        Rectangle r;
+        Point top = Point.Empty;
+        if (pause.Checked || menu.Visible || !Match(h) || !GetClientRect(h,out r) ||
+            !ClientToScreen(h,ref top) || r.Height < 320 || r.Width < 400 ||
+            new Rectangle(top,r.Size).Contains(Screen.FromHandle(h).Bounds))
+        {
+            if (Visible) { CancelGesture(); Hide(); }
+            target = IntPtr.Zero;
+            return;
+        }
+        if (target != h) { CancelGesture(); target = h; }
+        scale = Math.Max(1f, GetDpiForWindow(h)/96f);
+        int w = (int)((wide.Checked ? 24 : 13)*scale);
+        int height = Math.Min((int)(208*scale),r.Height/2);
+        // Maximized windows can extend a few pixels past the display.
+        int right = Math.Min(top.X + r.Width,Screen.FromHandle(h).Bounds.Right);
+        Rectangle next = new Rectangle(right-w,top.Y+(r.Height-height)/2,w,height);
+        if (next != Bounds) { CancelGesture(); Bounds = next; }
+        if (!Visible) Show();
+        if (held == MouseButtons.None) Run(gestures.Expire(Environment.TickCount));
+    }
+
+    void Run(Command c)
+    {
+        string keys = Gestures.Shortcut(c);
+        if (keys == null || pause.Checked || !Visible || menu.Visible ||
+            (c == Command.Close && !close.Checked) || ModifierKeys != Keys.None ||
+            target == IntPtr.Zero || GetForegroundWindow() != target || !Match(target)) return;
+        try { SendKeys.SendWait(keys); }
+        catch (Exception ex)
+        {
+            pause.Checked = true;
+            tray.ShowBalloonTip(3500,"Flake paused",ex.Message,ToolTipIcon.Warning);
+        }
+    }
+
+    protected override void WndProc(ref Message msg)
+    {
+        if (msg.Msg == 0x21) { msg.Result = (IntPtr)3; return; } // MA_NOACTIVATE
+        if (msg.Msg == 0x20A && wheel.Checked && held == MouseButtons.None)
+        {
+            Run(gestures.Scroll((short)(msg.WParam.ToInt64() >> 16)));
+            msg.Result = IntPtr.Zero;
+            return;
+        }
+        base.WndProc(ref msg);
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left && e.Button != MouseButtons.Right) return;
+        if (e.Button == MouseButtons.Right) gestures.Reset();
+        start = e.Location;
+        held = e.Button;
+        Capture = true;
+        Invalidate();
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        if (held != e.Button) return;
+        held = MouseButtons.None;
+        Capture = false;
+        Invalidate();
+        int dx = e.X-start.X, dy = e.Y-start.Y;
+        if (Math.Max(Math.Abs(dx),Math.Abs(dy)) < 7*scale)
+        {
+            if (e.Button == MouseButtons.Right) menu.Show(Cursor.Position);
+            else Run(gestures.Tap(e.Location,Environment.TickCount,(int)(9*scale)));
+            return;
+        }
+        gestures.Reset();
+        Command c = Gestures.Drag(dx,dy,(int)(56*scale));
+        if (e.Button == MouseButtons.Left) c = c == Command.Back ? Command.Forward : Command.None;
+        Run(c);
+    }
+
+    protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); }
+    protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        float x = Width/2f, y = Height/2f;
+        Color accent = held != MouseButtons.None ? Color.White :
+            (hover ? Color.Cyan : Color.FromArgb(109,146,255));
+        using (var pen = new Pen(accent,2*scale))
+        {
+            g.DrawLine(pen,x,Height*.12f,x,Height*.35f);
+            g.DrawLine(pen,x,Height*.65f,x,Height*.88f);
+            for (int i=-1;i<=1;i++) g.DrawEllipse(pen,x-scale,y+i*9*scale,2*scale,2*scale);
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { clock.Dispose(); tray.Visible = false; tray.Dispose(); menu.Dispose(); }
+        base.Dispose(disposing);
+    }
+
+    [STAThread]
+    static void Main()
+    {
+        bool first;
+        using (var instance = new System.Threading.Mutex(true,@"Local\Flake.Brave.Gestures",out first))
+        {
+            if (!first) return;
+            SetProcessDpiAwarenessContext((IntPtr)(-4));
+            Application.EnableVisualStyles();
+            using (var strip = new Flake()) Application.Run();
+        }
+    }
+}
