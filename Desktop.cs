@@ -34,9 +34,10 @@ sealed partial class Flick
         studio=true;StopHook();CancelGesture();Hide();
         try{
             var copy=new Settings{Display=options.Display};
-            for(int i=0;i<3;i++){
+            copy.Profiles=new Profile[options.Profiles.Length];
+            for(int i=0;i<options.Profiles.Length;i++){
                 var p=options.Profiles[i];
-                copy.Profiles[i]=new Profile(p.App,p.Enabled,String.Join("|",p.Map));
+                copy.Profiles[i]=new Profile(p.App,p.Enabled,String.Join("|",p.Map)){Browser=p.Browser};
             }
             using(var form=new Studio(copy)){
                 form.ShowDialog();
@@ -72,22 +73,22 @@ sealed partial class Flick
     }
     void ResetVisuals()
     {
-        radar.Hide();radar.Points.Clear();preview.Clear();toast.Hide();dragging=false;fade=0;
+        CancelSwitch();radar.Hide();radar.Points.Clear();preview.Clear();toast.Hide();dragging=false;fade=0;
     }
     void Feedback(Command c)
     {
         if(c==Command.Close && options.Undo && options.Display!=Mode.Invisible &&
-           active.App=="brave" && active.Map[3]=="Ctrl+W" && active.Map[2]=="Ctrl+Shift+T"){
+           active.UsesBrowser && active.Map[3]=="Ctrl+W" && active.Map[2]=="Ctrl+Shift+T"){
             undoWindow=target;undoTime=Environment.TickCount;
             toast.Bounds=new Rectangle(area.Left+(area.Width-206)/2,area.Bottom-76,206,44);toast.Show();
         }
-        if((c==Command.Previous || c==Command.Next) && options.Display!=Mode.Invisible && options.Preview && active.App=="brave" && chord!=null)
+        if((c==Command.Previous || c==Command.Next) && options.Display!=Mode.Invisible && options.Preview && active.UsesBrowser && chord!=null)
             preview.RefreshTab(target,area,scale);
     }
     void DrawGesture()
     {
         if(toast.Visible && unchecked((uint)(Environment.TickCount-undoTime))>4500)toast.Hide();
-        if(preview.Visible){
+        if(preview.Visible && !switching){
             if(chord==null)preview.Clear();else preview.RefreshTab(target,area,scale);
         }
         if(options.Display==Mode.Invisible)return;

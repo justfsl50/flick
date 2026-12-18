@@ -8,6 +8,17 @@ public enum Mode { Dynamic, Floating, Invisible }
 public sealed class Profile
 {
     public string App;
+    public bool Browser;
+    public static readonly string[] SystemActions={"Task view","Desktop","Screenshot","Volume up","Volume down","Mute","Left desktop","Right desktop","Prev window","Next window","Prev track","Next track","Play/pause"};
+    public static bool SystemAction(string key){return Array.IndexOf(SystemActions,key)>=0;}
+    public static bool IsBrowser(string app){
+        return Array.Exists("brave chrome msedge firefox opera opera_gx vivaldi chromium thorium librewolf waterfox floorp zen arc browser duckduckgo mullvad-browser palemoon basilisk seamonkey ungoogled-chromium wavebox".Split(' '),x=>String.Equals(x,app,StringComparison.OrdinalIgnoreCase));
+    }
+    public bool UsesBrowser {get{return Browser || App=="@browsers" || IsBrowser(App);}}
+    public string Title {get{
+        switch(App){case "@all":return "Other applications";case "@browsers":return "Other browsers";case "brave":return "Brave";case "explorer":return "File Explorer";case "Code":return "VS Code";default:return App;}
+    }}
+
     public bool Enabled;
     public string[] Map;
     public Profile() {}
@@ -19,21 +30,25 @@ public sealed class Profile
     {
         int i=(int)c;
         if(i<=0 || i>=Map.Length || Map[i]=="") return "Off";
-        if(Map[i]!=Defaults(App).Map[i])return Map[i];
+        if(SystemAction(Map[i]) || Map[i]!=Template().Map[i])return Map[i];
         if(App=="Code" && i==1)return "New file";
         if(App=="Code" && i==9)return "Quick open";
         return Labels[i];
     }
     public static readonly string[] Labels={"","New tab","Restore","Close","Back","Forward","Previous","Next","Duplicate","History","Full screen"};
+    public Profile Template(){return Defaults(Browser?"@browsers":App);}
     public static Profile Defaults(string app)
     {
-        if(app=="Code") return new Profile(app,false,"|Ctrl+N|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown||Ctrl+P|F11");
-        if(app=="explorer") return new Profile(app,false,"|Ctrl+T||Ctrl+W|Alt+Left|Alt+Right|Ctrl+Shift+Tab|Ctrl+Tab|||F11");
-        return new Profile("brave",true,"|Ctrl+T|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown|Duplicate URL|Ctrl+H|F11");
+        if(app=="Code") return new Profile(app,true,"|Ctrl+N|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown||Ctrl+P|F11");
+        if(app=="explorer") return new Profile(app,true,"|Ctrl+T||Ctrl+W|Alt+Left|Alt+Right|Ctrl+Shift+Tab|Ctrl+Tab|||F11");
+        if(app=="Spotify")return new Profile(app,true,"|Volume up|Ctrl+R|Volume down|Prev track|Next track|Ctrl+Shift+Left|Ctrl+Shift+Right|Ctrl+S|Play/pause|Mute");
+        if(app!="@browsers" && !IsBrowser(app))return new Profile(app,true,"|Task view|Left desktop|Desktop|Volume down|Volume up|Prev window|Next window|Right desktop|Mute|Screenshot");
+        return new Profile(app,true,"|Ctrl+T|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown|Duplicate URL|Ctrl+H|F11");
     }
     public static string KeysFor(string value)
     {
         if(String.IsNullOrWhiteSpace(value)) return null;
+        if(SystemAction(value))return value;
         if(value=="Duplicate URL") return "%d%{ENTER}";
         var parts=value.ToUpperInvariant().Replace(" ","").Split('+');
         string prefix="";
@@ -60,21 +75,39 @@ public sealed class Settings
     public Mode Display=Mode.Dynamic;
     public bool Trails=true, Preview=true, Undo=true, Close=true, Wheel=true, Anywhere=true;
     public int Edge=1, Offset=500;
-    public Profile[] Profiles={Profile.Defaults("brave"),Profile.Defaults("Code"),Profile.Defaults("explorer")};
+    public Profile[] Profiles={Profile.Defaults("brave"),Profile.Defaults("Code"),Profile.Defaults("explorer"),Profile.Defaults("@browsers"),Profile.Defaults("@all"),Profile.Defaults("Spotify")};
+    public static bool Blocked(string app){
+        return String.IsNullOrEmpty(app) || Array.Exists("flick flake keepass keepassxc bitwarden 1password lastpass nordpass dashlane protonpass credentialuibroker consent logonui lockapp mstsc msrdc windowssecurity securityhealthsystray taskmgr winlogon gamebar cs2 valorant-win64-shipping fortniteclient-win64-shipping gta5 minecraft.windows".Split(' '),x=>String.Equals(x,app,StringComparison.OrdinalIgnoreCase));
+    }
+    public Profile Find(string app){
+        return Array.Find(Profiles,p=>String.Equals(p.App,app,StringComparison.OrdinalIgnoreCase));
+    }
+    public Profile Resolve(string app,string cls){
+        if(Blocked(app) || cls=="#32770" || cls=="Progman" || cls=="WorkerW" || cls.StartsWith("Shell_") || cls=="#32768")return null;
+        if(app.Equals("explorer",StringComparison.OrdinalIgnoreCase) && cls!="CabinetWClass" && cls!="ExploreWClass")return null;
+        var p=Find(app) ?? Find(Profile.IsBrowser(app)?"@browsers":"@all");
+        return p!=null && p.Enabled?p:null;
+    }
+    public void Upgrade(){
+        var all=new List<Profile>(Profiles);
+        foreach(var p in new Settings().Profiles)if(Find(p.App)==null)all.Add(p);
+        Profiles=all.ToArray();
+    }
     static string PathName { get {return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Flick","settings.xml");} }
     public static Settings Load()
     {
         try {
             using(var file=File.OpenRead(PathName)){
                 var s=(Settings)new XmlSerializer(typeof(Settings)).Deserialize(file);
-                if(s.Profiles.Length!=3 || s.Edge<0 || s.Edge>3 || s.Offset<0 || s.Offset>1000) return new Settings();
+                if(s.Profiles.Length<3 || s.Edge<0 || s.Edge>3 || s.Offset<0 || s.Offset>1000) return new Settings();
                 var clean=new Settings();
-                for(int i=0;i<3;i++){
+                var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for(int i=0;i<s.Profiles.Length;i++){
                     var p=s.Profiles[i];
-                    if(p.App!=clean.Profiles[i].App || p.Map.Length!=Profile.Labels.Length) return clean;
+                    if(String.IsNullOrWhiteSpace(p.App) || !seen.Add(p.App) || p.Map.Length!=Profile.Labels.Length) return clean;
                     foreach(string v in p.Map) Profile.KeysFor(v);
                 }
-                return s;
+                s.Upgrade();return s;
             }
         } catch(Exception){return new Settings();}
     }
@@ -86,5 +119,3 @@ public sealed class Settings
         else File.Move(PathName+".tmp",PathName);
     }
 }
-
-

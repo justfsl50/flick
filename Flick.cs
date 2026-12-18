@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("0.4.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.5.0.0")]
 [assembly: System.Reflection.AssemblyProduct("Flick")]
 
 sealed partial class Flick : Form
@@ -60,17 +60,17 @@ sealed partial class Flick : Form
         BackColor = Color.FromArgb(21,24,38);
         StartPosition=FormStartPosition.Manual;
         Opacity=.92;
-        menu.Items.Add("Flick    /    0.4").Enabled=false;
+        menu.Items.Add("Flick    /    0.5").Enabled=false;
         menu.Items.Add("Gesture settings",null,delegate{BeginInvoke((Action)OpenStudio);});
         menu.Items.Add(new ToolStripSeparator());
         pause=Toggle("Pause",false);
         anywhere=Toggle("Gestures anywhere",options.Anywhere);
-        close=Toggle("Allow close gesture",options.Close);
-        wheel=Toggle("Scroll to switch tabs",options.Wheel);
+        close=Toggle("Allow down / triple-click",options.Close);
+        wheel=Toggle("Wheel gestures",options.Wheel);
         Setup();
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit Flick",null,delegate { Application.Exit(); });
-        tray.Text = "Flick 0.4 | Right-click for gestures";
+        tray.Text = "Flick 0.5 | Right-click for gestures";
         tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
@@ -91,13 +91,13 @@ sealed partial class Flick : Form
         eligible = false;
         var name = new System.Text.StringBuilder(100);
         GetClassName(h,name,name.Capacity);
-        if(name.ToString()!="Chrome_WidgetWin_1" && name.ToString()!="CabinetWClass")return false;
+
         try
         {
             using (var p = Process.GetProcessById(pid))
                 {
                     string app=p.ProcessName;
-                    active=Array.Find(options.Profiles,q=>q.Enabled && String.Equals(q.App,app,StringComparison.OrdinalIgnoreCase) && (q.App=="explorer")==(name.ToString()=="CabinetWClass"));
+                    active=options.Resolve(app,name.ToString());
                     eligible=active!=null;
                 }
         }
@@ -123,7 +123,7 @@ sealed partial class Flick : Form
         Rectangle r;
         Point top = Point.Empty;
         if (studio || pause.Checked || menu.Visible || !Match(h) || !GetClientRect(h,out r) ||
-            !ClientToScreen(h,ref top) || r.Height < 320 || r.Width < 400 || (active.App!="brave" &&
+            !ClientToScreen(h,ref top) || r.Height < 250 || r.Width < 300 || (!active.UsesBrowser &&
             new Rectangle(top,r.Size).Contains(Screen.FromHandle(h).Bounds)))
         {
             StopHook();
@@ -152,7 +152,10 @@ sealed partial class Flick : Form
         if (keys == null || pause.Checked || studio || menu.Visible ||
             (c == Command.Close && !close.Checked) || ModifierKeys != Keys.None ||
             target == IntPtr.Zero || GetForegroundWindow() != target || !Match(target)) return;
-        try { SendKeys.SendWait(keys); Feedback(c); }
+        try {
+            if(Profile.SystemAction(keys)){ SystemGesture(keys); return; }
+            SendKeys.SendWait(keys); Feedback(c);
+        }
         catch (Exception ex)
         {
             pause.Checked = true;
@@ -241,7 +244,7 @@ sealed partial class Flick : Form
             Application.EnableVisualStyles();
             if (!first)
             {
-                using(var wait=new Form{Text="Flick 0.4",ClientSize=new Size(430,165),BackColor=Style.Paper,
+                using(var wait=new Form{Text="Flick 0.5",ClientSize=new Size(430,165),BackColor=Style.Paper,
                     FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen})
                 using(var poll=new Timer{Interval=350})
                 {

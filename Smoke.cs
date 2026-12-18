@@ -12,6 +12,10 @@ class Smoke {
  }
  using(var editor=new Studio(new Settings())){
  editor.StartPosition=FormStartPosition.Manual; editor.Location=new System.Drawing.Point(-30000,-30000);editor.ShowInTaskbar=false;editor.Show();Application.DoEvents();
+ var picker=(ComboBox)Array.Find(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Cast<Control>(editor.Controls)),x=>x is ComboBox);
+ if(picker==null || picker.Items.Count<6)throw new Exception("Missing profiles");
+ for(int i=picker.Items.Count-1;i>=0;i--){picker.SelectedIndex=i;Application.DoEvents();}
+ Console.WriteLine("Checked "+picker.Items.Count+" profile views");
  using(var img=new System.Drawing.Bitmap(editor.Width,editor.Height)){
  editor.DrawToBitmap(img,new System.Drawing.Rectangle(0,0,img.Width,img.Height));
  if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1")img.Save("bin/Studio.png");

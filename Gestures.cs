@@ -86,6 +86,7 @@ sealed class Chord
     int count, last;
     bool scrolled, cancelled;
     readonly Gestures wheel = new Gestures(0);
+    public bool WindowMode {get{return count==1 && !cancelled;}}
     public bool Scrolled {get{return scrolled;}}
     public bool Plain { get { return count == 0 && !scrolled && !cancelled; } }
 
@@ -99,7 +100,7 @@ sealed class Chord
     public Command Scroll(int delta)
     {
         scrolled = true;
-        if (count != 0 || cancelled) return Command.None;
+        if (count > 1 || cancelled) return Command.None;
         return wheel.Scroll(delta);
     }
 

@@ -65,13 +65,28 @@ class Tests
             Check(Command.None,Gestures.Direction((int)(100*Math.Cos(angle+.3927)),(int)(100*Math.Sin(angle+.3927)),56));
         }
         var settings=new Settings();
+        foreach(string browser in new[]{"chrome","msedge","firefox","Opera","vivaldi","zen","brave"}){
+            if(!settings.Resolve(browser,"Window").UsesBrowser)throw new Exception(browser);
+        }
+        settings.Profiles[1].Enabled=false;var legacy=new Settings();
+        Array.Resize(ref legacy.Profiles,3);
+        legacy.Profiles[0].Map[1]="Ctrl+P";legacy.Upgrade();
+        if(legacy.Profiles.Length!=6 || legacy.Profiles[0].Map[1]!="Ctrl+P")throw new Exception("Migration");
+        if(settings.Resolve("example","Window").Map[3]!="Desktop" || settings.Resolve("example","#32770")!=null ||
+           settings.Resolve("KeePassXC","Window")!=null || settings.Resolve("Code","Window")!=null)throw new Exception("Exclusion");
+        var extra=Profile.Defaults("Example");extra.Enabled=false;
+        Array.Resize(ref legacy.Profiles,7);legacy.Profiles[6]=extra;
+        if(legacy.Resolve("EXAMPLE","Window")!=null)throw new Exception("Fallback override");
+        chord=new Chord();chord.Tap(50,350);Check(Command.Next,chord.Scroll(-120));
+        if(!chord.WindowMode)throw new Exception();
+        Check(Command.None,chord.Finish(0,100,56));
         var serializer=new System.Xml.Serialization.XmlSerializer(typeof(Settings));
         settings.Display=Mode.Floating;settings.Edge=3;settings.Offset=900;
         settings.Profiles[1].Enabled=true;settings.Profiles[1].Map[1]="Ctrl+Shift+P";
         using(var stream=new System.IO.MemoryStream()){
             serializer.Serialize(stream,settings);stream.Position=0;
             var restored=(Settings)serializer.Deserialize(stream);
-            if(restored.Profiles.Length!=3 || !restored.Profiles[1].Enabled || restored.Edge!=3 ||
+            if(restored.Profiles.Length!=settings.Profiles.Length || !restored.Profiles[1].Enabled || restored.Edge!=3 ||
                 restored.Display!=Mode.Floating || restored.Offset!=900 || Profile.KeysFor(restored.Profiles[1].Map[1])!="^+p")throw new Exception("roundtrip");
         }
         foreach(var profile in settings.Profiles){
@@ -89,4 +104,3 @@ class Tests
         Console.WriteLine("Passed " + checks + " gesture checks and all key mappings.");
     }
 }
-

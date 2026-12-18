@@ -58,7 +58,7 @@ sealed partial class Flick
     }
 
     // Dispatch outside the mouse callback. Never send a stale command to another app.
-    void QueueAction(Command command, bool context)
+    void QueueAction(Command command, bool context, bool windowsOnly=false)
     {
         if (command == Command.None && !context) return;
         int token = generation;
@@ -66,7 +66,10 @@ sealed partial class Flick
         BeginInvoke((Action)delegate {
             if (token != generation || window != target || GetForegroundWindow() != window ||
                 !anywhere.Checked || pause.Checked || menu.Visible) return;
-            if (!context) Run(command);
+            if(windowsOnly || (!context && (command==Command.Previous || command==Command.Next) && (active.Map[(int)command]=="Next window" || active.Map[(int)command]=="Prev window"))){
+                if(ModifierKeys==Keys.None)Cycle((windowsOnly?command==Command.Next:active.Map[(int)command]=="Next window")?1:-1);
+            }
+            else if (!context) Run(command);
             else if (Inside(Cursor.Position) && MouseButtons == MouseButtons.None)
             {
                 // Replay an ordinary right click. Ignore generated events in Filter.
@@ -105,7 +108,7 @@ sealed partial class Flick
             if (ModifierKeys != Keys.None || (MouseButtons & MouseButtons.Left)!=0 ||
                 held != MouseButtons.None || !Inside(p)) return false;
             if(toast.Visible && toast.Bounds.Contains(p))return false;
-            began=Environment.TickCount;fade=0;radar.Hide();radar.Points.Clear();toast.Hide();
+            CancelSwitch();began=Environment.TickCount;fade=0;radar.Hide();radar.Points.Clear();toast.Hide();
             origin = p;
             gestures.Reset();
             chord = new Chord();
@@ -117,6 +120,14 @@ sealed partial class Flick
             chord = null;
             bool cancel = leftHeld || !Inside(p) || ModifierKeys != Keys.None;
             leftHeld = false;
+            if(finished.Scrolled){
+                int token=generation;
+                BeginInvoke((Action)delegate{
+                    if(cancel || token!=generation || ModifierKeys!=Keys.None)CancelSwitch();
+                    else CommitSwitch();
+                });
+                return true;
+            }
             if (!cancel)
             {
                 int dx = p.X-origin.X, dy = p.Y-origin.Y;
@@ -129,7 +140,7 @@ sealed partial class Flick
         {
             if (!wheel.Checked) { CancelChord(); return false; }
             Command c = chord.Scroll((short)(Marshal.ReadInt32(data,8)>>16));
-            if (Inside(p)) QueueAction(c,false);
+            if (Inside(p)) QueueAction(c,false,chord.WindowMode);
             return true;
         }
         if (m == LeftDown)
@@ -141,4 +152,3 @@ sealed partial class Flick
         return true;
     }
 }
-

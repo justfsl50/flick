@@ -50,6 +50,11 @@ static class Glass
             using(var p=new Pen(lighting,1.25f))g.DrawEllipse(p,rect);
         }
     }
+    static string Symbol(string value){
+        int i=Array.IndexOf(Profile.SystemActions,value);
+        if(i>=0)return new[]{"Tasks","Desk","Snip","Vol +","Vol -","Mute","Desk <","Desk >","Prev","Next","Prev","Next","Play"}[i];
+        string[] parts=value.Split('+');return parts[parts.Length-1];
+    }
     public static void Draw(Graphics g,Point center,float scale,Profile profile,Command selected)
     {
         var state=g.Save();g.TranslateTransform(center.X,center.Y);g.ScaleTransform(scale,scale);
@@ -74,13 +79,13 @@ static class Glass
             bool disabled=String.IsNullOrEmpty(profile.Map[(int)c]);
             if(on){
                 using(var halo=new SolidBrush(Color.FromArgb(40,255,255,255)))g.FillEllipse(halo,x-24,y-24,48,48);
-                using(var accent=new SolidBrush(c==Command.Close && !disabled?Color.FromArgb(255,255,91,88):Color.White))
+                using(var accent=new SolidBrush(c==Command.Close && profile.Map[(int)c]=="Ctrl+W"?Color.FromArgb(255,255,91,88):Color.White))
                     g.FillEllipse(accent,x-20,y-20,40,40);
             }
-            Color fg=on && (c!=Command.Close || disabled)?Art.Ink:Color.FromArgb(disabled?90:250,255,255,255);
+            Color fg=on && (c!=Command.Close || profile.Map[(int)c]!="Ctrl+W")?Art.Ink:Color.FromArgb(disabled?90:250,255,255,255);
             if(!on)Icon(g,c,x,y+1,1.05f,Color.FromArgb(70,0,0,0));
-            if(!disabled && profile.Map[(int)c]!=Profile.Defaults(profile.App).Map[(int)c])
-                Art.Text(g,profile.Map[(int)c].Split('+')[profile.Map[(int)c].Split('+').Length-1],new Rectangle((int)x-23,(int)y-11,46,22),fg,11);
+            if(!disabled && (Profile.SystemAction(profile.Map[(int)c]) || profile.Map[(int)c]!=profile.Template().Map[(int)c]))
+                Art.Text(g,Symbol(profile.Map[(int)c]),new Rectangle((int)x-23,(int)y-11,46,22),fg,11);
             else Icon(g,c,x,y,1.05f,fg);
         }
         using(var line=new Pen(Color.FromArgb(55,255,255,255),1))g.DrawEllipse(line,-52,-52,104,104);
@@ -131,4 +136,3 @@ abstract class Layer : Overlay
         }
     }
 }
-
