@@ -3,7 +3,7 @@ using System.Windows.Forms;
 class Smoke {
  [STAThread] static void Main(){
  Application.EnableVisualStyles();
- using(var f=(Form)Activator.CreateInstance(typeof(Flake),true)){
+ using(var f=(Form)Activator.CreateInstance(typeof(Flick),true)){
  f.Bounds=new System.Drawing.Rectangle(0,0,13,208);
  using(var b=new System.Drawing.Bitmap(13,208)) f.DrawToBitmap(b,f.ClientRectangle);
  Console.WriteLine("Strip: "+f.Width+" x "+f.Height);

@@ -5,9 +5,9 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyVersion("0.1.0.0")]
-[assembly: System.Reflection.AssemblyProduct("Flake")]
+[assembly: System.Reflection.AssemblyProduct("Flick")]
 
-sealed class Flake : Form
+sealed class Flick : Form
 {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
@@ -50,22 +50,22 @@ sealed class Flake : Form
         return item;
     }
 
-    Flake()
+    Flick()
     {
-        Text = "Flake";
+        Text = "Flick";
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         TopMost = true;
         DoubleBuffered = true;
         BackColor = Color.FromArgb(21,24,38);
-        menu.Items.Add("Flake   /   Brave").Enabled = false;
+        menu.Items.Add("Flick   /   Brave").Enabled = false;
         menu.Items.Add("Gesture guide", null, delegate {
             MessageBox.Show("Use the blue strip at the right edge of Brave.\n\n" +
                 "Double-click     New tab\nTriple-click       Restore last closed tab\n" +
                 "Scroll                Previous / next tab\n\nHold the right button and drag\n" +
                 "Up                     New tab\nDown                Close active tab\nLeft                   Back\n" +
                 "Left-button drag inward for Forward.\n\nRight-click the strip for options.",
-                "Flake   /   Gestures");
+                "Flick   /   Gestures");
         });
         menu.Items.Add(new ToolStripSeparator());
         pause = Toggle("Pause",false);
@@ -73,8 +73,8 @@ sealed class Flake : Form
         wheel = Toggle("Scroll to switch tabs",true);
         wide = Toggle("Wider strip",false);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Quit Flake",null,delegate { Application.Exit(); });
-        tray.Text = "Flake | Right-click for gestures";
+        menu.Items.Add("Quit Flick",null,delegate { Application.Exit(); });
+        tray.Text = "Flick | Right-click for gestures";
         tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
@@ -149,7 +149,7 @@ sealed class Flake : Form
         catch (Exception ex)
         {
             pause.Checked = true;
-            tray.ShowBalloonTip(3500,"Flake paused",ex.Message,ToolTipIcon.Warning);
+            tray.ShowBalloonTip(3500,"Flick paused",ex.Message,ToolTipIcon.Warning);
         }
     }
 
@@ -221,12 +221,12 @@ sealed class Flake : Form
     static void Main()
     {
         bool first;
-        using (var instance = new System.Threading.Mutex(true,@"Local\Flake.Brave.Gestures",out first))
+        using (var instance = new System.Threading.Mutex(true,@"Local\Flick.Brave.Gestures",out first))
         {
             if (!first) return;
             SetProcessDpiAwarenessContext((IntPtr)(-4));
             Application.EnableVisualStyles();
-            using (var strip = new Flake()) Application.Run();
+            using (var strip = new Flick()) Application.Run();
         }
     }
 }
