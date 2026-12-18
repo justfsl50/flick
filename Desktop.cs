@@ -95,30 +95,33 @@ sealed partial class Flick
             if(radar.Visible){
                 radar.Ring=false;
                 if(radar.Points.Count<2 || ++fade>5){radar.Hide();radar.Points.Clear();}
-                else{radar.Points.RemoveRange(0,Math.Max(1,radar.Points.Count/3));radar.Invalidate();}
+                else{radar.Points.RemoveRange(0,Math.Max(1,radar.Points.Count/3));radar.Present();}
             }
             return;
         }
         var p=Cursor.Position;
         if(!Inside(p)){radar.Hide();return;}
         if(!radar.Visible){
-            radar.Points.Clear();radar.Profile=active;radar.Zoom=Math.Min(scale,Math.Min(area.Width,area.Height)/320f);
-            int size=Math.Min((int)(550*scale),Math.Min(area.Width,area.Height));
+            radar.Points.Clear();radar.Profile=active;radar.Zoom=Math.Min(scale,Math.Min(area.Width,area.Height)/250f);
+            int size=Math.Min((int)(372*scale),Math.Min(area.Width,area.Height));
             radar.Bounds=new Rectangle(Math.Max(area.Left,Math.Min(area.Right-size,origin.X-size/2)),Math.Max(area.Top,Math.Min(area.Bottom-size,origin.Y-size/2)),size,size);
-            int r=(int)(158*radar.Zoom);
+            int r=(int)(124*radar.Zoom);
             radar.Center=new Point(Math.Max(r,Math.Min(size-r,origin.X-radar.Left)),Math.Max(r,Math.Min(size-r,origin.Y-radar.Top)));
             radar.Points.Add(new Point(origin.X-radar.Left,origin.Y-radar.Top));
         }
         int dx=p.X-origin.X,dy=p.Y-origin.Y;
+        bool oldRing=radar.Ring;
+        var oldAction=radar.Selection;
+        bool moved=false;
         radar.Ring=unchecked((uint)(Environment.TickCount-began))>=230;
         radar.Selection=Gestures.Direction(dx,dy,(int)(56*scale));
         if(options.Trails && (Math.Abs(dx)+Math.Abs(dy)>6)){
             var next=new Point(p.X-radar.Left,p.Y-radar.Top);
-            if(next!=radar.Points[radar.Points.Count-1])radar.Points.Add(next);
+            if(next!=radar.Points[radar.Points.Count-1]){radar.Points.Add(next);moved=true;}
             if(radar.Points.Count>14)radar.Points.RemoveAt(0);
         }
-        if(!radar.Visible && (radar.Ring || radar.Points.Count>1))radar.Show();
-        if(radar.Visible)radar.Invalidate();
+        if(!radar.Visible && (radar.Ring || radar.Points.Count>1)){radar.Show();radar.Present();}
+        else if(radar.Visible && (moved || oldRing!=radar.Ring || oldAction!=radar.Selection))radar.Present();
     }
     Rectangle Docked()
     {
@@ -145,4 +148,3 @@ sealed partial class Flick
         dragging=true;Location=new Point(p.X-start.X,p.Y-start.Y);
     }
 }
-

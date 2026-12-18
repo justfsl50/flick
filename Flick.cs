@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("0.3.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.4.0.0")]
 [assembly: System.Reflection.AssemblyProduct("Flick")]
 
 sealed partial class Flick : Form
@@ -60,8 +60,8 @@ sealed partial class Flick : Form
         BackColor = Color.FromArgb(21,24,38);
         StartPosition=FormStartPosition.Manual;
         Opacity=.92;
-        menu.Items.Add("Flick    /    0.3").Enabled=false;
-        menu.Items.Add("Studio and playground",null,delegate{BeginInvoke((Action)OpenStudio);});
+        menu.Items.Add("Flick    /    0.4").Enabled=false;
+        menu.Items.Add("Gesture settings",null,delegate{BeginInvoke((Action)OpenStudio);});
         menu.Items.Add(new ToolStripSeparator());
         pause=Toggle("Pause",false);
         anywhere=Toggle("Gestures anywhere",options.Anywhere);
@@ -70,7 +70,7 @@ sealed partial class Flick : Form
         Setup();
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit Flick",null,delegate { Application.Exit(); });
-        tray.Text = "Flick 0.3 | Right-click for gestures";
+        tray.Text = "Flick 0.4 | Right-click for gestures";
         tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
@@ -237,21 +237,26 @@ sealed partial class Flick : Form
         bool first;
         using (var instance = new System.Threading.Mutex(true,@"Local\Flick.Brave.Gestures",out first))
         {
-            if (!first)
-            {
-                while (true)
-                {
-                    try { if (instance.WaitOne(100)) break; }
-                    catch (System.Threading.AbandonedMutexException) { break; }
-                    if (MessageBox.Show("Flick is already running. Quit the earlier copy from its tray icon or strip menu, then click Retry.",
-                        "Flick 0.3",MessageBoxButtons.RetryCancel) != DialogResult.Retry) return;
-                }
-            }
             SetProcessDpiAwarenessContext((IntPtr)(-4));
             Application.EnableVisualStyles();
+            if (!first)
+            {
+                using(var wait=new Form{Text="Flick 0.4",ClientSize=new Size(430,165),BackColor=Style.Paper,
+                    FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen})
+                using(var poll=new Timer{Interval=350})
+                {
+                    wait.Controls.Add(new Label{Text="Flick is already running",Font=Style.Font(19,true),ForeColor=Style.Ink,Bounds=new Rectangle(20,16,395,32)});
+                    wait.Controls.Add(new Label{Text="Right-click the Flick tray icon and choose Quit Flick.\nThis window will switch to the new version automatically.",Font=Style.Font(14,false),ForeColor=Style.Muted,Bounds=new Rectangle(21,53,395,50)});
+                    var cancel=new Chip{Text="Cancel",Bounds=new Rectangle(310,112,98,36),BackColor=Style.Paper};
+                    cancel.Click+=delegate{wait.Close();};wait.Controls.Add(cancel);
+                    poll.Tick+=delegate{
+                        try{if(!instance.WaitOne(0))return;}catch(System.Threading.AbandonedMutexException){}
+                        poll.Stop();wait.DialogResult=DialogResult.OK;
+                    };
+                    poll.Start();if(wait.ShowDialog()!=DialogResult.OK)return;
+                }
+            }
             using (var strip = new Flick()) { strip.BeginInvoke((Action)strip.OpenStudio); Application.Run(); }
         }
     }
 }
-
-

@@ -17,8 +17,26 @@ class Smoke {
  if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1")img.Save("bin/Studio.png");
  }
  }
+ using(var radar=new Radar()){
+ radar.Bounds=new System.Drawing.Rectangle(-30000,-30000,280,280);
+ radar.Profile=Profile.Defaults("brave");radar.Center=new System.Drawing.Point(140,140);radar.Zoom=1;
+ radar.Ring=true;radar.Show();radar.Present();
+ if(!radar.Painted)throw new Exception("No layered window");
+ radar.Selection=Command.Close;radar.Present();
+ if(!radar.Painted)throw new Exception("No layer update");
+ radar.Hide();
+ }
+ using(var sheet=new System.Drawing.Bitmap(840,280)){
+ using(var g=System.Drawing.Graphics.FromImage(sheet)){
+ g.Clear(System.Drawing.Color.FromArgb(20,23,34));
+ g.FillRectangle(System.Drawing.Brushes.White,280,0,280,280);
+ for(int i=0;i<3;i++){
+ var c=new[]{Command.None,Command.Open,Command.Close}[i];
+ Glass.Draw(g,new System.Drawing.Point(140+i*280,140),1,Profile.Defaults("brave"),c);
+ }
+ }
+ if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1")sheet.Save("bin/Compass.png");
+ }
  Console.WriteLine("Tray and form lifecycle OK");
  }
 }
-
-

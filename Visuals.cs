@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 
 static class Art
 {
-    public static Color Ink=Color.FromArgb(16,20,29), Panel=Color.FromArgb(34,41,54), Mint=Color.FromArgb(91,239,201);
+    public static Color Ink=Color.FromArgb(16,20,29), Panel=Color.FromArgb(34,41,54), Mint=Color.FromArgb(184,213,255);
     public static GraphicsPath Round(Rectangle r,int d)
     {
         var path=new GraphicsPath();
@@ -22,22 +22,6 @@ static class Art
         using(var fmt=new StringFormat {Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap})
             g.DrawString(text,font,b,r,fmt);
     }
-    public static void Compass(Graphics g,Point center,float scale,Profile profile,Command selected)
-    {
-        var state=g.Save();g.TranslateTransform(center.X,center.Y);g.ScaleTransform(scale,scale);
-        g.SmoothingMode=SmoothingMode.AntiAlias;
-        using(var bg=new SolidBrush(Ink))g.FillEllipse(bg,-156,-156,312,312);
-        using(var ring=new Pen(Panel,2))g.DrawEllipse(ring,-151,-151,302,302);
-        for(int i=0;i<8;i++){
-            var c=Gestures.Compass[i];bool on=c==selected;
-            double a=i*Math.PI/4;
-            var r=new Rectangle((int)(Math.Cos(a)*104)-44,(int)(Math.Sin(a)*104)-16,88,32);
-            using(var path=Round(r,24))using(var brush=new SolidBrush(on?Mint:Panel))g.FillPath(brush,path);
-            Text(g,profile.Label(c),r,on?Ink:Color.White,12);
-        }
-        Text(g,selected==Command.None?"FLICK":profile.Label(selected),new Rectangle(-56,-20,112,40),Mint,14);
-        g.Restore(state);
-    }
 }
 class Overlay : Form
 {
@@ -51,7 +35,7 @@ class Overlay : Form
     protected override CreateParams CreateParams {get{var p=base.CreateParams;p.ExStyle|=0x08000080|(pass?0x80020:0);return p;}}
     protected override void WndProc(ref Message m){if(m.Msg==0x21){m.Result=(IntPtr)3;return;}base.WndProc(ref m);}
 }
-sealed class Radar : Overlay
+sealed class Radar : Layer
 {
     public readonly List<Point> Points=new List<Point>();
     public Profile Profile;
@@ -59,16 +43,15 @@ sealed class Radar : Overlay
     public bool Ring;
     public Point Center;
     public float Zoom;
-    public Radar():base(true){BackColor=TransparencyKey=Color.Fuchsia;}
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void PaintLayer(Graphics g)
     {
-        var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
-        if(Ring)Art.Compass(g,Center,Zoom,Profile,Selection);
+        g.SmoothingMode=SmoothingMode.AntiAlias;
         for(int i=1;i<Points.Count;i++){
-            using(var p=new Pen(Color.FromArgb(25+65*i/Points.Count,100+140*i/Points.Count,100+105*i/Points.Count),Zoom*(1+4f*i/Points.Count))){
+            using(var p=new Pen(Color.FromArgb(35+172*i/Points.Count,146,196,255),Zoom*(1+2f*i/Points.Count))){
                 p.StartCap=p.EndCap=LineCap.Round;g.DrawLine(p,Points[i-1],Points[i]);
             }
         }
+        if(Ring)Glass.Draw(g,Center,Zoom,Profile,Selection);
     }
 }
 sealed class Preview : Overlay
@@ -106,6 +89,6 @@ sealed class Preview : Overlay
 }
 sealed class Toast : Overlay
 {
-    public Toast():base(false){Cursor=Cursors.Hand;}
-    protected override void OnPaint(PaintEventArgs e){Art.Text(e.Graphics,"Close sent     /     Undo",ClientRectangle,Art.Mint,14);}
+    public Toast():base(false){Cursor=Cursors.Hand;Opacity=.94;}
+    protected override void OnPaint(PaintEventArgs e){Style.Label(e.Graphics,"Reopen closed tab",ClientRectangle,14,Color.White,true,true);}
 }

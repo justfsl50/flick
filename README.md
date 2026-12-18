@@ -1,4 +1,4 @@
-# Flick 0.3
+# Flick 0.4
 
 Mouse gestures for Brave on Windows. Hold the right button where you are reading. Flick immediately or wait roughly a quarter second for the compass. Release inside the same window. A stationary right-click opens the usual menu.
 
@@ -6,7 +6,7 @@ Mouse gestures for Brave on Windows. Hold the right button where you are reading
 
 Quit the previous instance from the tray or strip menu. Extract the Windows ZIP and run Flick.exe as a normal user. To build from source, run build.cmd with .NET Framework 4.8 on x64 Windows 10 (1703+) or 11, then launch bin/Flick.exe. No package downloads.
 
-Studio opens on launch. Try the compass in the playground. Use the right button over the center and move at least 56 pixels before releasing. The playground reports the detected shortcut without sending it. Save changes or close Studio to activate live gestures. Reopen it from the tray icon. Double-click the icon to pause or resume.
+Gesture settings open on launch. Select a shortcut field and press a Ctrl or Alt combination or a function key to record it. Backspace clears a field. Click Save & close to apply. Try the compass in the playground. Use the right button over the center and move at least 56 pixels before releasing. The translucent compass uses vector icons and shows the selected action in the center. Red marks the default close gesture. The playground reports the detected shortcut without sending it. Save or close settings to activate live gestures. Reopen it from the tray icon. Double-click the icon to pause or resume.
 
 ## Brave controls
 
