@@ -21,7 +21,7 @@ class Tests
         Check(Command.None, g.Expire(1010));
         g.Tap(p,1100,5);
         g.Tap(p,1200,5);
-        Check(Command.Restore, g.Tap(p,1300,5));
+        Check(Command.Close, g.Tap(p,1300,5));
         Check(Command.None, g.Expire(1800));
         g.Tap(p,2000,5);
         g.Tap(new Point(0,25),2100,5);
@@ -39,6 +39,24 @@ class Tests
         Check(Command.Close, Gestures.Drag(0,50,50));
         Check(Command.Back, Gestures.Drag(-60,0,50));
         Check(Command.Forward, Gestures.Drag(60,0,50));
+        var chord = new Chord();
+        Check(Command.Back,chord.Finish(-80,0,56));
+        chord.Tap(0,390);
+        Check(Command.None,chord.Finish(0,0,56));
+        chord.Tap(100,390);
+        Check(Command.Open,chord.Finish(0,0,56));
+        chord.Tap(200,390);
+        Check(Command.Close,chord.Finish(0,0,56));
+        Check(Command.None,chord.Finish(0,70,56));
+        chord.Tap(250,390);
+        Check(Command.None,chord.Finish(0,0,56));
+        chord = new Chord();
+        chord.Tap(0,390); chord.Tap(500,390); chord.Tap(600,390);
+        Check(Command.None,chord.Finish(0,0,56));
+        chord = new Chord();
+        Check(Command.Next,chord.Scroll(-120));
+        Check(Command.Previous,chord.Scroll(120));
+        Check(Command.None,chord.Finish(0,90,56));
         foreach (Command c in Enum.GetValues(typeof(Command)))
             if (c != Command.None && Gestures.Shortcut(c) == null) throw new Exception(c.ToString());
         Console.WriteLine("Passed " + checks + " gesture checks and all key mappings.");

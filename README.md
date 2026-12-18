@@ -1,44 +1,37 @@
 # Flick
 
-**Mouse gestures for Brave on Windows** Â· 0.1.0 preview Â· MIT
+Mouse gestures for Brave on Windows | 0.2.0 preview | MIT
 
-Move your pointer halfway down Brave's right edge. Double-click the blue strip to open a tab. Drag down with the right mouse button to close the active tab. Triple-click to bring it back.
-
-Flick draws its own narrow control over the active Brave window. It works with the vertical tab strip collapsed. Page text, links and the rest of the sidebar keep their usual click behavior.
-
-## Get started
-
-1. Download the [source ZIP](https://github.com/justfsl50/flick/archive/refs/heads/main.zip) and extract it.
-2. Run **build.cmd** on 64-bit Windows 10 (1703 or newer) or Windows 11 with .NET Framework 4.8. The script uses the Windows C# compiler and runs the tests. No package downloads.
-3. Run **bin/Flick.exe** as a normal user. Focus a Brave window and look for the blue strip. For a portable build, just run **Flick.exe**.
-4. Right-click the strip or the blue lightning bolt tray icon for the guide, a wider target, gesture toggles, Pause or Quit. Double-click the tray icon to toggle Pause. Settings reset when you exit.
+Hold the right mouse button anywhere inside the active Brave window. Scroll to change tabs, drag up to open one or drag down to close it. Release the button to finish. You can leave the pointer where you are reading.
 
 ## Gestures
 
-Start on the blue strip. For a drag, hold the indicated button, travel at least 56 logical pixels and release. A short or diagonal drag cancels.
+| While holding right | Action |
+| --- | --- |
+| Double-click left, then release right | Open a new tab |
+| Triple-click left, then release right | Close the active tab |
+| Scroll up or down | Previous or next tab |
+| Drag up or down | Open or close a tab |
+| Drag left or right | Back or forward |
 
-| Gesture | Action | Brave shortcut |
-| --- | --- | --- |
-| Double left-click | Open a new tab | Ctrl+T |
-| Triple left-click | Restore the last closed tab or window | Ctrl+Shift+T |
-| Right drag up | Open immediately | Ctrl+T |
-| Right drag down | Close the active tab | Ctrl+W |
-| Right drag left | Back | Alt+Left |
-| Left drag left | Forward | Alt+Right |
-| Wheel up / down | Previous / next tab | Ctrl+PageUp / Ctrl+PageDown |
+Keep the pointer steady for clicks. For drags, move at least 56 logical pixels in one direction. Release inside Brave. Plain left-clicks still select text. A single right-click opens the usual menu on release. Sites that use right-drag, such as maps and 3D editors, may conflict with Flick. Turn off **Gestures anywhere in Brave** in the tray menu for those sites.
 
-A double-click waits up to about 0.45 seconds for a possible third click. Use the upward drag for immediate opening. Closing the last tab can close the browser window. Test with a blank tab before using this on real work.
+The narrow strip halfway down the right edge is turquoise when anywhere gestures are available and blue in strip-only mode. On the strip, double-click left to open, triple-click left to close, or scroll to switch. Right-click for options. On the strip you can also right-drag up, down or left to open, close or go back, and left-drag left to go forward.
 
-## Limits and privacy
+Closing the last tab may close the window. Press **Ctrl+Shift+T** to reopen a closed tab. Test with a spare blank tab first.
 
-- The strip occupies a 13 by 208 logical pixel area and intercepts clicks there. It can overlap a scrollbar or a tab. Pause from the tray to use that area normally.
-- Commands go to the active tab, even if a different tab is underneath the strip. Double-clicking a tab label itself keeps Brave's normal behavior.
-- Full-screen and very small windows are excluded. Wheel routing depends on Windows' inactive-window scrolling setting. Elevated browser sessions, popups and multiple displays need more testing.
-- Flick checks the foreground window class and process name and sends ordinary shortcuts. It does not install global input hooks, read page contents, store browsing history, contact a server or add itself to startup.
-- Preview build. The gesture logic and form lifecycle have automated coverage. Live Brave interaction still needs validation on a user desktop.
+## Get started
+
+1. Quit any previous copy from its tray or strip menu.
+2. For a portable build, extract the ZIP and run **Flick.exe** as a normal user. To build from [source](https://github.com/justfsl50/flick/archive/refs/heads/main.zip), extract and run **build.cmd** on 64-bit Windows 10 (1703 or newer) or Windows 11 with .NET Framework 4.8. Then launch **bin/Flick.exe**.
+3. Focus Brave. Right-click the strip or tray icon for the guide, gesture controls, Pause or Quit. Double-click the tray icon to pause or resume. Settings reset on exit.
+
+## Scope and privacy
+
+Flick checks the foreground window and process. While an eligible Brave window is active, anywhere mode uses a Windows low-level mouse hook. It filters mouse input locally, ignores injected events, and sends keyboard shortcuts to Brave. It does not record input, read page contents, contact a server or add itself to startup. Pausing or disabling anywhere mode removes the hook.
+
+The strip overlays a 13 by 208 logical pixel area and can overlap a scrollbar or tab. Commands act on the active tab. Full-screen and very small windows are excluded. Elevated sessions, multiple monitors, and nonstandard mouse drivers need more testing.
 
 ## Development
 
-Edit **Gestures.cs** for timing and mappings, **Flick.cs** for the window, tray and input handling, and **Tests.cs** for regression tests. Run **build.cmd** before submitting changes. For a manual check, switch to another app during a pending double-click and confirm no command fires there. Check that Pause hides the strip and Quit removes the tray icon.
-
-Contributions are welcome. Please include Windows and Brave versions, display scaling, and exact reproduction steps when reporting a bug.
+Run **build.cmd** to compile and test. Gesture rules live in Gestures.cs, mouse handling in Anywhere.cs and the tray and strip in Flick.cs. Manually verify ordinary right-click, triple-click, wheel switching and cancellation when switching to another app before releasing right.

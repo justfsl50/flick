@@ -4,10 +4,10 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("0.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.2.0.0")]
 [assembly: System.Reflection.AssemblyProduct("Flick")]
 
-sealed class Flick : Form
+sealed partial class Flick : Form
 {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
@@ -60,21 +60,23 @@ sealed class Flick : Form
         BackColor = Color.FromArgb(21,24,38);
         menu.Items.Add("Flick   /   Brave").Enabled = false;
         menu.Items.Add("Gesture guide", null, delegate {
-            MessageBox.Show("Use the blue strip at the right edge of Brave.\n\n" +
-                "Double-click     New tab\nTriple-click       Restore last closed tab\n" +
-                "Scroll                Previous / next tab\n\nHold the right button and drag\n" +
-                "Up                     New tab\nDown                Close active tab\nLeft                   Back\n" +
-                "Left-button drag inward for Forward.\n\nRight-click the strip for options.",
+            MessageBox.Show("Anywhere in Brave, hold right and release after the gesture.\n\n" +
+                "Two left clicks     New tab\nThree left clicks   Close active tab\n" +
+                "Wheel                  Previous / next tab\nDrag up / down    New / close tab\n" +
+                "Drag left / right    Back / forward\n\n" +
+                "On the strip, double-click to open or triple-click to close.\n" +
+                "Ctrl+Shift+T restores a closed tab. Right-click the strip for options.",
                 "Flick   /   Gestures");
         });
         menu.Items.Add(new ToolStripSeparator());
         pause = Toggle("Pause",false);
-        close = Toggle("Allow drag down to close",true);
+        anywhere = Toggle("Gestures anywhere in Brave",true);
+        close = Toggle("Allow gestures to close tabs",true);
         wheel = Toggle("Scroll to switch tabs",true);
         wide = Toggle("Wider strip",false);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit Flick",null,delegate { Application.Exit(); });
-        tray.Text = "Flick | Right-click for gestures";
+        tray.Text = "Flick 0.2 | Right-click for gestures";
         tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
@@ -108,6 +110,7 @@ sealed class Flick : Form
 
     void CancelGesture()
     {
+        CancelChord();
         gestures.Reset();
         held = MouseButtons.None;
         if (Capture) Capture = false;
@@ -123,6 +126,7 @@ sealed class Flick : Form
             !ClientToScreen(h,ref top) || r.Height < 320 || r.Width < 400 ||
             new Rectangle(top,r.Size).Contains(Screen.FromHandle(h).Bounds))
         {
+            StopHook();
             if (Visible) { CancelGesture(); Hide(); }
             target = IntPtr.Zero;
             return;
@@ -136,6 +140,7 @@ sealed class Flick : Form
         Rectangle next = new Rectangle(right-w,top.Y+(r.Height-height)/2,w,height);
         if (next != Bounds) { CancelGesture(); Bounds = next; }
         if (!Visible) Show();
+        if (anywhere.Checked) StartHook(); else StopHook();
         if (held == MouseButtons.None) Run(gestures.Expire(Environment.TickCount));
     }
 
@@ -202,7 +207,7 @@ sealed class Flick : Form
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         float x = Width/2f, y = Height/2f;
         Color accent = held != MouseButtons.None ? Color.White :
-            (hover ? Color.Cyan : Color.FromArgb(109,146,255));
+            (hover ? Color.Cyan : hook != IntPtr.Zero ? Color.Turquoise : Color.FromArgb(109,146,255));
         using (var pen = new Pen(accent,2*scale))
         {
             g.DrawLine(pen,x,Height*.12f,x,Height*.35f);
@@ -213,7 +218,7 @@ sealed class Flick : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { clock.Dispose(); tray.Visible = false; tray.Dispose(); menu.Dispose(); }
+        if (disposing) { StopHook(); clock.Dispose(); tray.Visible = false; tray.Dispose(); menu.Dispose(); }
         base.Dispose(disposing);
     }
 
@@ -223,7 +228,16 @@ sealed class Flick : Form
         bool first;
         using (var instance = new System.Threading.Mutex(true,@"Local\Flick.Brave.Gestures",out first))
         {
-            if (!first) return;
+            if (!first)
+            {
+                while (true)
+                {
+                    try { if (instance.WaitOne(100)) break; }
+                    catch (System.Threading.AbandonedMutexException) { break; }
+                    if (MessageBox.Show("Flick is already running. To switch versions, right-click the old strip in Brave, choose Quit Flick, then click Retry.",
+                        "Flick 0.2",MessageBoxButtons.RetryCancel) != DialogResult.Retry) return;
+                }
+            }
             SetProcessDpiAwarenessContext((IntPtr)(-4));
             Application.EnableVisualStyles();
             using (var strip = new Flick()) Application.Run();

@@ -24,7 +24,7 @@ sealed class Gestures
         last = now;
         if (++clicks < 3) return Command.None;
         clicks = 0;
-        return Command.Restore;
+        return Command.Close;
     }
 
     public Command Expire(int now)
@@ -66,5 +66,37 @@ sealed class Gestures
             case Command.Forward: return "%{RIGHT}";
             default: return null;
         }
+    }
+}
+
+// A held right button delimits one gesture. Decide on release so a double
+// cannot open a tab before the user finishes a triple.
+sealed class Chord
+{
+    int count, last;
+    bool scrolled, cancelled;
+    readonly Gestures wheel = new Gestures(0);
+    public bool Plain { get { return count == 0 && !scrolled && !cancelled; } }
+
+    public void Tap(int now, int timeout)
+    {
+        if (scrolled || (count > 0 && unchecked((uint)(now-last)) > timeout)) cancelled = true;
+        last = now;
+        count++;
+    }
+
+    public Command Scroll(int delta)
+    {
+        scrolled = true;
+        if (count != 0 || cancelled) return Command.None;
+        return wheel.Scroll(delta);
+    }
+
+    public Command Finish(int dx, int dy, int threshold)
+    {
+        if (cancelled || scrolled) return Command.None;
+        if (count == 0) return Gestures.Drag(dx,dy,threshold);
+        if (Math.Max(Math.Abs(dx),Math.Abs(dy)) > threshold/3) return Command.None;
+        return count == 2 ? Command.Open : count == 3 ? Command.Close : Command.None;
     }
 }
