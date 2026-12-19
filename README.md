@@ -35,3 +35,13 @@ Flick uses the active app to pick shortcuts. Double-click the tray icon to see i
 Experimental source builds are available for [macOS](ports/mac/README.md) and [Linux X11](ports/linux/README.md). Both need native testing and have fewer features than Windows. Wayland is unsupported.
 
 [Signing Windows releases](docs/signing.md) / [Build and test](docs/guide.md#build-and-test) / [Checksums](dist/SHA256SUMS.txt) / [Privacy](docs/guide.md#privacy-and-limits) / [MIT license](LICENSE)
+
+## Check a download before you run it
+
+On Windows, open PowerShell in your Downloads folder and run the command below. Compare the entire result to the installer entry in [SHA256SUMS.txt](dist/SHA256SUMS.txt).
+
+    Get-FileHash .\Flick-1.4.0-x64.msi -Algorithm SHA256
+
+If the values differ, discard the file. A matching checksum confirms the file matches this repository. It does not verify the publisher. The Windows preview is unsigned. Leave Defender enabled.
+
+[Automated checks](https://github.com/justfsl50/flick/actions/workflows/gestures.yml) / [Manual test plan](docs/testing.md)

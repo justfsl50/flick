@@ -1,22 +1,41 @@
 name: Gesture checks
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
   core:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python verify_downloads.py
       - run: dotnet run --project portable/checks
       - if: runner.os == 'Windows'
         run: .\build.cmd
+      - if: runner.os == 'Windows'
+        run: |
+          python package.py
+          if ($LASTEXITCODE) {exit 1}
+          python verify.py
       - if: runner.os == 'macOS'
-        run: swiftc ports/mac/Flick.swift -o FlickMac && ./FlickMac --self-test
+        run: |
+          swiftc ports/mac/Flick.swift -o FlickMac
+          ./FlickMac --self-test
       - if: runner.os == 'Linux'
-        run: python3 ports/linux/test_routing.py
+        run: |
+          python3 ports/linux/test_routing.py
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-xlib xvfb xauth
+          FLICK_TEST_DISPLAY=isolated-xvfb timeout 45 xvfb-run -a /usr/bin/python3 tests/x11_input.py
