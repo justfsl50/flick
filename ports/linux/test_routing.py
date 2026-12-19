@@ -20,6 +20,12 @@ class Routing(unittest.TestCase):
         for app in (None, (), ("unknown",), ("keepassxc",)):
             self.assertIsNone(tab_key(app, True))
 
+    def test_agent_app(self):
+        self.assertEqual(route(8, 0, ("Antigravity",), X), ("alt", "up"))
+        self.assertEqual(route(9, 0, ("Antigravity",), X), ("alt", "down"))
+        self.assertEqual(route(4, 4, ("Antigravity",), X), ())
+        self.assertEqual(route(8, 0, ("Kiro",), X, side_actions=("find", "new")), ("ctrl", "p"))
+
     def test_native_session(self):
         check_session({"DISPLAY": ":0"})
         for env in ({}, {"DISPLAY": ":1", "WAYLAND_DISPLAY": "wayland-0"},

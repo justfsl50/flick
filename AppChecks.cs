@@ -99,6 +99,22 @@ static class AppChecks
         Require(fallback.Map[(int)up] == "" && fallback.Map[(int)down] == "", "discovery isolation");
         count++;
 
+        foreach(var pair in new[]{
+            new[]{"Claude","Ctrl+B","Ctrl+Tab"},new[]{"Antigravity","Ctrl+L","Alt+Down"},
+            new[]{"Kiro","Ctrl+L","Ctrl+PageDown"},new[]{"Antigravity IDE","Ctrl+L","Ctrl+PageDown"},
+            new[]{"Cursor","Ctrl+I","Ctrl+PageDown"},new[]{"Windsurf","Ctrl+L","Ctrl+PageDown"},
+            new[]{"Code","Ctrl+Alt+I","Ctrl+PageDown"},new[]{"Codex","Ctrl+B","Ctrl+Tab"},new[]{"ChatGPT","Ctrl+B","Ctrl+Tab"}}){
+            var ai=Route(settings,pair[0],"Chrome_WidgetWin_1");
+            Require(ai.Map[10]==pair[1] && ai.Map[7]==pair[2],pair[0]+" assistant");
+            Require(!Array.Exists(ai.Map,k=>k.EndsWith("Enter",StringComparison.OrdinalIgnoreCase)),pair[0]+" submit");
+            count++;
+        }
+        Require(settings.Resolve("WindowsTerminal","Window").Map[10]=="F11","terminal isolation");
+        var migrated=new Settings();
+        migrated.Find("Cursor").Map[10]="F11";
+        migrated.Find("Windsurf").Map[10]="Ctrl+K";
+        migrated.Upgrade();
+        Require(migrated.Find("Cursor").Map[10]=="Ctrl+I" && migrated.Find("Windsurf").Map[10]=="Ctrl+K","AI upgrade");
         var names=new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var rows=new System.Collections.Generic.List<string>();
         rows.Add("# Windows gesture reference\n");

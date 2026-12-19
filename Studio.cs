@@ -112,7 +112,7 @@ sealed class Studio : Form
         }
     }
     public Studio(Settings settings){
-        Style.Dark(this);options=settings;Text="Flick 1.9.0   /   Mouse gestures";BackColor=Style.Paper;Font=Style.Font(16,false);DoubleBuffered=true;
+        Style.Dark(this);options=settings;Text="Flick 1.9.1   /   Mouse gestures";BackColor=Style.Paper;Font=Style.Font(16,false);DoubleBuffered=true;
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         AutoScaleMode=AutoScaleMode.None;ClientSize=new Size(812,576);
         StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;

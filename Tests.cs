@@ -168,7 +168,7 @@ class Tests
         foreach(string app in new[]{"@shell","Spotify","EXCEL","Codex"})
             if(String.Join("|",migration.Find(app).Map)!=String.Join("|",Profile.Defaults(app).Map))throw new Exception("Default migration for "+app);
         var priorSettings=new Settings();
-        priorSettings.Find("Code").Map[8]="";
+        priorSettings.Find("Code").Map="|Ctrl+N|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown||Ctrl+P|F11".Split('|');
         priorSettings.Find("Cursor").Map[8]="Ctrl+K";
         priorSettings.Find("@all").Enabled=false;
         priorSettings.Profiles=Array.FindAll(priorSettings.Profiles,entry=>entry.App!="Obsidian");

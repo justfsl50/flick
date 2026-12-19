@@ -27,6 +27,10 @@ The first scroll picks a mode until you release right. Click Windows first in Pr
 
 Hold right and double-click left for Up or triple-click left for Down. In a browser, upper left reopens a tab and upper right opens the current address again. Browser Undo is available for 4.5 seconds when using the default shortcuts. Closing the last tab can close the window.
 
+## AI shortcuts
+
+Drag lower right for the assistant in Cursor, VS Code, Windsurf or Kiro. Selected code can be added as prompt context by the editor. In the Antigravity app, drag up to start a conversation. In Claude Desktop, ChatGPT and Codex, hold right, tap left once and scroll to switch chats. Browser tabs and terminal sessions retain their host app gestures.
+
 ## Desktop shortcuts
 
 Flick matches desktop apps automatically. In VS Code, drag upper right for the command palette. In Obsidian, drag up for a note. In Discord, tap left once while holding right and scroll through channels. In Windows 11 Task Manager, drag lower left for the process filter where available. An elevated app can reject input. Sites in a browser use the browser gestures.

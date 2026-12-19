@@ -14,6 +14,13 @@ PAGE_TABS = {"code", "code-insiders", "cursor", "windsurf", "codium",
 BROWSER_CLASSES = {"google-chrome", "chromium", "firefox", "firefox-esr"}
 CTRL_TABS = BROWSER_CLASSES | {"brave-browser", "vivaldi-stable", "microsoft-edge", "thunar"}
 ACTION_PRESETS = (
+    ({"antigravity"}, {
+        "new": ("ctrl", "n"), "find": ("ctrl", "k"),
+        "previous-tab": ("alt", "up"), "next-tab": ("alt", "down"),
+    }),
+    ({"cursor", "kiro", "windsurf", "antigravity-ide"}, {
+        "new": ("ctrl", "n"), "find": ("ctrl", "p"),
+    }),
     (BROWSER_CLASSES, {
         "new": ("ctrl", "t"), "close-tab": ("ctrl", "w"), "find": ("ctrl", "f"),
         "back": ("alt", "left"), "forward": ("alt", "right"),

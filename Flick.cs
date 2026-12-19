@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.9.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.9.1.0")]
 [assembly: System.Reflection.AssemblyProduct("Flick")]
 
 sealed partial class Flick : Form
@@ -71,7 +71,7 @@ sealed partial class Flick : Form
         BackColor = Color.FromArgb(21,24,38);
         StartPosition=FormStartPosition.Manual;
         Opacity=.92;
-        menu.Items.Add("Flick    /    1.9.0").Enabled=false;
+        menu.Items.Add("Flick    /    1.9.1").Enabled=false;
         menu.Items.Add("Pocket",null,delegate{BeginInvoke((Action)OpenPocket);});
         menu.Items.Add("Gesture settings",null,delegate{BeginInvoke((Action)OpenStudio);});
         menu.Items.Add(new ToolStripSeparator());
@@ -83,7 +83,7 @@ sealed partial class Flick : Form
         menu.Items.Add("Check for updates",null,delegate{CheckUpdates(true);});
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit Flick",null,delegate { Application.Exit(); });
-        tray.Text = "Flick 1.9.0 | Right-click for gestures";
+        tray.Text = "Flick 1.9.1 | Right-click for gestures";
         tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         tray.ContextMenuStrip = menu;
         tray.Visible = true;

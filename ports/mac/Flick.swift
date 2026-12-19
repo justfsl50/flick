@@ -90,6 +90,8 @@ func checkGestures() {
     precondition(menuIntent("Select Previous Tab")?.0 == .previousTab)
     precondition(menuIntent("New Tab")!.1 > menuIntent("New Window")!.1)
     precondition(menuIntent("Find…")?.0 == .find)
+    precondition(preset(.nextTab, id: "com.google.antigravity") == Shortcut(kVK_DownArrow, .maskAlternate))
+    precondition(preset(.closeTab, id: "com.anthropic.claudefordesktop") == nil)
     precondition(preset(.create, id: "com.apple.notes") == Shortcut(kVK_ANSI_N, .maskCommand))
     precondition(preset(.previousTab, id: "org.mozilla.firefox") ==
                  Shortcut(kVK_LeftArrow, [.maskCommand, .maskAlternate]))
@@ -226,6 +228,19 @@ struct Shortcut: Equatable {
 
 func preset(_ intent: Intent, id: String) -> Shortcut? {
     switch (id, intent) {
+    case ("com.google.antigravity", .create), ("com.openai.chat", .create),
+         ("com.openai.codex", .create), ("com.anthropic.claudefordesktop", .create):
+        return Shortcut(kVK_ANSI_N)
+    case ("com.google.antigravity", .previousTab): return Shortcut(kVK_UpArrow, .maskAlternate)
+    case ("com.google.antigravity", .nextTab): return Shortcut(kVK_DownArrow, .maskAlternate)
+    case ("com.google.antigravity", .find), ("com.anthropic.claudefordesktop", .find):
+        return Shortcut(kVK_ANSI_K)
+    case ("com.openai.chat", .find), ("com.openai.codex", .find):
+        return Shortcut(kVK_ANSI_F)
+    case ("com.openai.chat", .previousTab), ("com.openai.codex", .previousTab):
+        return Shortcut(kVK_Tab, [.maskControl, .maskShift])
+    case ("com.openai.chat", .nextTab), ("com.openai.codex", .nextTab):
+        return Shortcut(kVK_Tab, .maskControl)
     case ("com.apple.notes", .create), ("com.apple.textedit", .create),
          ("com.microsoft.vscode", .create), ("com.todesktop.230313mzl4w4u92", .create),
          ("com.vscodium", .create):

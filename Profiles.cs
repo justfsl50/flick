@@ -58,6 +58,11 @@ public sealed class Profile
             }
         }
         if(SystemAction(Map[i]) || Map[i]!=Template().Map[i])return Map[i];
+        if(i==10 && Editor(App)){
+            if(Map[i]=="Ctrl+I")return "Agent panel";
+            if(Map[i]=="Ctrl+Alt+I")return "Open chat";
+            if(Map[i]=="Ctrl+L")return "Cascade";
+        }
         if(Editor(App) && i==1)return "New file";
         if(Editor(App) && i==8)return "Commands";
         if(App=="Taskmgr" && i==9)return "Filter";
@@ -78,7 +83,15 @@ public sealed class Profile
         if(Shortcuts.Known(app))return Shortcuts.Preset(app);
         if(app=="Taskmgr")return new Profile(app,true,"|||||||||Alt+F|");
         if(app=="@shell")return new Profile(app,true,"||Left desktop||||||Right desktop|Pocket|Clipboard history");
-        if(Editor(app)) return new Profile(app,true,"|Ctrl+N|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown|Ctrl+Shift+P|Ctrl+P|F11");
+        if(Editor(app)){
+            string panel="F11";
+            switch(app.ToLowerInvariant()){
+                case "cursor": panel="Ctrl+I";break;
+                case "code": case "code - insiders":panel="Ctrl+Alt+I";break;
+                case "windsurf":panel="Ctrl+L";break;
+            }
+            return new Profile(app,true,"|Ctrl+N|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown|Ctrl+Shift+P|Ctrl+P|"+panel);
+        }
         if(app=="explorer") return new Profile(app,true,"|Ctrl+T||Ctrl+W|Alt+Left|Alt+Right|Ctrl+Shift+Tab|Ctrl+Tab|||F11");
         if(app=="WindowsTerminal")return new Profile(app,true,"|Ctrl+Shift+T|||Ctrl+Shift+Tab|Ctrl+Tab|Ctrl+Shift+Tab|Ctrl+Tab|Ctrl+Shift+D|Ctrl+Shift+P|F11");
         if(app=="Spotify")return new Profile(app,true,"|||||||||Play/pause|Mute");
@@ -170,7 +183,8 @@ public sealed class Settings
                     break;
             }
             string current=String.Join("|",old.Map);
-            if((Profile.Editor(old.App) && current=="|Ctrl+N|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown||Ctrl+P|F11") ||
+            if((Profile.Editor(old.App) && current=="|Ctrl+N|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown|Ctrl+Shift+P|Ctrl+P|F11") ||
+               (Profile.Editor(old.App) && current=="|Ctrl+N|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown||Ctrl+P|F11") ||
                (old.App=="Taskmgr" && current=="||||||||||") || current==previous || current=="|Task view|Left desktop|Desktop|Volume down|Volume up|||Right desktop|Mute|Screenshot")
                 old.Map=old.Template().Map;
         }

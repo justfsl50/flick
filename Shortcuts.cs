@@ -11,6 +11,10 @@ static class Shortcuts {
         DevApps.Register(Pack);
         WorkApps.Register(Pack);
         SocialApps.Register(Pack);
+        Pack("Claude","New chat|Ctrl+N;;;;;Previous chat|Ctrl+Shift+Tab;Next chat|Ctrl+Tab;Commands|Ctrl+K;Search chats|Ctrl+Shift+K;Sidebar|Ctrl+B");
+        Pack("Antigravity","New conversation|Ctrl+N;Search files|Ctrl+P;;Back|Ctrl+[;Forward|Ctrl+];Previous chat|Alt+Up;Next chat|Alt+Down;Commands|Ctrl+Shift+P;Search chats|Ctrl+K;Focus prompt|Ctrl+L");
+        Pack("Antigravity IDE","New file|Ctrl+N;Reopen editor|Ctrl+Shift+T;;Back|Alt+Left;Forward|Alt+Right;Previous editor|Ctrl+PageUp;Next editor|Ctrl+PageDown;Commands|Ctrl+Shift+P;Quick open|Ctrl+P;Focus prompt|Ctrl+L");
+        Pack("Kiro","New file|Ctrl+N;Reopen editor|Ctrl+Shift+T;;Back|Alt+Left;Forward|Alt+Right;Previous editor|Ctrl+PageUp;Next editor|Ctrl+PageDown;Commands|Ctrl+Shift+P;Quick open|Ctrl+P;Open chat|Ctrl+L");
         Pack("ChatGPT,Codex","New chat|Ctrl+N;Reopen tab|Ctrl+Shift+T;;Back|Ctrl+[;Forward|Ctrl+];Previous chat|Ctrl+Shift+Tab;Next chat|Ctrl+Tab;Commands|Ctrl+Shift+P;Find in chat|Ctrl+F;Sidebar|Ctrl+B");
         Pack("Notion","New page|Ctrl+N;Reopen tab|Ctrl+Shift+T;Close tab|Ctrl+W;Back|Ctrl+[;Forward|Ctrl+];Previous tab|Ctrl+Shift+Tab;Next tab|Ctrl+Tab;New tab|Ctrl+T;Search|Ctrl+P;Find|Ctrl+F");
         Pack("notepad,WINWORD,EXCEL,POWERPNT","New|Ctrl+N;Open|Ctrl+O;;;;;;Copy|Ctrl+C;Find|Ctrl+F;Select all|Ctrl+A");

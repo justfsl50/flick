@@ -39,3 +39,5 @@ Open TextEdit and a browser with two disposable tabs. Compare the same upward mo
 [Safari](https://support.apple.com/guide/safari/keyboard-shortcuts-and-gestures-cpsh003/mac) | [Chrome](https://support.google.com/chrome/answer/157179) | [Edge](https://support.microsoft.com/en-us/edge/keyboard-shortcuts-in-microsoft-edge) | [Firefox](https://support.mozilla.org/en-US/kb/keyboard-shortcuts-perform-firefox-tasks-quickly) | [Finder](https://support.apple.com/en-us/102650) | [Terminal](https://support.apple.com/guide/terminal/keyboard-shortcuts-trmlshtcts/mac) | [VS Code](https://code.visualstudio.com/docs/reference/default-keybindings) | [Notes](https://support.apple.com/guide/notes/keyboard-shortcuts-apd46c25187e/mac)
 
 [Apple menu bar attribute](https://developer.apple.com/documentation/applicationservices/kaxmenubarattribute) | [Apple accessibility actions](https://developer.apple.com/documentation/applicationservices/1462091-axuielementperformaction)
+
+For the supported AI apps, see the [platform gesture reference](https://github.com/justfsl50/flick/blob/main/docs/ai-apps.md).

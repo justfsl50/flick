@@ -8,9 +8,9 @@ Hold the right mouse button and scroll to switch windows. Tap left before scroll
 
 | Platform | Download | What you get |
 | --- | --- | --- |
-| Windows 10 and 11 x64 | **[Installer](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.0-x64.msi)** or [portable ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.0-Windows.zip) | Windows 1.9 preview, unsigned |
-| macOS | [Swift source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.0-macOS.zip) | Experimental command-line helper. [Build and run](ports/mac/README.md) |
-| Linux X11 | [Python source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.0-Linux-X11.zip) | Experimental wheel and side-button helper. [Setup](ports/linux/README.md) |
+| Windows 10 and 11 x64 | **[Installer](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.1-x64.msi)** or [portable ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.1-Windows.zip) | Windows 1.9 preview, unsigned |
+| macOS | [Swift source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.1-macOS.zip) | Experimental command-line helper. [Build and run](ports/mac/README.md) |
+| Linux X11 | [Python source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.1-Linux-X11.zip) | Experimental wheel and side-button helper. [Setup](ports/linux/README.md) |
 
 The Windows preview is unsigned. Keep Defender enabled. If Windows blocks the download, wait for a signed version. The Mac and Linux downloads require local setup and native testing. Wayland requires desktop bindings for individual actions.
 
@@ -25,6 +25,12 @@ The Windows preview is unsigned. Keep Defender enabled. If Windows blocks the do
 3. Try a right-button drag up in your browser for a new tab, or in a supported editor for a new file. Return to the start before releasing to cancel.
 
 ![Learn how dragging up changes with the active app](docs/quick-start.png)
+
+## AI apps on Windows
+
+Hold the right button and drag toward the lower right to reach the assistant in Cursor, VS Code, Windsurf or Kiro. In the Antigravity app, drag up for a new conversation or lower left to find an existing one. In ChatGPT, Codex and Claude Desktop, tap left once while holding right and scroll through chats.
+
+[AI shortcuts and keymap notes](docs/ai-apps.md) · [All Windows shortcuts](docs/shortcuts.md)
 
 ## App shortcuts on Windows
 
@@ -54,7 +60,7 @@ Experimental source builds are available for [macOS](ports/mac/README.md) and [L
 
 On Windows, open PowerShell in your Downloads folder and run the command below. Compare the entire result to the installer entry in [SHA256SUMS.txt](dist/SHA256SUMS.txt).
 
-    Get-FileHash .\Flick-1.9.0-x64.msi -Algorithm SHA256
+    Get-FileHash .\Flick-1.9.1-x64.msi -Algorithm SHA256
 
 If the values differ, discard the file. A matching checksum confirms the file matches this repository. It does not verify the publisher. The Windows preview is unsigned. Leave Defender enabled.
 

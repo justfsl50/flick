@@ -51,3 +51,5 @@ The compositor owns the input binding. Some desktops expose keyboard shortcuts o
 Run `python3 -B test_routing.py` for offline routing and accessibility adapter checks. On a native desktop, first test exposed commands in a browser and editor with multiple tabs. Test a custom accelerator in an app without a preset, a tab action with focus switching, unchanged input in an unsupported app and release of all bindings on quit.
 
 Reference APIs for [menu action accelerators](https://docs.gtk.org/atspi2/method.Action.get_key_binding.html), [action invocation](https://docs.gtk.org/atspi2/method.Action.do_action.html) and [desktop shortcut sessions](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html).
+
+For the supported AI apps, see the [platform gesture reference](https://github.com/justfsl50/flick/blob/main/docs/ai-apps.md).

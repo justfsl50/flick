@@ -4,17 +4,17 @@ Hold right and drag. For app scrolling, hold right, tap left once and scroll in 
 
 | Process or group | Up | Down | Left | Right | Upper left | Upper right | Lower left | Lower right | App wheel up | App wheel down |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Code | New file (Ctrl+N) | Close (Ctrl+W) | Back (Alt+Left) | Forward (Alt+Right) | Restore (Ctrl+Shift+T) | Commands (Ctrl+Shift+P) | Quick open (Ctrl+P) | Full screen (F11) | Previous (Ctrl+PageUp) | Next (Ctrl+PageDown) |
+| Code | New file (Ctrl+N) | Close (Ctrl+W) | Back (Alt+Left) | Forward (Alt+Right) | Restore (Ctrl+Shift+T) | Commands (Ctrl+Shift+P) | Quick open (Ctrl+P) | Open chat (Ctrl+Alt+I) | Previous (Ctrl+PageUp) | Next (Ctrl+PageDown) |
 | explorer | New tab (Ctrl+T) | Close (Ctrl+W) | Back (Alt+Left) | Forward (Alt+Right) | - | - | - | Full screen (F11) | Previous (Ctrl+Shift+Tab) | Next (Ctrl+Tab) |
 | @browsers | New tab (Ctrl+T) | Close (Ctrl+W) | Back (Alt+Left) | Forward (Alt+Right) | Restore (Ctrl+Shift+T) | Duplicate (Duplicate URL) | History (Ctrl+H) | Full screen (F11) | Previous (Ctrl+PageUp) | Next (Ctrl+PageDown) |
 | Spotify | - | - | - | - | - | - | Play/pause | Mute | - | - |
 | @shell | - | - | - | - | Left desktop | Right desktop | Pocket | Clipboard history | - | - |
 | Taskmgr | - | - | - | - | - | - | Filter (Alt+F) | - | - | - |
 | SystemSettings | - | - | - | - | - | - | - | - | - | - |
-| Cursor | New file (Ctrl+N) | Close (Ctrl+W) | Back (Alt+Left) | Forward (Alt+Right) | Restore (Ctrl+Shift+T) | Commands (Ctrl+Shift+P) | Quick open (Ctrl+P) | Full screen (F11) | Previous (Ctrl+PageUp) | Next (Ctrl+PageDown) |
-| Windsurf | New file (Ctrl+N) | Close (Ctrl+W) | Back (Alt+Left) | Forward (Alt+Right) | Restore (Ctrl+Shift+T) | Commands (Ctrl+Shift+P) | Quick open (Ctrl+P) | Full screen (F11) | Previous (Ctrl+PageUp) | Next (Ctrl+PageDown) |
+| Cursor | New file (Ctrl+N) | Close (Ctrl+W) | Back (Alt+Left) | Forward (Alt+Right) | Restore (Ctrl+Shift+T) | Commands (Ctrl+Shift+P) | Quick open (Ctrl+P) | Agent panel (Ctrl+I) | Previous (Ctrl+PageUp) | Next (Ctrl+PageDown) |
+| Windsurf | New file (Ctrl+N) | Close (Ctrl+W) | Back (Alt+Left) | Forward (Alt+Right) | Restore (Ctrl+Shift+T) | Commands (Ctrl+Shift+P) | Quick open (Ctrl+P) | Cascade (Ctrl+L) | Previous (Ctrl+PageUp) | Next (Ctrl+PageDown) |
 | VSCodium | New file (Ctrl+N) | Close (Ctrl+W) | Back (Alt+Left) | Forward (Alt+Right) | Restore (Ctrl+Shift+T) | Commands (Ctrl+Shift+P) | Quick open (Ctrl+P) | Full screen (F11) | Previous (Ctrl+PageUp) | Next (Ctrl+PageDown) |
-| Code - Insiders | New file (Ctrl+N) | Close (Ctrl+W) | Back (Alt+Left) | Forward (Alt+Right) | Restore (Ctrl+Shift+T) | Commands (Ctrl+Shift+P) | Quick open (Ctrl+P) | Full screen (F11) | Previous (Ctrl+PageUp) | Next (Ctrl+PageDown) |
+| Code - Insiders | New file (Ctrl+N) | Close (Ctrl+W) | Back (Alt+Left) | Forward (Alt+Right) | Restore (Ctrl+Shift+T) | Commands (Ctrl+Shift+P) | Quick open (Ctrl+P) | Open chat (Ctrl+Alt+I) | Previous (Ctrl+PageUp) | Next (Ctrl+PageDown) |
 | WindowsTerminal | New tab (Ctrl+Shift+T) | - | Previous tab (Ctrl+Shift+Tab) | Next tab (Ctrl+Tab) | - | Split pane (Ctrl+Shift+D) | Commands (Ctrl+Shift+P) | Full screen (F11) | Previous (Ctrl+Shift+Tab) | Next (Ctrl+Tab) |
 | idea64 | New item (Alt+Insert) | Close editor tab (Ctrl+F4) | Back (Ctrl+Alt+Left) | Forward (Ctrl+Alt+Right) | Go to file (Ctrl+Shift+N) | Find action (Ctrl+Shift+A) | Find (Ctrl+F) | Project panel (Alt+1) | Previous tab (Alt+Left) | Next tab (Alt+Right) |
 | webstorm64 | New item (Alt+Insert) | Close editor tab (Ctrl+F4) | Back (Ctrl+Alt+Left) | Forward (Ctrl+Alt+Right) | Go to file (Ctrl+Shift+N) | Find action (Ctrl+Shift+A) | Find (Ctrl+F) | Project panel (Alt+1) | Previous tab (Alt+Left) | Next tab (Alt+Right) |
@@ -51,6 +51,10 @@ Hold right and drag. For app scrolling, hold right, tap left once and scroll in 
 | WhatsApp | New chat (Ctrl+Alt+N) | - | - | - | - | Settings (Alt+S) | Search current chat (Ctrl+Shift+F) | Chat info (Alt+I) | Previous chat (Ctrl+[) | Next chat (Ctrl+]) |
 | Zoom | New chat (Ctrl+N) | - | Back in chat history (Alt+Left) | Forward in chat history (Alt+Right) | - | - | Search (Ctrl+F) | Meeting fullscreen (Alt+F) | Previous product tab (Ctrl+Shift+Tab) | Next product tab (Ctrl+Tab) |
 | vlc | - | - | Seek backward (Shift+Left) | Seek forward (Shift+Right) | Open file (Ctrl+O) | Preferences (Ctrl+P) | - | Playlist (Ctrl+L) | - | - |
+| Claude | New chat (Ctrl+N) | - | - | - | - | Commands (Ctrl+K) | Search chats (Ctrl+Shift+K) | Sidebar (Ctrl+B) | Previous chat (Ctrl+Shift+Tab) | Next chat (Ctrl+Tab) |
+| Antigravity | New conversation (Ctrl+N) | - | Back (Ctrl+[) | Forward (Ctrl+]) | Search files (Ctrl+P) | Commands (Ctrl+Shift+P) | Search chats (Ctrl+K) | Focus prompt (Ctrl+L) | Previous chat (Alt+Up) | Next chat (Alt+Down) |
+| Antigravity IDE | New file (Ctrl+N) | - | Back (Alt+Left) | Forward (Alt+Right) | Reopen editor (Ctrl+Shift+T) | Commands (Ctrl+Shift+P) | Quick open (Ctrl+P) | Focus prompt (Ctrl+L) | Previous editor (Ctrl+PageUp) | Next editor (Ctrl+PageDown) |
+| Kiro | New file (Ctrl+N) | - | Back (Alt+Left) | Forward (Alt+Right) | Reopen editor (Ctrl+Shift+T) | Commands (Ctrl+Shift+P) | Quick open (Ctrl+P) | Open chat (Ctrl+L) | Previous editor (Ctrl+PageUp) | Next editor (Ctrl+PageDown) |
 | ChatGPT | New chat (Ctrl+N) | - | Back (Ctrl+[) | Forward (Ctrl+]) | Reopen tab (Ctrl+Shift+T) | Commands (Ctrl+Shift+P) | Find in chat (Ctrl+F) | Sidebar (Ctrl+B) | Previous chat (Ctrl+Shift+Tab) | Next chat (Ctrl+Tab) |
 | Codex | New chat (Ctrl+N) | - | Back (Ctrl+[) | Forward (Ctrl+]) | Reopen tab (Ctrl+Shift+T) | Commands (Ctrl+Shift+P) | Find in chat (Ctrl+F) | Sidebar (Ctrl+B) | Previous chat (Ctrl+Shift+Tab) | Next chat (Ctrl+Tab) |
 | Notion | New page (Ctrl+N) | Close tab (Ctrl+W) | Back (Ctrl+[) | Forward (Ctrl+]) | Reopen tab (Ctrl+Shift+T) | New tab (Ctrl+T) | Search (Ctrl+P) | Find (Ctrl+F) | Previous tab (Ctrl+Shift+Tab) | Next tab (Ctrl+Tab) |

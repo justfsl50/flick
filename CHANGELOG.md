@@ -1,3 +1,8 @@
+# Flick 1.9.1 preview
+
+- Add Windows presets for Claude Desktop, Kiro, Antigravity and Antigravity IDE. Add a lower-right assistant gesture to Cursor, Windsurf and VS Code. Preserve custom profiles.
+- Extend the experimental macOS and Linux helpers with selected agent app actions. See [AI shortcuts](docs/ai-apps.md) for platform coverage.
+
 # Flick 1.9.0 preview
 
 - Add 35 Windows process names for development, productivity, creative, communication and media apps. See the [gesture reference](docs/shortcuts.md).
