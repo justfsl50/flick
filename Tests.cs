@@ -80,7 +80,7 @@ class Tests
         Array.Resize(ref legacy.Profiles,3);
         legacy.Profiles[0].Map[1]="Ctrl+P";legacy.Upgrade();
         if(legacy.Profiles.Length!=new Settings().Profiles.Length || legacy.Profiles[0].Map[1]!="Ctrl+P")throw new Exception("Migration");
-        if(settings.Resolve("example","Window").Map[3]!="Desktop" || settings.Resolve("example","#32770")!=null ||
+        if(settings.Resolve("example","Window").Map[3]!="" || settings.Resolve("example","#32770")!=null ||
            settings.Resolve("KeePassXC","Window")!=null || settings.Resolve("Code","Window")!=null)throw new Exception("Exclusion");
         var extra=Profile.Defaults("Example");extra.Enabled=false;
         Array.Resize(ref legacy.Profiles,7);legacy.Profiles[6]=extra;
@@ -117,6 +117,65 @@ class Tests
         if(!Settings.AllowFullWindow("WindowsTerminal","Window",false) ||
             old.Resolve("Flick","Window")!=null || old.Resolve("unknown","Window")!=null)
             throw new Exception("App routing");
+        var chat=settings.Resolve("CHATGPT","Window");
+        if(chat.Map[1]!="Ctrl+N" || chat.Map[3]!="" || chat.Map[6]!="Ctrl+Shift+Tab" || chat.Label(Command.Open)!="New chat")throw new Exception("Chat shortcuts");
+        foreach(string app in new[]{"@all","@shell","Taskmgr","SystemSettings","Spotify"}){
+            var map=settings.Find(app).Map;
+            if(map[1]!="" || map[3]!="" || map[4]!="" || map[5]!="")throw new Exception("Cardinal defaults for "+app);
+        }
+        foreach(string app in new[]{"notepad","WINWORD","EXCEL","POWERPNT"}){
+            var map=settings.Find(app).Map;
+            if(map[1]!="Ctrl+N" || map[3]!="" || map[4]!="" || map[5]!="" || map[9]!="Ctrl+F")throw new Exception("Document defaults for "+app);
+        }
+        var sample=Profile.Defaults("unlisted");
+        Shortcuts.Learn(sample,"&Find...\tCtrl+F");Shortcuts.Learn(sample,"Delete\tCtrl+S");
+        if(sample.Map[9]!="Ctrl+F" || sample.Map[3]!="")throw new Exception("Menu whitelist");
+        Shortcuts.Learn(sample,"Close window\tCtrl+W");
+        Shortcuts.Learn(sample,"Close tab\tAlt+F4");
+        Shortcuts.Learn(sample,"New tab\tCtrl+T{ENTER}");
+        Shortcuts.Learn(sample,"Undo\tCtrl+Z");
+        Shortcuts.Learn(sample,"Redo\tCtrl+Y");
+        var opaque=Shortcuts.Complete(sample);
+        if(opaque.Map[3]!="" || opaque.Map[1]!="" || opaque.Map[4]!="" || opaque.Map[5]!="" || opaque.Map[8]!="" ||
+           opaque.Map[9]!="Ctrl+F" || opaque.Map[10]!="")throw new Exception("Unsafe overlay");
+        Shortcuts.Learn(sample,"New tab\tControl + Shift + T");
+        Shortcuts.Learn(sample,"Close tab\tCtrl+W");
+        Shortcuts.Learn(sample,"Next tab\tCtrl+PgDn");
+        Shortcuts.Learn(sample,"New\tCtrl+N");
+        if(sample.Map[1]!="Ctrl+Shift+T" || sample.Map[3]!="Ctrl+W" || sample.Map[7]!="Ctrl+PageDown")throw new Exception("Automatic tab commands");
+        foreach(var binding in Shortcuts.Complete(sample).Map)Profile.KeysFor(binding);
+        var remap=Profile.Defaults("Custom");
+        Shortcuts.Learn(remap,"New file\tCtrl+Shift+K");
+        if(Shortcuts.Complete(remap).Label(Command.Open)!="New file" || remap.Map[1]!="Ctrl+Shift+K")throw new Exception("Custom shortcut");
+        var migration=new Settings();
+        var prior="|Task view|Left desktop|Desktop|Volume down|Volume up|||Right desktop|Mute|Screenshot";
+        migration.Find("@all").Map=prior.Split('|');
+        migration.Find("ChatGPT").Map=prior.Split('|');
+        migration.Find("Notion").Map[1]="Ctrl+Shift+N";
+        const string oldSystem="|Task view|Left desktop|Desktop|Volume down|Volume up|||Right desktop|Pocket|Clipboard history";
+        migration.Find("@shell").Map=oldSystem.Split('|');
+        migration.Find("Taskmgr").Map=oldSystem.Split('|');
+        migration.Find("Taskmgr").Map[1]="";
+        migration.Find("Spotify").Map="|Volume up|Ctrl+R|Volume down|Prev track|Next track|Ctrl+Shift+Left|Ctrl+Shift+Right|Ctrl+S|Play/pause|Mute".Split('|');
+        migration.Find("EXCEL").Map="|Ctrl+N|Ctrl+O|Ctrl+S|Ctrl+Z|Ctrl+Y|||Ctrl+C|Ctrl+F|Ctrl+A".Split('|');
+        migration.Find("EXCEL").Enabled=false;
+        migration.Find("Codex").Map="|Ctrl+N|Ctrl+Shift+T|Ctrl+W|Ctrl+[|Ctrl+]|Ctrl+Shift+Tab|Ctrl+Tab|Ctrl+Shift+P|Ctrl+F|Ctrl+B".Split('|');
+        migration.Upgrade();migration.Upgrade();
+        if(migration.Resolve("ChatGPT","Window").Map[1]!="Ctrl+N" || migration.Resolve("other","Window").Map[4]!="" ||
+           migration.Find("Notion").Map[1]!="Ctrl+Shift+N" || migration.Find("Taskmgr").Map[4]!="Volume down" ||
+           migration.Find("Taskmgr").Map[1]!="" || migration.Find("EXCEL").Enabled)
+            throw new Exception("Legacy fallback or user override");
+        foreach(string app in new[]{"@shell","Spotify","EXCEL","Codex"})
+            if(String.Join("|",migration.Find(app).Map)!=String.Join("|",Profile.Defaults(app).Map))throw new Exception("Default migration for "+app);
+        var priorSettings=new Settings();
+        priorSettings.Find("Code").Map[8]="";
+        priorSettings.Find("Cursor").Map[8]="Ctrl+K";
+        priorSettings.Find("@all").Enabled=false;
+        priorSettings.Profiles=Array.FindAll(priorSettings.Profiles,entry=>entry.App!="Obsidian");
+        priorSettings.Upgrade();priorSettings.Upgrade();
+        if(priorSettings.Find("Code").Map[8]!="Ctrl+Shift+P" || priorSettings.Find("Cursor").Map[8]!="Ctrl+K" ||
+           priorSettings.Find("Obsidian").Enabled || priorSettings.Profiles.Length!=settings.Profiles.Length)
+            throw new Exception("Preset upgrade or user override");
         var serializer=new System.Xml.Serialization.XmlSerializer(typeof(Settings));
         settings.GuideSeen=true;settings.Display=Mode.Floating;settings.Edge=3;settings.Offset=900;
         settings.Profiles[1].Enabled=true;settings.Profiles[1].Map[1]="Ctrl+Shift+P";

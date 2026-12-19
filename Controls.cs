@@ -5,9 +5,9 @@ using System.Windows.Forms;
 
 static class Style
 {
-    public static Color Ink=Color.FromArgb(239,239,236),Muted=Color.FromArgb(178,179,178),
-        Blue=Color.FromArgb(151,195,249),Paper=Color.FromArgb(20,20,20),Gray=Color.FromArgb(47,47,47),
-        Surface=Color.FromArgb(31,31,31),Edge=Color.FromArgb(77,77,77),
+    public static Color Ink=Color.FromArgb(244,245,248),Muted=Color.FromArgb(187,191,202),
+        Blue=Color.FromArgb(153,200,255),Paper=Color.FromArgb(20,21,24),Gray=Color.FromArgb(47,49,55),
+        Surface=Color.FromArgb(29,31,36),Edge=Color.FromArgb(77,77,77),
         Lilac=Color.FromArgb(205,178,246),Gold=Color.FromArgb(244,202,134);
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr hwnd,int key,ref int value,int size);
@@ -38,6 +38,7 @@ static class Style
 }
 sealed class Chip : Button
 {
+    public int Nav=-1;
     public bool Primary,Chosen,Segment;
     bool hovered;
     public Chip(){FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;Cursor=Cursors.Hand;DoubleBuffered=true;}
@@ -46,9 +47,27 @@ sealed class Chip : Button
     protected override void OnPaint(PaintEventArgs e){
         var g=e.Graphics;g.Clear(BackColor);
         var rect=new Rectangle(1,1,Width-2,Height-3);
+        g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        if(Nav>=0){
+            if(Chosen || hovered)Style.Fill(g,rect,16,Chosen?Color.FromArgb(40,49,63):Style.Gray);
+            Color ink=Chosen?Style.Blue:hovered?Style.Ink:Style.Muted;
+            var state=g.Save();g.TranslateTransform(24,Height/2);
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            using(var p=new Pen(ink,1.65f){LineJoin=LineJoin.Round,StartCap=LineCap.Round,EndCap=LineCap.Round}){
+                if(Nav==0){g.DrawLines(p,new[]{new Point(-8,6),new Point(0,-5),new Point(7,4)});g.DrawEllipse(p,5,3,4,4);}
+                if(Nav==1){g.DrawEllipse(p,-8,-8,16,16);g.DrawPolygon(p,new[]{new Point(-2,-4),new Point(4,0),new Point(-2,4)});}
+                if(Nav==2){for(int j=-1;j<=1;j++){int x=j==0?-3:3;g.DrawLine(p,-8,j*6,x-2,j*6);g.DrawEllipse(p,x-2,j*6-2,4,4);g.DrawLine(p,x+2,j*6,8,j*6);}}
+                if(Nav==3){g.DrawRectangle(p,-8,-4,16,11);g.DrawLine(p,-5,-8,5,-8);g.DrawLines(p,new[]{new Point(-3,0),new Point(0,3),new Point(3,0)});}
+                if(Nav==4){g.DrawEllipse(p,-8,-8,16,16);Style.Label(g,"?",new Rectangle(-8,-10,16,19),13,ink,true,true);}
+            }
+            g.Restore(state);
+            Style.Label(g,Text,new Rectangle(43,0,Width-45,Height),16,ink,Chosen);
+            if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,rect);
+            return;
+        }
         if(Chosen)Style.Fill(g,new Rectangle(1,2,Width-2,Height-2),10,Color.FromArgb(26,28,44,68));
-        if(Primary || Chosen || hovered)Style.Fill(g,rect,Segment?10:12,Primary?(hovered?Color.FromArgb(188,216,251):Style.Blue):Chosen?(hovered?Style.Edge:Color.FromArgb(57,57,57)):Style.Gray);
-        Style.Label(g,Text,rect,Segment?13:14,Primary?Style.Paper:Chosen?Style.Ink:Style.Muted,true,true);
+        if(Primary || Chosen || hovered)Style.Fill(g,rect,Segment?10:12,Primary?(hovered?Color.FromArgb(188,216,251):Style.Blue):Chosen?(hovered?Style.Edge:Segment?Color.FromArgb(46,62,82):Color.FromArgb(57,57,57)):Style.Gray);
+        Style.Label(g,Text,rect,Segment?15:16,Primary?Style.Paper:Chosen?(Segment?Style.Blue:Style.Ink):Style.Muted,true,true);
         if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,new Rectangle(4,4,Width-8,Height-8));
     }
 }
@@ -57,7 +76,7 @@ sealed class Switch : CheckBox
     public Switch(){Cursor=Cursors.Hand;DoubleBuffered=true;}
     protected override void OnPaint(PaintEventArgs e){
         var g=e.Graphics;g.Clear(BackColor);
-        Style.Label(g,Checked?"Enabled":"Disabled",new Rectangle(0,0,65,Height),13,Style.Muted);
+        Style.Label(g,Checked?"Enabled":"Disabled",new Rectangle(0,0,65,Height),14,Style.Muted);
         Style.Fill(g,new Rectangle(65,4,39,23),23,Checked?Style.Blue:Style.Edge);
         g.FillEllipse(Brushes.Black,Checked?83:67,6,19,19);
         if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,ClientRectangle);
@@ -79,26 +98,42 @@ sealed class Row : Panel
     }
     public Row(int id,string caption){
         Action=(Command)id;Caption=caption;DoubleBuffered=true;
-        Input.BorderStyle=BorderStyle.None;Input.Font=Style.Font(13,true);Input.TextAlign=HorizontalAlignment.Center;
+        Input.BorderStyle=BorderStyle.None;Input.Font=Style.Font(15,true);Input.TextAlign=HorizontalAlignment.Center;
         Input.ForeColor=Style.Ink;Input.AccessibleName=caption;Input.BackColor=Style.Paper;
-        Input.Bounds=new Rectangle(245,10,145,20);Input.MaxLength=38;
+        Input.Bounds=new Rectangle(348,20,178,24);Input.MaxLength=38;
         Input.GotFocus+=delegate{Input.SelectAll();Invalidate();};Input.LostFocus+=delegate{Invalidate();};
-        Controls.Add(Input);
-        Click+=delegate{Input.Focus();};
+        Controls.Add(Input);TabStop=true;SetStyle(ControlStyles.Selectable,true);
+        MouseEnter+=delegate{hover=true;Invalidate();};MouseLeave+=delegate{hover=false;Invalidate();};
+        KeyDown+=delegate(object sender,KeyEventArgs e){if(e.KeyCode==Keys.Enter || e.KeyCode==Keys.Space){e.SuppressKeyPress=true;OnClick(EventArgs.Empty);}};
     }
+    bool hover;
     protected override void OnPaint(PaintEventArgs e){
-        var g=e.Graphics;g.Clear(Style.Surface);
-        if(!Input.Visible){
-            Style.Label(g,Caption,new Rectangle(12,0,207,35),14,Style.Muted);
-            Style.Label(g,description??"Off",new Rectangle(228,0,171,35),14,description=="Off"?Style.Muted:Style.Ink,true);
-            using(var line=new Pen(Style.Gray))g.DrawLine(line,12,36,395,36);
-            return;
+        var g=e.Graphics;g.Clear(Style.Paper);
+        g.SmoothingMode=SmoothingMode.AntiAlias;
+        g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        if(hover || Input.Visible || Focused)Style.Fill(g,ClientRectangle,16,Style.Surface);
+        int id=(int)Action;
+        var t=g.Save();g.TranslateTransform(24,30);
+        g.RotateTransform(new float[]{0,0,-45,180,-90,90,0,180,45,-135,135}[id]);
+        using(var p=new Pen(Style.Blue,2){LineJoin=LineJoin.Round,StartCap=LineCap.Round,EndCap=LineCap.Round}){
+            g.DrawLine(p,0,8,0,-8);g.DrawLines(p,new[]{new Point(-6,-2),new Point(0,-8),new Point(6,-2)});
         }
-        Glass.Icon(g,Action,22,18,.77f,Style.Muted);
-        Style.Label(g,Caption,new Rectangle(42,0,194,35),14,Style.Ink,true);
-        Style.Fill(g,new Rectangle(236,4,163,28),14,Style.Paper);
-        if(Input.Focused)using(var pen=new Pen(Style.Blue,1.5f))using(var p=Art.Round(new Rectangle(236,4,163,28),14))g.DrawPath(pen,p);
-        using(var p=new Pen(Style.Gray))g.DrawLine(p,42,36,399,36);
+        g.Restore(t);
+        Style.Label(g,Caption,new Rectangle(45,0,120,60),16,Style.Muted);
+        Style.Label(g,description=="Off"?"Unassigned":description,new Rectangle(171,0,Input.Visible?162:211,60),17,description=="Off"?Style.Muted:Style.Ink,true);
+        if(Input.Visible){
+            Style.Fill(g,new Rectangle(339,11,196,38),13,Style.Paper);
+            if(Input.Focused)using(var pen=new Pen(Style.Blue,1.5f))using(var p=Art.Round(new Rectangle(339,11,196,38),13))g.DrawPath(pen,p);
+        }else{
+            string key=Input.Text;
+            if(Profile.SystemAction(key) || key=="Duplicate URL")key="System";
+            if(key=="")key="Assign";
+            int w=Math.Min(151,22+key.Length*8);
+            var rect=new Rectangle(533-w,15,w,30);
+            Style.Fill(g,rect,11,Style.Gray);
+            Style.Label(g,key,rect,14,Style.Ink,true,true);
+        }
+        using(var p=new Pen(Style.Gray))g.DrawLine(p,10,60,535,60);
     }
 }
 
@@ -117,6 +152,7 @@ sealed class ShortcutBox : TextBox
         if((data&(Keys.Alt|Keys.Control))!=0 || (key>=Keys.F1 && key<=Keys.F16)){
             string name=key.ToString();
             if(key>=Keys.D0 && key<=Keys.D9) name=name.Substring(1);
+            if(key==Keys.OemOpenBrackets)name="[";if(key==Keys.OemCloseBrackets)name="]";
             if(key==Keys.Prior)name="PageUp";
             if(key==Keys.Next)name="PageDown";
             if(key==Keys.Return)name="Enter";

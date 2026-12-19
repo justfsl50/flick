@@ -1,3 +1,48 @@
+# Flick 1.9.0 preview
+
+- Add 35 Windows process names for development, productivity, creative, communication and media apps. See the [gesture reference](docs/shortcuts.md).
+- Add the command palette to VS Code and compatible editors and a filter gesture for recent Windows 11 Task Manager versions.
+- Expand experimental macOS and Linux presets and test the Linux command fallback.
+- Verify each Windows preset on build and document the release signing procedure. This preview is unsigned.
+
+# Flick 1.8.2 Windows preview
+
+- Keep wheel ownership while the same browser has focus, including over overlays and through resizes.
+- Send default browser tab shortcuts in a single native input batch. Allow scrolling before the left tap is fully released.
+
+# Flick 1.8.1 Windows preview
+
+- Keep scrolling through tabs or windows when the pointer drifts or the wheel reports horizontal tilt.
+- Keep the Windows switcher active during a pause while right is held. Release to select or press Escape to cancel.
+
+# Flick 1.8.0 Windows preview
+
+- Try one upward drag and return to the app. Open Quick start again from settings.
+- Keep Up for creation, Down for supported close commands and Left and Right for navigation. Missing directions stay off.
+- Read action names around the compass. Cancel a drag by returning to the start.
+- Reset a customized, unfamiliar application to restore shortcut discovery.
+- Preserve edited profiles on upgrade. Reset them manually to adopt new defaults.
+- macOS and Linux remain experimental 1.7 helpers.
+
+# Flick 1.7.0 preview
+
+- Practice one movement in a browser, editor and terminal.
+- Discover Windows menu and toolbar shortcuts in unfamiliar apps and provide window controls when commands are hidden.
+- Test native menu actions on macOS and AT-SPI command discovery on Linux with the experimental helpers.
+
+# Flick 1.6.0 Windows preview
+
+- Learn the same upward gesture across a browser, ChatGPT and VS Code. The walkthrough simulates four gestures without sending keystrokes.
+- See actions and shortcuts for the active app. Choose Directions, Diagonals or Scroll and click a row to edit it.
+- Use Practice to test a movement. Choose Preferences for scroll order, display mode and updates.
+
+# Flick 1.5.0 Windows preview
+
+- Use the ChatGPT desktop app, Codex, Notion, Slack, Word, Excel, PowerPoint and Notepad with built-in gestures. See [ChatGPT commands](https://learn.chatgpt.com/docs/app/commands).
+- Detect selected commands in standard Win32 menus or click any row to assign a keyboard shortcut.
+- The compass is 21% smaller. Practice uses larger text and live examples.
+- The Mac and X11 helpers remain at 1.4.0.
+
 # Flick 1.4.0 preview
 
 ## Changes since the 1.1 public preview

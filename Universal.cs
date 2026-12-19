@@ -6,8 +6,46 @@ using System.Windows.Forms;
 sealed partial class Flick
 {
     [DllImport("user32.dll")]static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
+    // Native INPUT is a DWORD plus a pointer-aligned union sized for MOUSEINPUT.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct TabInput {
+        public uint type;
+        public KeyUnion data;
+        [StructLayout(LayoutKind.Explicit)]
+        public struct KeyUnion {
+            [FieldOffset(0)] public ushort vk;
+            [FieldOffset(4)] public uint flags;
+            [FieldOffset(0)] public MouseSize padding;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MouseSize { public int x,y; public uint data,flags,time; public UIntPtr extra; }
+        public TabInput(ushort vk,uint flags){type=1;data=new KeyUnion{vk=vk,flags=flags};}
+    }
+    [DllImport("user32.dll",SetLastError=true)]
+    static extern uint SendInput(uint count,TabInput[] inputs,int size);
+    internal static TabInput[] TabStep(bool next){
+        ushort key=(ushort)(next?34:33);
+        return new[]{new TabInput(17,0),new TabInput(key,1),new TabInput(key,3),new TabInput(17,2)};
+    }
+    static void SendTabStep(bool next){
+        var inputs=TabStep(next);
+#if FLICK_SMOKE
+        capturedTabs.Add(inputs[1].data.vk);
+#else
+        uint sent=SendInput(4,inputs,Marshal.SizeOf(typeof(TabInput)));
+        if(sent==4)return;
+        if(sent==2)Key((byte)inputs[1].data.vk,true);
+        if(sent>0)Key(17,true);
+        throw new InvalidOperationException("Windows did not accept the tab shortcut.");
+#endif
+    }
     bool switching;
     int lastSwitch;
+    // A consumed right-down is paired with right-up in Filter. Native polling
+    // is unreliable for a press suppressed by the low-level mouse hook.
+    internal static bool SwitchExpired(bool rightHold,int now,int previous){
+        return !rightHold && unchecked((uint)(now-previous))>6000;
+    }
     static void Key(byte code,bool up){keybd_event(code,0,up?2u:0u,UIntPtr.Zero);}
     // Let Windows choose the MRU order and own the preview, including shell apps.
     void Cycle(int direction){

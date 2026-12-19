@@ -4,12 +4,16 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.4.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.9.0.0")]
 [assembly: System.Reflection.AssemblyProduct("Flick")]
 
 sealed partial class Flick : Form
 {
+#if FLICK_SMOKE
+    static IntPtr GetForegroundWindow(){return new IntPtr(42);}
+#else
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+#endif
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out Rectangle rect);
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref Point point);
@@ -67,7 +71,7 @@ sealed partial class Flick : Form
         BackColor = Color.FromArgb(21,24,38);
         StartPosition=FormStartPosition.Manual;
         Opacity=.92;
-        menu.Items.Add("Flick    /    1.4.0").Enabled=false;
+        menu.Items.Add("Flick    /    1.9.0").Enabled=false;
         menu.Items.Add("Pocket",null,delegate{BeginInvoke((Action)OpenPocket);});
         menu.Items.Add("Gesture settings",null,delegate{BeginInvoke((Action)OpenStudio);});
         menu.Items.Add(new ToolStripSeparator());
@@ -79,7 +83,7 @@ sealed partial class Flick : Form
         menu.Items.Add("Check for updates",null,delegate{CheckUpdates(true);});
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit Flick",null,delegate { Application.Exit(); });
-        tray.Text = "Flick 1.4.0 | Right-click for gestures";
+        tray.Text = "Flick 1.9.0 | Right-click for gestures";
         tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
@@ -95,7 +99,7 @@ sealed partial class Flick : Form
         if(checking)return;
         checking=true;
         var client=new System.Net.WebClient();
-        client.Headers["User-Agent"]="Flick-Windows/1.4";
+        client.Headers["User-Agent"]="Flick-Windows/1.9";
         client.DownloadStringCompleted+=delegate(object sender,System.Net.DownloadStringCompletedEventArgs args){
             checking=false;client.Dispose();if(IsDisposed)return;
             Version latest;
@@ -112,11 +116,13 @@ sealed partial class Flick : Form
 
     string lastApp="@shell";
     IntPtr observed;
+    Profile suggested;
     // Observe focus separately from pointer routing. Crossing the taskbar
     // to open the tray should never replace the user's editing target.
+    volatile int focusEpoch;
     void Observe(IntPtr h){
         if(h==observed || h==IntPtr.Zero)return;
-        observed=h;
+        observed=h;int epoch=++focusEpoch;checkedWindow=IntPtr.Zero;
         var name=new System.Text.StringBuilder(100);
         GetClassName(h,name,name.Capacity);
         string cls=name.ToString();
@@ -126,9 +132,24 @@ sealed partial class Flick : Form
             using(var process=Process.GetProcessById(pid)){
                 string app=process.ProcessName;
                 var p=options.Context(app,cls);
-                if(p==null || app=="ApplicationFrameHost" || app=="ShellExperienceHost" || app=="StartMenuExperienceHost")return;
+                if(p==null || app=="ShellExperienceHost" || app=="StartMenuExperienceHost")return;
+                suggested=null;
+                if(p.App=="@all" && p.Enabled && !pause.Checked){
+                    var seed=Shortcuts.FromMenu(h,app,p);
+                    suggested=Shortcuts.Complete(seed);
+                    Func<bool> live=delegate{return focusEpoch==epoch && GetForegroundWindow()==h;};
+                    Discovery.Request(h,pid,seed,live,delegate(Profile result){
+                        BeginInvoke((Action)delegate{
+                            int owner;GetWindowThreadProcessId(h,out owner);
+                            if(!live() || owner!=pid || pause.Checked || chord!=null || switching ||
+                               held!=MouseButtons.None || options.Resolve(app,cls)!=p)return;
+                            suggested=result;checkedWindow=IntPtr.Zero;
+                            if(studio!=null && !studio.IsDisposed && studio.Visible)studio.Follow(app,result);
+                        });
+                    });
+                }
                 lastApp=p.App=="@shell"?"@shell":app;
-                if(studio!=null && !studio.IsDisposed && studio.Visible)studio.Follow(lastApp);
+                if(studio!=null && !studio.IsDisposed && studio.Visible)studio.Follow(lastApp,suggested);
             }
         }catch(ArgumentException){}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
     }
@@ -159,6 +180,8 @@ sealed partial class Flick : Form
                 {
                     string app=p.ProcessName;
                     active=options.Resolve(app,name.ToString());
+                    if(active!=null && active.App=="@all" && observed==h && suggested!=null && suggested.App==app)
+                        active=suggested;
                     eligible=active!=null;
                     fullAllowed=eligible && Settings.AllowFullWindow(app,name.ToString(),active.UsesBrowser);
                 }
@@ -189,11 +212,11 @@ sealed partial class Flick : Form
                      pause.Checked ? 250 : Pill ? 32 : IdleInterval;
         if(clock.Interval!=interval)clock.Interval=interval;
         if(switching){
-            if(pause.Checked || menu.Visible || unchecked((uint)(Environment.TickCount-lastSwitch))>6000)CancelChord();
+            if(pause.Checked || menu.Visible || SwitchExpired(consumeRightUp && chord!=null && chord.WindowMode,Environment.TickCount,lastSwitch))CancelChord();
             return;
         }
         IntPtr h = GetForegroundWindow();
-        Observe(h);
+        if(pause.Checked){observed=IntPtr.Zero;focusEpoch++;}else Observe(h);
         // Check focus every tick. Skip repeated window geometry and shell lookups
         // while stationary. Inside() still validates the actual target on press.
         var pointer=Cursor.Position;
@@ -234,7 +257,7 @@ sealed partial class Flick : Form
         scale = Math.Max(1f, GetDpiForWindow(h)/96f);
         var nextArea=Rectangle.Intersect(new Rectangle(top,r.Size),Screen.FromHandle(h).Bounds);
         if(nextArea.Width<300 || nextArea.Height<250){StopHook();CancelGesture();Hide();target=IntPtr.Zero;return;}
-        if(area!=nextArea){CancelGesture();area=nextArea;}
+        if(area!=nextArea){if(chord==null || !chord.Scrolled)CancelGesture();area=nextArea;}
         if(Pill){
             if(!dragging && Bounds!=Docked())Bounds=Docked();
             if(!Visible)Show();
@@ -254,7 +277,13 @@ sealed partial class Flick : Form
         if(shell!=IntPtr.Zero && !Profile.SystemAction(keys))return;
         try {
             if(Profile.SystemAction(keys)){ SystemGesture(keys); return; }
-            SendKeys.SendWait(keys); Feedback(c);
+            if((c==Command.Previous || c==Command.Next) && active.UsesBrowser &&
+               (keys=="^{PGUP}" || keys=="^{PGDN}")){
+                // SendWait pumps messages while Ctrl is down. A nested wheel event
+                // can see that synthetic Ctrl and abort its own gesture.
+                SendTabStep(keys=="^{PGDN}");
+            }else SendKeys.SendWait(keys);
+            Feedback(c);
         }
         catch (Exception ex)
         {
@@ -330,7 +359,7 @@ sealed partial class Flick : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { CancelSwitch();reopen.Dispose();if(pocket!=null)pocket.Dispose();StopHook(); radar.Dispose(); toast.Dispose(); preview.Dispose(); clock.Dispose(); tray.Visible = false; tray.Dispose(); menu.Dispose(); }
+        if (disposing) { CancelSwitch();reopen.Dispose();if(pocket!=null)pocket.Dispose();StopHook(true); radar.Dispose(); toast.Dispose(); preview.Dispose(); clock.Dispose(); tray.Visible = false; tray.Dispose(); menu.Dispose(); }
         base.Dispose(disposing);
     }
 
@@ -348,7 +377,7 @@ sealed partial class Flick : Form
                 if(System.Threading.EventWaitHandle.TryOpenExisting(@"Local\Flick.Open.1",out signal)){
                     using(signal)signal.Set();return;
                 }
-                using(var wait=new Form{Text="Flick 1.4",ClientSize=new Size(430,165),BackColor=Style.Paper,
+                using(var wait=new Form{Text="Flick 1.9",ClientSize=new Size(430,165),BackColor=Style.Paper,
                     FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen})
                 using(var poll=new Timer{Interval=350})
                 {
@@ -363,7 +392,7 @@ sealed partial class Flick : Form
                     poll.Start();if(wait.ShowDialog()!=DialogResult.OK)return;
                 }
             }
-            using (var strip = new Flick()) { strip.BeginInvoke((Action)delegate{if(strip.options.CheckUpdates)strip.CheckUpdates(false);if(!strip.options.GuideSeen)strip.OpenStudio();}); Application.Run(); }
+            using (var strip = new Flick()) { strip.BeginInvoke((Action)delegate{if(strip.options.CheckUpdates)strip.CheckUpdates(false);if(!strip.options.GuideSeen)strip.FirstRun();}); Application.Run(); }
         }
     }
 }

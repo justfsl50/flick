@@ -73,6 +73,8 @@ sealed class Chord
 {
     int count, last;
     bool scrolled, cancelled, dragged;
+    int travel;
+    Command direction;
     readonly Gestures wheel = new Gestures(0);
     readonly bool windowsFirst;
     bool windowMode;
@@ -81,16 +83,21 @@ sealed class Chord
     public bool Scrolled {get{return scrolled;}}
     public bool Plain { get { return count == 0 && !scrolled && !cancelled; } }
 
-    // A deliberate drag back to the center cancels the gesture. Remember
-    // the path even if the pointer returns between two compass frames.
     public void Move(int dx,int dy,int threshold)
     {
-        if(!dragged && (long)dx*dx+(long)dy*dy >= (long)threshold*threshold)
-            dragged=true;
+        // Once the wheel owns this hold, pointer drift cannot start a drag.
+        if(scrolled)return;
+        travel = Math.Max(travel, Math.Max(Math.Abs(dx), Math.Abs(dy)));
+        long distance = (long)dx*dx + (long)dy*dy;
+        if (distance < (long)(threshold/2)*(threshold/2)) direction = Command.None;
+        if (distance < (long)threshold*threshold) return;
+        dragged = true;
+        direction = Gestures.Direction(dx,dy,threshold);
     }
+
     public bool IsClick(int dx,int dy,int tolerance)
     {
-        return Plain && !dragged && Math.Max(Math.Abs(dx),Math.Abs(dy)) < tolerance;
+        return Plain && travel < tolerance && Math.Max(Math.Abs(dx),Math.Abs(dy)) < tolerance;
     }
 
     public void Tap(int now, int timeout)
@@ -103,17 +110,23 @@ sealed class Chord
 
     public Command Scroll(int delta)
     {
+        if(delta==0)return Command.None;
         if(!scrolled)windowMode=windowsFirst ? count==0 : count==1;
         scrolled = true;
-        if (count > 1 || cancelled) return Command.None;
+        if (count > 1 || cancelled || dragged) return Command.None;
         return wheel.Scroll(delta);
     }
 
     public Command Finish(int dx, int dy, int threshold)
     {
         if (cancelled || scrolled) return Command.None;
-        if (count == 0) return Gestures.Direction(dx,dy,threshold);
-        if (dragged || Math.Max(Math.Abs(dx),Math.Abs(dy)) > threshold/3) return Command.None;
+        if (count == 0)
+        {
+            // A different sector must be reached during movement before release.
+            Command current = Gestures.Direction(dx,dy,threshold);
+            return direction == Command.None || current == direction ? current : Command.None;
+        }
+        if (travel > threshold/3 || Math.Max(Math.Abs(dx),Math.Abs(dy)) > threshold/3) return Command.None;
         return count == 2 ? Command.Open : count == 3 ? Command.Close : Command.None;
     }
 }

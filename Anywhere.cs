@@ -6,6 +6,7 @@ using System.Windows.Forms;
 sealed partial class Flick
 {
     const int MoveMessage=0x200, LeftDown=0x201, LeftUp=0x202, RightDown=0x204, RightUp=0x205, Wheel=0x20A;
+    const int MiddleDown=0x207, XDown=0x20B, HorizontalWheel=0x20E;
     delegate IntPtr MouseProc(int code, IntPtr message, IntPtr data);
     [DllImport("user32.dll",SetLastError=true)]
     static extern IntPtr SetWindowsHookEx(int type, MouseProc proc, IntPtr module, uint thread);
@@ -23,6 +24,7 @@ sealed partial class Flick
     Chord chord;
     Point origin;
     bool leftHeld, consumeRightUp, consumeLeftUp;
+    bool stopHookPending;
     int generation;
 
     bool CancelRequested()
@@ -45,6 +47,7 @@ sealed partial class Flick
 
     void StartHook()
     {
+        stopHookPending = false;
         if (hook != IntPtr.Zero) return;
         callback = Filter;
         hook = SetWindowsHookEx(14,callback,GetModuleHandle(null),0);
@@ -55,13 +58,18 @@ sealed partial class Flick
         }
     }
 
-    void StopHook()
+    void StopHook(bool force=false)
     {
-        consumeRightUp=consumeLeftUp=false;
         if (hook == IntPtr.Zero) return;
+        CancelChord();
+        if (!force && (consumeRightUp || consumeLeftUp))
+        {
+            stopHookPending = true;
+            return;
+        }
         UnhookWindowsHookEx(hook);
         hook = IntPtr.Zero;
-        CancelChord();
+        stopHookPending = consumeRightUp = consumeLeftUp = false;
     }
 
     bool Inside(Point p)
@@ -86,7 +94,7 @@ sealed partial class Flick
                 Cycle(command==Command.Next?1:-1);
                 return;
             }
-            if(switching || GetForegroundWindow()!=window)return;
+            if(switching || GetForegroundWindow()!=window || ModifierKeys!=Keys.None)return;
             if (!context) Run(command);
             else if (MouseButtons == MouseButtons.None && ModifierKeys==Keys.None)
             {
@@ -102,10 +110,9 @@ sealed partial class Flick
     IntPtr Filter(int code, IntPtr msg, IntPtr data)
     {
         int m = msg.ToInt32();
-        if(code>=0 && m==MoveMessage && chord!=null && (Marshal.ReadInt32(data,12)&1)==0)
-            chord.Move(Marshal.ReadInt32(data)-origin.X,Marshal.ReadInt32(data,4)-origin.Y,(int)(56*scale));
-        if (code >= 0 && (m == RightDown || m == RightUp || m == LeftDown ||
-            m == LeftUp || m == Wheel) && (Marshal.ReadInt32(data,12) & 1) == 0)
+        if (code >= 0 && ((m == MoveMessage && chord!=null && !switching) || m == RightDown || m == RightUp ||
+            m == LeftDown || m == LeftUp || m == Wheel || m == MiddleDown ||
+            m == XDown || m == HorizontalWheel) && (Marshal.ReadInt32(data,12) & 1) == 0)
         {
             try
             {
@@ -114,9 +121,12 @@ sealed partial class Flick
                 bool paired=(m==RightUp && consumeRightUp) || (m==LeftUp && consumeLeftUp);
                 if(m==RightDown || m==RightUp)consumeRightUp=false;
                 if(m==LeftDown || m==LeftUp)consumeLeftUp=false;
-                bool handled=HandleMouse(m,data);
+                bool handled=false;
+                try { if(!stopHookPending) handled=HandleMouse(m,data); }
+                catch (Exception) { CancelChord(); }
                 if(m==RightDown)consumeRightUp=handled;
                 if(m==LeftDown)consumeLeftUp=handled;
+                if(stopHookPending && !consumeRightUp && !consumeLeftUp)StopHook();
                 if(handled || paired)return (IntPtr)1;
             }
             catch (Exception) { CancelChord(); }
@@ -127,6 +137,12 @@ sealed partial class Flick
     bool HandleMouse(int m, IntPtr data)
     {
         if(CancelRequested())return false;
+        // A tilt wheel or touchpad can report both axes during one scroll.
+        if(m==HorizontalWheel && chord!=null && chord.Scrolled)return true;
+        if(m==MiddleDown || m==XDown || m==HorizontalWheel){
+            if(chord!=null || switching)CancelChord();
+            return false;
+        }
         if(switching){
             if(m==RightUp){
                 chord=null;leftHeld=false;
@@ -149,6 +165,13 @@ sealed partial class Flick
             return false;
         }
         Point p = new Point(Marshal.ReadInt32(data),Marshal.ReadInt32(data,4));
+        if (m == MoveMessage)
+        {
+            if (chord.Scrolled) return false;
+            if (ModifierKeys != Keys.None) CancelChord();
+            else chord.Move(p.X-origin.X,p.Y-origin.Y,(int)(56*scale));
+            return false;
+        }
         if (m == RightDown)
         {
             if (ModifierKeys != Keys.None || (MouseButtons & ~MouseButtons.Right)!=0 ||
@@ -186,13 +209,16 @@ sealed partial class Flick
         }
         if (m == Wheel)
         {
-            if (!wheel.Checked) { CancelChord(); return false; }
+            // The right press established ownership. A tab preview or popup
+            // under the pointer must not terminate this hold. Focus is checked above.
+            if (!wheel.Checked || ModifierKeys!=Keys.None) { CancelChord(); return false; }
             Command c = chord.Scroll((short)(Marshal.ReadInt32(data,8)>>16));
-            if (Inside(p) && ModifierKeys==Keys.None) QueueAction(c,false,chord.WindowMode);
+            QueueAction(c,false,chord.WindowMode);
             return true;
         }
         if (m == LeftDown)
         {
+            if (!Inside(p) || ModifierKeys!=Keys.None) { CancelChord(); return false; }
             leftHeld = true;
             chord.Tap(Environment.TickCount,SystemInformation.DoubleClickTime);
         }

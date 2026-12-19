@@ -2,16 +2,17 @@
 import hashlib
 from pathlib import Path
 import zipfile
-import sys
 
 root = Path(__file__).resolve().parent
 dist = root / "dist"
 version = (root / "VERSION").read_text().strip()
-prefix = "Flick-" + version + "-"
+def filename(suffix):
+    release = version
+    return "Flick-" + release + "-" + suffix
 expected = {
     "Windows.zip": {"Flick.exe", "Guide.md", "LICENSE.txt"},
     "macOS.zip": {"ports/mac/Flick.swift", "ports/mac/README.md", "LICENSE", "START-HERE.txt"},
-    "Linux-X11.zip": {"ports/linux/flick.py", "ports/linux/test_routing.py",
+    "Linux-X11.zip": {"ports/linux/flick.py", "ports/linux/app_commands.py", "ports/linux/test_routing.py",
                       "ports/linux/README.md", "LICENSE", "START-HERE.txt"},
     "x64.msi": None,
 }
@@ -25,10 +26,10 @@ def check():
     pairs = [line.split() for line in lines]
     digests = {name: digest for digest, name in pairs}
     require(len(digests) == len(lines), "Duplicate checksum")
-    require(set(digests) == {prefix + name for name in expected}, "Unexpected download list")
+    require(set(digests) == {filename(name) for name in expected}, "Unexpected download list")
     readme = (root / "README.md").read_text()
     for suffix, files in expected.items():
-        name = prefix + suffix
+        name = filename(suffix)
         path = dist / name
         require(hashlib.sha256(path.read_bytes()).hexdigest() == digests[name], "Bad checksum " + name)
         require("/dist/" + name + ")" in readme, "Missing download " + name)

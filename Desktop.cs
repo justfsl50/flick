@@ -4,7 +4,11 @@ using System.Windows.Forms;
 
 sealed partial class Flick
 {
+#if FLICK_SMOKE
+    Settings options=new Settings();
+#else
     Settings options=Settings.Load();
+#endif
     readonly Radar radar=new Radar();
     readonly Toast toast=new Toast();
     readonly Preview preview=new Preview();
@@ -19,8 +23,10 @@ sealed partial class Flick
     bool Pill {get{return options.Display==Mode.Floating || !anywhere.Checked;}}
     void Save()
     {
+#if !FLICK_SMOKE
         options.Close=close.Checked;options.Wheel=wheel.Checked;options.Anywhere=anywhere.Checked;
         try{options.Save();}catch(Exception ex){tray.ShowBalloonTip(4000,"Cannot save settings",ex.Message,ToolTipIcon.Warning);}
+#endif
     }
     void SelectMode(Mode m)
     {
@@ -28,6 +34,14 @@ sealed partial class Flick
         for(int i=0;i<3;i++)choices[i].Checked=i==(int)m;
         if(m!=Mode.Floating)anywhere.Checked=true;
         CancelGesture();Save();
+    }
+    void FirstRun(){
+        // The walkthrough is self-contained. Return directly to the user's app.
+        using(var guide=new Guide(options.WindowsFirst)){
+            guide.StartPosition=FormStartPosition.CenterScreen;
+            guide.ShowDialog();
+        }
+        options.GuideSeen=true;Save();
     }
     void OpenStudio()
     {
@@ -37,23 +51,19 @@ sealed partial class Flick
         copy.Profiles=new Profile[options.Profiles.Length];
         for(int i=0;i<options.Profiles.Length;i++){
             var p=options.Profiles[i];
-            copy.Profiles[i]=new Profile(p.App,p.Enabled,String.Join("|",p.Map)){Browser=p.Browser};
+            copy.Profiles[i]=p.Snapshot();
         }
         var form=studio=new Studio(copy);
-        form.Follow(lastApp);
+        form.Follow(lastApp,suggested);
         form.OpenPocket=OpenPocket;
         form.FormClosed+=delegate{
             if(form.Saved){
                 options.Profiles=copy.Profiles;options.WindowsFirst=copy.WindowsFirst;
                 options.Welcomed=true;options.CheckUpdates=copy.CheckUpdates;SelectMode(copy.Display);
             }
-            studio=null;checkedWindow=IntPtr.Zero;
+            studio=null;checkedWindow=observed=IntPtr.Zero;focusEpoch++;
         };
         form.Show();form.Activate();
-        if(!options.GuideSeen){
-            form.ShowGuide();
-            options.GuideSeen=true;Save();
-        }
     }
     void Setup()
     {
@@ -114,10 +124,10 @@ sealed partial class Flick
         if(!Inside(p)){radar.Hide();return;}
         if(!radar.Visible){
             if(!radar.Delay.Ready(generation,began,Environment.TickCount,origin,p,scale))return;
-            radar.Points.Clear();radar.Profile=active;radar.Zoom=Math.Min(scale,Math.Min(area.Width,area.Height)/214f);
-            int size=Math.Min((int)(268*scale),Math.Min(area.Width,area.Height));
+            radar.Points.Clear();radar.Profile=active;radar.Zoom=Math.Min(scale,Math.Min(area.Width,area.Height)/170f);
+            int size=Math.Min((int)(208*scale),Math.Min(area.Width,area.Height));
             radar.Bounds=new Rectangle(Math.Max(area.Left,Math.Min(area.Right-size,origin.X-size/2)),Math.Max(area.Top,Math.Min(area.Bottom-size,origin.Y-size/2)),size,size);
-            int r=(int)(107*radar.Zoom);
+            int r=(int)(85*radar.Zoom);
             radar.Center=new Point(Math.Max(r,Math.Min(size-r,origin.X-radar.Left)),Math.Max(r,Math.Min(size-r,origin.Y-radar.Top)));
             radar.Points.Add(new Point(origin.X-radar.Left,origin.Y-radar.Top));
         }
