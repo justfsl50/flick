@@ -31,7 +31,7 @@
     <WixVariable Id="WixUIDialogBmp" Value="dialog.bmp" />
     <WixVariable Id="WixUIBannerBmp" Value="banner.bmp" />
 
-    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="Flick has been installed. You can manage gestures anytime from the Flick tray icon." />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="Flick has been installed. Keep Launch Flick now checked to open Quick setup, then manage Flick anytime from your system tray." />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Flick now" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
     <Property Id="WixShellExecTarget" Value="[#FlickExe]" />
@@ -68,6 +68,7 @@
       <Component Id="FlickApp" Guid="053ECC08-B965-4EDB-AE0E-C34BB29077A8">
         <File Id="FlickExe" Name="Flick.exe" Source="..\bin\Flick.exe" />
         <RegistryValue Root="HKCU" Key="Software\Flick" Name="InstalledVersion" Type="string" Value="$(var.Version)" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Flick" Name="ShowSetupOnLaunch" Type="integer" Value="1" />
         <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
         <RemoveFolder Id="RemoveUserProgramsFolder" Directory="UserProgramsFolder" On="uninstall" />
       </Component>

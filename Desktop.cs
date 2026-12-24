@@ -18,7 +18,8 @@ sealed partial class Flick
     Profile active;
     Rectangle area;
     Studio studio;
-    bool dragging;
+    QuickAssign quickAssign;
+    bool dragging, trayTipShown;
     Point initial;
     int began,undoTime;
     IntPtr undoWindow;
@@ -38,16 +39,43 @@ sealed partial class Flick
         CancelGesture();Save();
     }
     void FirstRun(){
-        // The walkthrough is self-contained. Return directly to the user's app.
-        using(var guide=new Guide(options.WindowsFirst,options.DragThreshold)){
-            guide.StartPosition=FormStartPosition.CenterScreen;
+        bool openSettings=false;
+        bool wasFirst=!options.GuideSeen;
+        using(var guide=new Guide(options.WindowsFirst,options.DragThreshold,options.ShowSetupAtLaunch,true)){
             guide.ShowDialog();
+            options.ShowSetupAtLaunch=guide.ShowAtLaunch;
+            openSettings=guide.WantsSettings;
         }
         options.GuideSeen=true;Save();
+        if(openSettings){
+            OpenStudio();
+        }else if(wasFirst && !trayTipShown){
+            trayTipShown=true;
+            tray.ShowBalloonTip(4000,"Flick is running in the system tray","Right-click the Flick icon for settings, or hold right-click + press E in any app to assign a key.",ToolTipIcon.Info);
+        }
     }
-    void OpenStudio()
+    void OpenQuickAssign(string app, Profile prof, Command direction, Point anchor){
+        if(quickAssign!=null && !quickAssign.IsDisposed){quickAssign.Activate();return;}
+        CancelGesture();Hide();
+        string targetApp=String.IsNullOrWhiteSpace(app)?lastApp:app;
+        var screenBounds=Screen.FromPoint(anchor).WorkingArea;
+        var form=quickAssign=new QuickAssign(options,targetApp,prof,direction,anchor,screenBounds);
+        form.FormClosed+=delegate{
+            quickAssign=null;
+            if(form.Saved){
+                Save();
+                checkedWindow=observed=IntPtr.Zero;focusEpoch++;
+            }
+            if(form.OpenAllSettings)OpenStudio(form.TargetApp);
+        };
+        form.Show();form.Activate();
+    }
+    void OpenStudio(string initialApp=null)
     {
-        if(studio!=null && !studio.IsDisposed){studio.WindowState=FormWindowState.Normal;studio.Activate();return;}
+        if(studio!=null && !studio.IsDisposed){
+            if(!String.IsNullOrEmpty(initialApp))studio.Follow(initialApp,suggested);
+            studio.WindowState=FormWindowState.Normal;studio.Activate();return;
+        }
         CancelGesture();Hide();
         var copy=new Settings{
             Display=options.Display,
@@ -59,7 +87,9 @@ sealed partial class Flick
             Close=close.Checked,
             Wheel=wheel.Checked,
             DragThreshold=options.DragThreshold,
-            CompassDelayMs=options.CompassDelayMs
+            CompassDelayMs=options.CompassDelayMs,
+            GuideSeen=options.GuideSeen,
+            ShowSetupAtLaunch=options.ShowSetupAtLaunch
         };
         copy.Profiles=new Profile[options.Profiles.Length];
         for(int i=0;i<options.Profiles.Length;i++){
@@ -67,7 +97,7 @@ sealed partial class Flick
             copy.Profiles[i]=p.Snapshot();
         }
         var form=studio=new Studio(copy);
-        form.Follow(lastApp,suggested);
+        form.Follow(String.IsNullOrEmpty(initialApp)?lastApp:initialApp,suggested);
         form.OpenPocket=OpenPocket;
         form.FormClosed+=delegate{
             if(form.Saved){
@@ -125,6 +155,7 @@ sealed partial class Flick
     }
     void ResetVisuals()
     {
+        SetCompassEditKey(false);
         CancelSwitch();radar.Clear();preview.Clear();toast.Hide();modeCue.Hide();dragging=false;
     }
     void Feedback(Command c)
@@ -144,7 +175,7 @@ sealed partial class Flick
         if(preview.Visible && !switching){
             if(chord==null)preview.Clear();else preview.RefreshTab(target,area,scale,active!=null && active.UsesBrowser);
         }
-        if(options.Display==Mode.Invisible){if(modeCue.Visible)modeCue.Hide();return;}
+        if(options.Display==Mode.Invisible){if(modeCue.Visible)modeCue.Hide();SetCompassEditKey(false);return;}
         if(chord!=null && chord.ScrollReady && !switching && wheel.Checked && active!=null){
             bool willSwitchWindows=chord.Scrolled ? chord.WindowMode : !options.WindowsFirst;
             if(willSwitchWindows){
@@ -163,18 +194,25 @@ sealed partial class Flick
             modeCue.Hide();
         }
         if(chord==null || !chord.Plain){
-            if(radar.Visible)radar.Clear();
+            if(radar.Visible){SetCompassEditKey(false);radar.Clear();}
             return;
         }
         var p=Cursor.Position;
-        if(!Inside(p)){radar.Clear();return;}
+        if(!Inside(p)){SetCompassEditKey(false);radar.Clear();return;}
         if(!radar.Visible){
             if(!radar.Delay.Ready(generation,began,Environment.TickCount,origin,p,scale,options.CompassDelayMs))return;
             radar.Profile=active;radar.Zoom=Math.Min(scale,Math.Min(area.Width,area.Height)/170f);
-            int size=Math.Min((int)(208*scale),Math.Min(area.Width,area.Height));
-            radar.Bounds=new Rectangle(Math.Max(area.Left,Math.Min(area.Right-size,origin.X-size/2)),Math.Max(area.Top,Math.Min(area.Bottom-size,origin.Y-size/2)),size,size);
+            string appLabel=active!=null?active.Title:"";
+            radar.HintText=String.IsNullOrEmpty(appLabel)||appLabel.Length>13?"E  \u00B7  Assign key":appLabel+"  \u00B7  E assign";
+            int sizeW=Math.Min((int)(214*scale),area.Width);
+            int extraH=(int)(34*radar.Zoom);
+            int sizeH=Math.Min((int)(208*scale)+extraH,area.Height);
+            int left=Math.Max(area.Left,Math.Min(area.Right-sizeW,origin.X-sizeW/2));
+            int top=Math.Max(area.Top,Math.Min(area.Bottom-sizeH,origin.Y-(int)(104*scale)));
+            radar.Bounds=new Rectangle(left,top,sizeW,sizeH);
             int r=(int)(85*radar.Zoom);
-            radar.Center=new Point(Math.Max(r,Math.Min(size-r,origin.X-radar.Left)),Math.Max(r,Math.Min(size-r,origin.Y-radar.Top)));
+            int bottomPad=sizeH>=r*2+extraH?extraH:0;
+            radar.Center=new Point(Math.Max(r,Math.Min(sizeW-r,origin.X-radar.Left)),Math.Max(r,Math.Min(sizeH-r-bottomPad,origin.Y-radar.Top)));
             radar.StartTrail(new Point(origin.X-radar.Left,origin.Y-radar.Top),options.Trails && Radar.WindowsAnimationsEnabled());
         }
         int dx=p.X-origin.X,dy=p.Y-origin.Y;
@@ -184,7 +222,7 @@ sealed partial class Flick
         radar.Selection=Gestures.Direction(dx,dy,threshold);
         radar.CancelOnRelease=chord.ReturnedToOrigin(dx,dy,threshold);
         bool moved=Math.Abs(dx)+Math.Abs(dy)>6 && radar.Track(new Point(p.X-radar.Left,p.Y-radar.Top));
-        if(!radar.Visible){radar.Show();radar.Present();}
+        if(!radar.Visible){radar.Show();SetCompassEditKey(true);radar.Present();}
         else if(moved || wasCancelling!=radar.CancelOnRelease || oldAction!=radar.Selection)radar.Present();
     }
     Rectangle Docked()

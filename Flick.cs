@@ -22,13 +22,20 @@ sealed partial class Flick : Form
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)]
     static extern int GetClassName(IntPtr h, System.Text.StringBuilder name, int size);
+    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
+    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+    const int WmHotkey=0x0312, QuickAssignHotKeyId=1, EditHotKeyId=2;
+    const uint ModAlt=0x0001, ModControl=0x0002, ModNoRepeat=0x4000;
+#if !FLICK_SMOKE
+    bool quickHotkeyRegistered, editHotkeyRegistered;
+#endif
 
     const int IdleInterval=64;
     readonly Timer clock = new Timer { Interval = IdleInterval };
     readonly Gestures gestures = new Gestures(Math.Min(SystemInformation.DoubleClickTime, 390));
     readonly NotifyIcon tray = new NotifyIcon();
     readonly ContextMenuStrip menu = new ContextMenuStrip{BackColor=Style.Surface,ForeColor=Style.Ink,Renderer=new DarkMenu()};
-    readonly ToolStripMenuItem pause, close, wheel;
+    readonly ToolStripMenuItem pause, close, wheel, assignItem;
     IntPtr target, checkedWindow;
     int checkedPid;
     bool eligible, hover,fullAllowed;
@@ -37,6 +44,17 @@ sealed partial class Flick : Form
     void OpenPocket(){
         if(pocket==null || pocket.IsDisposed)pocket=new Pocket();
         pocket.Show();pocket.Activate();
+    }
+    void SetCompassEditKey(bool enabled){
+#if !FLICK_SMOKE
+        if(enabled==editHotkeyRegistered || !IsHandleCreated)return;
+        if(enabled){
+            editHotkeyRegistered=RegisterHotKey(Handle,EditHotKeyId,ModNoRepeat,(uint)Keys.E);
+        }else{
+            UnregisterHotKey(Handle,EditHotKeyId);
+            editHotkeyRegistered=false;
+        }
+#endif
     }
     Point start;
     MouseButtons held;
@@ -72,7 +90,13 @@ sealed partial class Flick : Form
         StartPosition=FormStartPosition.Manual;
         Opacity=.95;
         menu.Items.Add("Flick   "+Settings.AppVersion).Enabled=false;
-        menu.Items.Add("Gesture settings",null,delegate{BeginInvoke((Action)OpenStudio);});
+        assignItem=new ToolStripMenuItem("Assign key\u2026   Ctrl+Alt+F",null,delegate{
+            var app=lastApp;var prof=suggested??active;var pt=Cursor.Position;
+            BeginInvoke((Action)delegate{OpenQuickAssign(app,prof,Command.Open,pt);});
+        });
+        menu.Items.Add(assignItem);
+        menu.Items.Add("Gesture settings",null,delegate{BeginInvoke((Action)delegate{OpenStudio();});});
+        menu.Items.Add("Quick setup",null,delegate{BeginInvoke((Action)FirstRun);});
         menu.Items.Add("Pocket",null,delegate{BeginInvoke((Action)OpenPocket);});
         menu.Items.Add(new ToolStripSeparator());
         pause=Toggle("Pause gestures",false);
@@ -84,7 +108,12 @@ sealed partial class Flick : Form
             menu.Items.Add("Check for updates",null,delegate{CheckUpdates(true);});
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit Flick",null,delegate { Application.Exit(); });
-        tray.Text = "Flick "+Settings.AppVersion+" — Right-click for options";
+        menu.Opening+=delegate{
+            var cur=options.Find(lastApp);
+            string label=cur!=null?cur.Title:(String.IsNullOrEmpty(lastApp)||lastApp.StartsWith("@")?"this app":Profile.Defaults(lastApp).Title);
+            assignItem.Text="Assign key for "+label+"\u2026   Ctrl+Alt+F";
+        };
+        tray.Text = "Flick "+Settings.AppVersion+" \u2014 Right-click for options";
         tray.Icon = Style.AppIcon;
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
@@ -92,6 +121,9 @@ sealed partial class Flick : Form
         HookSystemSafety();
         clock.Tick += Tick;
         CreateHandle();
+#if !FLICK_SMOKE
+        quickHotkeyRegistered=RegisterHotKey(Handle,QuickAssignHotKeyId,ModControl|ModAlt|ModNoRepeat,(uint)Keys.F);
+#endif
         clock.Start();
     }
 
@@ -338,6 +370,30 @@ sealed partial class Flick : Form
     protected override void WndProc(ref Message msg)
     {
         if (msg.Msg == 0x21) { msg.Result = (IntPtr)3; return; } // MA_NOACTIVATE
+        if (msg.Msg == WmHotkey)
+        {
+            int id = msg.WParam.ToInt32();
+            if (id == EditHotKeyId && radar.Visible)
+            {
+                string app = lastApp;
+                Profile prof = active ?? suggested;
+                Command dir = radar.Selection == Command.None ? Command.Open : radar.Selection;
+                Point pt = origin;
+                CancelGesture();
+                BeginInvoke((Action)delegate { OpenQuickAssign(app, prof, dir, pt); });
+                msg.Result = IntPtr.Zero;
+                return;
+            }
+            if (id == QuickAssignHotKeyId)
+            {
+                string app = lastApp;
+                Profile prof = suggested ?? active;
+                Point pt = Cursor.Position;
+                BeginInvoke((Action)delegate { OpenQuickAssign(app, prof, Command.Open, pt); });
+                msg.Result = IntPtr.Zero;
+                return;
+            }
+        }
         if (msg.Msg == 0x20A && wheel.Checked && held == MouseButtons.None)
         {
             int steps = gestures.ScrollSteps((short)(msg.WParam.ToInt64() >> 16));
@@ -410,10 +466,15 @@ sealed partial class Flick : Form
     protected override void Dispose(bool disposing)
     {
         if (disposing) {
+            SetCompassEditKey(false);
+#if !FLICK_SMOKE
+            if(quickHotkeyRegistered && IsHandleCreated){UnregisterHotKey(Handle,QuickAssignHotKeyId);quickHotkeyRegistered=false;}
+#endif
             UnhookSystemSafety();
             CancelSwitch();
             reopen.Dispose();
             if(studio!=null && !studio.IsDisposed)studio.Dispose();
+            if(quickAssign!=null && !quickAssign.IsDisposed)quickAssign.Dispose();
             if(pocket!=null && !pocket.IsDisposed)pocket.Dispose();
             StopHook(true);
             radar.Dispose();
@@ -429,8 +490,14 @@ sealed partial class Flick : Form
     }
 
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
+        bool forceSetup = false;
+        if (args != null) {
+            foreach (string a in args) {
+                if (String.Equals(a, "--setup", StringComparison.OrdinalIgnoreCase)) forceSetup = true;
+            }
+        }
         bool first;
         using (var instance = new System.Threading.Mutex(true,@"Local\Flick.Brave.Gestures",out first))
         {
@@ -457,7 +524,14 @@ sealed partial class Flick : Form
                     poll.Start();if(wait.ShowDialog()!=DialogResult.OK)return;
                 }
             }
-            using (var strip = new Flick()) { strip.BeginInvoke((Action)delegate{if(!Settings.IsStoreBuild && strip.options.CheckUpdates)strip.CheckUpdates(false);if(!strip.options.GuideSeen)strip.FirstRun();}); Application.Run(); }
+            bool fromInstaller = Settings.ConsumeInstallerSetupFlag();
+            using (var strip = new Flick()) {
+                strip.BeginInvoke((Action)delegate{
+                    if(!Settings.IsStoreBuild && strip.options.CheckUpdates)strip.CheckUpdates(false);
+                    if(forceSetup || fromInstaller || !strip.options.GuideSeen || strip.options.ShowSetupAtLaunch)strip.FirstRun();
+                });
+                Application.Run();
+            }
         }
     }
 }

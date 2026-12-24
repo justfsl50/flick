@@ -179,7 +179,22 @@ public sealed class Settings
 {
     public Mode Display=Mode.Dynamic;
     public bool WindowsFirst=true;
-    public bool CheckUpdates=false, Welcomed=false, GuideSeen=false;
+    public bool CheckUpdates=false, Welcomed=false, GuideSeen=false, ShowSetupAtLaunch=false;
+    public static bool ConsumeInstallerSetupFlag(){
+#if FLICK_SMOKE
+        return false;
+#else
+        try {
+            using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Flick",true)){
+                if(key==null)return false;
+                object v=key.GetValue("ShowSetupOnLaunch");
+                if(v==null)return false;
+                key.DeleteValue("ShowSetupOnLaunch",false);
+                return Convert.ToString(v)=="1";
+            }
+        } catch(Exception) { return false; }
+#endif
+    }
     public static bool WindowAction(string action){return action=="Prev window" || action=="Next window";}
     public static bool AllowFullWindow(string app,string cls,bool browser){
         return browser || Shortcuts.Known(app) || app.Equals("Taskmgr",StringComparison.OrdinalIgnoreCase) || app.Equals("explorer",StringComparison.OrdinalIgnoreCase) || app.Equals("WindowsTerminal",StringComparison.OrdinalIgnoreCase) || Profile.Editor(app) || app=="SystemSettings" || app=="ApplicationFrameHost" || cls=="ApplicationFrameWindow";

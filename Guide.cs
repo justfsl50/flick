@@ -10,42 +10,76 @@ sealed class Guide : Form
     readonly int threshold;
     readonly Pad practice = new Pad();
     readonly Chip finish = new Chip { Text = "Done", Primary = true, Visible = false };
-    readonly Chip skip = new Chip { Text = "Skip" };
+    readonly Chip skip = new Chip { Text = "Hide to tray" };
+    readonly Chip openSettings = new Chip { Text = "Open settings" };
+    readonly CheckBox showOnLaunch = new CheckBox();
     readonly Label feedback;
     Chord chord;
     Point start, pointer;
     bool completed;
+    public bool ShowAtLaunch;
+    public bool WantsSettings;
 
-    public Guide(bool windows) : this(windows, 56) { }
+    public Guide(bool windows) : this(windows, 56, false, false) { }
 
-    public Guide(bool windows, int dragThreshold)
+    public Guide(bool windows, int dragThreshold) : this(windows, dragThreshold, false, false) { }
+
+    public Guide(bool windows, int dragThreshold, bool showAtLaunch, bool showSetupControls)
     {
         threshold = Math.Max(32, Math.Min(110, dragThreshold));
+        ShowAtLaunch = showAtLaunch;
         Style.Dark(this);
-        Text = "Flick — Quick start";
+        Text = "Flick \u2014 Quick setup";
         Icon = Style.AppIcon;
         AutoScaleMode = AutoScaleMode.None;
-        ClientSize = new Size(660, 420);
+        ClientSize = new Size(660, showSetupControls ? 454 : 420);
         BackColor = Style.Paper;
         ForeColor = Style.Ink;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
-        StartPosition = FormStartPosition.CenterParent;
+        StartPosition = showSetupControls ? FormStartPosition.CenterScreen : FormStartPosition.CenterParent;
         DoubleBuffered = true;
 
-        AddLabel("Try an upward flick", new Rectangle(28, 22, 604, 38), 24, Style.Ink, true);
-        AddLabel("Hold right click inside the pad, drag straight up, then release.", new Rectangle(28, 60, 604, 24), 13.5f, Style.Muted);
+        AddLabel(showSetupControls ? "Quick setup" : "Try an upward flick", new Rectangle(28, 22, 604, 38), 24, Style.Ink, true);
+        AddLabel(
+            showSetupControls
+                ? "Hold right click inside the pad, drag up, then release. Close anytime \u2014 Flick runs in your system tray."
+                : "Hold right click inside the pad, drag straight up, then release.",
+            new Rectangle(28, 60, 604, 24), 12.5f, Style.Muted);
 
         practice.Bounds = new Rectangle(28, 98, 604, 244);
         practice.AccessibleName = "Gesture practice area";
         practice.AccessibleDescription = "Hold the right mouse button here, drag up, then release.";
         Controls.Add(practice);
 
-        feedback = AddLabel("Safe practice area — opens a new tab in browsers or a new file in editors.", new Rectangle(28, 360, 480, 32), 12f, Style.Muted);
+        feedback = AddLabel(
+            showSetupControls
+                ? "Tip: Hold right-click and press E in any app to assign a key (or press Ctrl+Alt+F)."
+                : "Safe practice area \u2014 opens a new tab in browsers or a new file in editors.",
+            new Rectangle(28, 356, 604, 24), 11.5f, Style.Muted);
 
-        AddButton(skip, new Rectangle(522, 358, 110, 34));
-        AddButton(finish, new Rectangle(522, 358, 110, 34));
+        if (showSetupControls) {
+            showOnLaunch.Text = "Show Quick setup at launch";
+            showOnLaunch.Checked = showAtLaunch;
+            showOnLaunch.ForeColor = Style.Muted;
+            showOnLaunch.BackColor = Style.Paper;
+            showOnLaunch.Font = Style.Font(11.5f, false);
+            showOnLaunch.Bounds = new Rectangle(30, 398, 240, 28);
+            showOnLaunch.CheckedChanged += delegate { ShowAtLaunch = showOnLaunch.Checked; };
+            Controls.Add(showOnLaunch);
+
+            AddButton(openSettings, new Rectangle(380, 395, 130, 34));
+            openSettings.Click += delegate { WantsSettings = true; Close(); };
+
+            AddButton(skip, new Rectangle(522, 395, 110, 34));
+            AddButton(finish, new Rectangle(522, 395, 110, 34));
+        } else {
+            skip.Text = "Skip";
+            AddButton(skip, new Rectangle(522, 358, 110, 34));
+            AddButton(finish, new Rectangle(522, 358, 110, 34));
+        }
+
         skip.Click += delegate { Close(); };
         finish.Click += delegate { Close(); };
         CancelButton = skip;
@@ -90,10 +124,10 @@ sealed class Guide : Form
                 AcceptButton = finish;
                 CancelButton = finish;
                 skip.Hide();
-                UpdateFeedback("Ready to use. Pause while holding right click anytime to see the dial.");
+                UpdateFeedback("Ready to use! Flick stays in your system tray \u2014 press E on the dial to assign keys.");
                 finish.Focus();
             } else {
-                UpdateFeedback("Try again — hold right click and drag straight up.");
+                UpdateFeedback("Try again \u2014 hold right click and drag straight up.");
             }
         };
         practice.MouseCaptureChanged += delegate {

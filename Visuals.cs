@@ -74,6 +74,7 @@ sealed class Radar : Layer
     public Profile Profile;
     public Command Selection;
     public bool CancelOnRelease;
+    public string HintText;
     public Point Center;
     public float Zoom;
 
@@ -115,6 +116,11 @@ sealed class Radar : Layer
             }
         }
         Glass.Draw(g, Center, Zoom, Profile, Selection, CancelOnRelease);
+        if (!String.IsNullOrEmpty(HintText) && !CancelOnRelease) {
+            float pillTop = Center.Y + 86f * Zoom;
+            if (pillTop + 23f * Zoom <= Height)
+                Glass.DrawHintPill(g, Center.X, pillTop, Zoom, HintText);
+        }
     }
 }
 

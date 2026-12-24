@@ -382,17 +382,79 @@ class Smoke {
  radar.Clear();
  if(radar.Visible || radar.Track(start))throw new Exception("Trail remained after compass dismissal");
  }
- using(var sheet=new System.Drawing.Bitmap(840,280)){
+ using(var sheet=new System.Drawing.Bitmap(900,310)){
  using(var g=System.Drawing.Graphics.FromImage(sheet)){
  g.Clear(System.Drawing.Color.FromArgb(20,23,34));
- g.FillRectangle(System.Drawing.Brushes.White,280,0,280,280);
- for(int i=0;i<3;i++){
- var c=new[]{Command.None,Command.Open,Command.Close}[i];
- Glass.Draw(g,new System.Drawing.Point(140+i*280,140),1,Profile.Defaults("brave"),c);
- }
+ using(var ink=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(72,130,150,190)))
+     for(int y=24;y<300;y+=22)g.FillRectangle(ink,20,y,240,7);
+ g.FillRectangle(System.Drawing.Brushes.White,300,0,300,310);
+ using(var lightInk=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(190,200,214)))
+     for(int y=24;y<300;y+=22)g.FillRectangle(lightInk,320,y,260,7);
+ using(var grad=new System.Drawing.Drawing2D.LinearGradientBrush(new System.Drawing.Rectangle(600,0,300,310),
+     System.Drawing.Color.FromArgb(46,72,126),System.Drawing.Color.FromArgb(28,36,58),45f))
+     g.FillRectangle(grad,600,0,300,310);
+ using(var gInk=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(65,255,255,255)))
+     for(int y=24;y<300;y+=22)g.FillRectangle(gInk,620,y,240,7);
+ Glass.Draw(g,new System.Drawing.Point(150,140),1,Profile.Defaults("Code"),Command.Open,false);
+ Glass.DrawHintPill(g,150,228,1,"VS Code  \u00B7  E assign");
+ Glass.Draw(g,new System.Drawing.Point(450,140),1,Profile.Defaults("brave"),Command.Close,false);
+ Glass.DrawHintPill(g,450,228,1,"Brave  \u00B7  E assign");
+ var sparse=new Profile("MyApp",true,"|Ctrl+T||Ctrl+W|||||||");
+ Glass.Draw(g,new System.Drawing.Point(750,140),1,sparse,Command.Back,false);
+ Glass.DrawHintPill(g,750,228,1,"MyApp  \u00B7  E assign");
  }
  if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1")sheet.Save("bin/Compass.png");
  }
+ // Quick Setup controls render & toggle test.
+ using(var qs=new Guide(true,56,true,true)){
+     qs.StartPosition=FormStartPosition.Manual;qs.Location=new System.Drawing.Point(-30000,-30000);
+     qs.ShowInTaskbar=false;qs.Show();Application.DoEvents();
+     if(!qs.ShowAtLaunch)throw new Exception("QuickSetup initial ShowAtLaunch");
+     if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1"){
+         using(var qsBmp=new System.Drawing.Bitmap(qs.Width,qs.Height)){
+             qs.DrawToBitmap(qsBmp,new System.Drawing.Rectangle(System.Drawing.Point.Empty,qsBmp.Size));
+             qsBmp.Save("bin/QuickSetup.png");
+         }
+     }
+     var cb=System.Linq.Enumerable.Single(System.Linq.Enumerable.OfType<CheckBox>(qs.Controls));
+     cb.Checked=false;
+     if(qs.ShowAtLaunch)throw new Exception("QuickSetup checkbox did not clear ShowAtLaunch");
+     qs.CancelButton.PerformClick();
+ }
+ // QuickAssign formatting, isolation, and render test.
+ if(QuickAssign.FormatKeyEvent(new KeyEventArgs(Keys.Control|Keys.Shift|Keys.B))!="Ctrl+Shift+B" ||
+    QuickAssign.FormatKeyEvent(new KeyEventArgs(Keys.F11))!="F11" ||
+    QuickAssign.FormatKeyEvent(new KeyEventArgs(Keys.Alt|Keys.Left))!="Alt+Left" ||
+    QuickAssign.FormatKeyEvent(new KeyEventArgs(Keys.E))!=null)
+     throw new Exception("QuickAssign.FormatKeyEvent mismatch");
+ var qaSettings=new Settings();
+ string origAllUp=qaSettings.Find("@all").Map[1];
+ using(var qa=new QuickAssign(qaSettings,"MyQuickApp",qaSettings.Find("@all"),Command.Open,new System.Drawing.Point(500,400),new System.Drawing.Rectangle(0,0,1280,720))){
+     qa.StartPosition=FormStartPosition.Manual;qa.Location=new System.Drawing.Point(-30000,-30000);
+     qa.ShowInTaskbar=false;qa.Show();Application.DoEvents();
+     if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1"){
+         using(var qaBmp=new System.Drawing.Bitmap(qa.Width,qa.Height)){
+             qa.DrawToBitmap(qaBmp,new System.Drawing.Rectangle(System.Drawing.Point.Empty,qaBmp.Size));
+             qaBmp.Save("bin/QuickAssign.png");
+         }
+     }
+     var kb=System.Linq.Enumerable.Single(System.Linq.Enumerable.OfType<TextBox>(qa.Controls));
+     kb.Text="Ctrl+Shift+K";
+     var saveChip=System.Linq.Enumerable.Single(System.Linq.Enumerable.Where(System.Linq.Enumerable.OfType<Chip>(qa.Controls),c=>c.Primary));
+     typeof(Control).GetMethod("OnClick",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(saveChip,new object[]{EventArgs.Empty});
+     if(!qa.Saved)throw new Exception("QuickAssign failed to save");
+ }
+ var qaCreated=qaSettings.Find("MyQuickApp");
+ if(qaCreated==null || qaCreated.Map[1]!="Ctrl+Shift+K" || qaSettings.Find("@all").Map[1]!=origAllUp)
+     throw new Exception("QuickAssign did not isolate custom app profile");
+ // ShowSetupAtLaunch XML roundtrip check.
+ var rtPath=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"flick-setup-rt-"+Guid.NewGuid().ToString("N")+".xml");
+ try{
+     var rt=new Settings{ShowSetupAtLaunch=true,GuideSeen=true};
+     rt.SaveTo(rtPath);
+     var loaded=Settings.LoadFrom(rtPath);
+     if(!loaded.ShowSetupAtLaunch || !loaded.GuideSeen)throw new Exception("ShowSetupAtLaunch XML roundtrip failed");
+ }finally{if(System.IO.File.Exists(rtPath))System.IO.File.Delete(rtPath);}
  // Multi-DPI Glass.Draw sanity checks (1.0x, 1.25x, 1.5x, 2.0x).
  foreach(float z in new[]{1f,1.25f,1.5f,2f})
  using(var dpiBmp=new System.Drawing.Bitmap((int)(220*z),(int)(220*z)))
@@ -400,7 +462,7 @@ class Smoke {
      Glass.Draw(g,new System.Drawing.Point(dpiBmp.Width/2,dpiBmp.Height/2),z,Profile.Defaults("t3code"),Command.Open,false);
      Glass.Draw(g,new System.Drawing.Point(dpiBmp.Width/2,dpiBmp.Height/2),z,Profile.Defaults("brave"),Command.None,true);
  }
- Console.WriteLine("Tray and form lifecycle OK");
+ Console.WriteLine("Tray, QuickSetup, QuickAssign, and form lifecycle OK");
  }
 }
 

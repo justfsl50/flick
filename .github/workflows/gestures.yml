@@ -32,9 +32,9 @@ jobs:
         run: |
           $csc = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           $wpf = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\WPF"
-          & $csc /nologo /warnaserror /optimize+ /define:FLICK_STORE /target:winexe /win32icon:flick.ico /out:bin\Flick-Store.exe Flick.cs Anywhere.cs Gestures.cs WindowsKeys.cs Desktop.cs Pocket.cs Universal.cs Visuals.cs Glass.cs Controls.cs Profiles.cs Shortcuts.cs DevApps.cs WorkApps.cs SocialApps.cs "/lib:$wpf" /r:UIAutomationClient.dll,UIAutomationTypes.dll,WindowsBase.dll Discovery.cs InstalledApps.cs KeymapSync.cs Studio.cs Guide.cs
+          & $csc /nologo /warnaserror /optimize+ /define:FLICK_STORE /target:winexe /win32icon:flick.ico /out:bin\Flick-Store.exe Flick.cs Anywhere.cs Gestures.cs WindowsKeys.cs Desktop.cs Pocket.cs Universal.cs Visuals.cs Glass.cs Controls.cs Profiles.cs Shortcuts.cs DevApps.cs WorkApps.cs SocialApps.cs "/lib:$wpf" /r:UIAutomationClient.dll,UIAutomationTypes.dll,WindowsBase.dll Discovery.cs InstalledApps.cs KeymapSync.cs Studio.cs QuickAssign.cs Guide.cs
           if ($LASTEXITCODE) {exit 1}
-          & $csc /nologo /warnaserror /define:FLICK_SMOKE /define:FLICK_STORE /main:Smoke /win32icon:flick.ico /out:bin\Smoke-Store.exe Flick.cs Anywhere.cs Gestures.cs WindowsKeys.cs Desktop.cs Pocket.cs Universal.cs Visuals.cs Glass.cs Controls.cs Profiles.cs Shortcuts.cs DevApps.cs WorkApps.cs SocialApps.cs "/lib:$wpf" /r:UIAutomationClient.dll,UIAutomationTypes.dll,WindowsBase.dll Discovery.cs InstalledApps.cs KeymapSync.cs Studio.cs Guide.cs AppChecks.cs SafetyChecks.cs Smoke.cs
+          & $csc /nologo /warnaserror /define:FLICK_SMOKE /define:FLICK_STORE /main:Smoke /win32icon:flick.ico /out:bin\Smoke-Store.exe Flick.cs Anywhere.cs Gestures.cs WindowsKeys.cs Desktop.cs Pocket.cs Universal.cs Visuals.cs Glass.cs Controls.cs Profiles.cs Shortcuts.cs DevApps.cs WorkApps.cs SocialApps.cs "/lib:$wpf" /r:UIAutomationClient.dll,UIAutomationTypes.dll,WindowsBase.dll Discovery.cs InstalledApps.cs KeymapSync.cs Studio.cs QuickAssign.cs Guide.cs AppChecks.cs SafetyChecks.cs Smoke.cs
           if ($LASTEXITCODE) {exit 1}
           bin\Smoke-Store.exe
           if ($LASTEXITCODE) {exit 1}
