@@ -240,8 +240,8 @@ class Smoke {
         pocket.Store(1,imgObj);
     }
     pocket.Store(2,null);
-    var emptyObj=new DataObject();emptyObj.SetText("");
-    pocket.Store(2,emptyObj);
+    pocket.Store(2,new DataObject());
+    pocket.Store(2,new DataObject(DataFormats.UnicodeText,""));
     if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1"){
         pocket.StartPosition=FormStartPosition.Manual;pocket.Location=new System.Drawing.Point(-30000,-30000);pocket.ShowInTaskbar=false;
         pocket.Show();Application.DoEvents();
