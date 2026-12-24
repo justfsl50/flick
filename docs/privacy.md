@@ -1,0 +1,30 @@
+# Flick Privacy Policy
+
+**Effective date:** December 24, 2026
+
+Flick is a local desktop mouse-gesture utility for Windows. Flick is designed to work entirely on your device and does not collect, store, sell, or transmit personal data to the developer or any third party.
+
+## Data Flick does not collect
+- No account, login, email address, or personal identifiers.
+- No telemetry, analytics, crash reports, or usage tracking.
+- No cloud sync or remote storage of your shortcuts, clips, or window titles.
+- No keylogging or background recording of typed text.
+
+## Local data stored on your device
+Flick reads and stores the following data strictly on your own computer:
+- **Gesture settings (`%LOCALAPPDATA%\Flick\settings.xml`):** Your display mode, timing, scroll order, and custom app gesture mappings.
+- **Installed app list (read-only, in memory):** When you open Settings or click *Scan apps*, Flick reads Windows `App Paths` and `Uninstall` registry keys locally to help show installed apps in the profile picker. This list is never uploaded.
+- **Local editor keymaps (read-only):** For supported editors (such as VS Code, Cursor, Windsurf, Zed, and Windows Terminal), Flick may read local `keybindings.json` / `keymap.json` / `settings.json` files to mirror your existing shortcuts. It never modifies those files.
+- **Active window accessibility menus (in memory):** Flick inspects the active window's class name, process name, and menu shortcuts to suggest relevant actions for that app.
+- **Pocket clipboard slots (in memory only):** Temporary clips placed into Pocket stay in memory while Flick is running and are cleared when Flick exits.
+
+## Network access
+- **Microsoft Store build:** Makes **no network requests**. Updates are delivered exclusively through the Microsoft Store.
+- **Standalone GitHub build:** Only connects to `raw.githubusercontent.com` to compare the latest version number if you manually click *Check for updates* or enable the optional *Check GitHub for updates on launch* setting (off by default).
+
+## Uninstalling and deleting local data
+You can uninstall Flick at any time via Windows Settings. To remove saved preferences, delete `%LOCALAPPDATA%\Flick\settings.xml`.
+
+## Contact
+Questions or privacy concerns can be submitted through the public GitHub repository issue tracker:
+https://github.com/justfsl50/flick/issues

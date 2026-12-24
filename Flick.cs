@@ -80,14 +80,16 @@ sealed partial class Flick : Form
         close=Toggle("Allow down / triple-click",options.Close);
         wheel=Toggle("Wheel gestures",options.Wheel);
         Setup();
-        menu.Items.Add("Check for updates",null,delegate{CheckUpdates(true);});
+        if(!Settings.IsStoreBuild)
+            menu.Items.Add("Check for updates",null,delegate{CheckUpdates(true);});
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit Flick",null,delegate { Application.Exit(); });
         tray.Text = "Flick "+Settings.AppVersion+" — Right-click for options";
-        tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        tray.Icon = Style.AppIcon;
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
         tray.DoubleClick += delegate { OpenStudio(); };
+        HookSystemSafety();
         clock.Tick += Tick;
         CreateHandle();
         clock.Start();
@@ -96,37 +98,44 @@ sealed partial class Flick : Form
     bool checking;
     void CheckUpdates(bool manual)
     {
-        if(checking)return;
+        if(Settings.IsStoreBuild || checking)return;
         checking=true;
         var client=new System.Net.WebClient();
-        client.Headers["User-Agent"]="Flick-Windows/1.9";
+        client.Headers["User-Agent"]="Flick-Windows/"+Settings.AppVersion;
         client.DownloadStringCompleted+=delegate(object sender,System.Net.DownloadStringCompletedEventArgs args){
             checking=false;client.Dispose();if(IsDisposed)return;
             Version latest;
-            if(args.Cancelled || args.Error!=null || !Version.TryParse(args.Result.Trim(),out latest)){
+            string body=args.Cancelled || args.Error!=null || args.Result==null ? null : args.Result.Trim();
+            if(body==null || !Version.TryParse(body,out latest)){
                 if(manual)MessageBox.Show("GitHub is unavailable. Try again later.","Flick");return;
             }
-            if(latest>new Version(Application.ProductVersion.Split('+')[0])){
+            if(latest>new Version(Settings.AppVersion)){
                 if(MessageBox.Show("Flick "+latest+" is available. Open the download page?","Flick",MessageBoxButtons.YesNo)==DialogResult.Yes)
                     Process.Start("https://github.com/justfsl50/flick#download");
             }else if(manual)MessageBox.Show("You have the latest version.","Flick");
         };
-        client.DownloadStringAsync(new Uri("https://raw.githubusercontent.com/justfsl50/flick/main/VERSION"));
+        try{
+            client.DownloadStringAsync(new Uri("https://raw.githubusercontent.com/justfsl50/flick/main/VERSION"));
+        }catch(Exception){
+            checking=false;client.Dispose();
+            if(manual)MessageBox.Show("GitHub is unavailable. Try again later.","Flick");
+        }
     }
 
     string lastApp="@shell";
     IntPtr observed;
     Profile suggested;
+    readonly System.Text.StringBuilder windowClass=new System.Text.StringBuilder(100);
     // Observe focus separately from pointer routing. Crossing the taskbar
     // to open the tray should never replace the user's editing target.
     volatile int focusEpoch;
     void Observe(IntPtr h){
         if(h==observed || h==IntPtr.Zero)return;
-        observed=h;int epoch=++focusEpoch;checkedWindow=IntPtr.Zero;
-        var name=new System.Text.StringBuilder(100);
-        GetClassName(h,name,name.Capacity);
-        string cls=name.ToString();
+        windowClass.Length=0;
+        GetClassName(h,windowClass,windowClass.Capacity);
+        string cls=windowClass.ToString();
         if(cls.StartsWith("Shell_"))return;
+        observed=h;int epoch=++focusEpoch;checkedWindow=IntPtr.Zero;
         int pid;GetWindowThreadProcessId(h,out pid);
         try{
             using(var process=Process.GetProcessById(pid)){
@@ -135,13 +144,14 @@ sealed partial class Flick : Form
                 if(p==null || app=="ShellExperienceHost" || app=="StartMenuExperienceHost")return;
                 suggested=null;
                 if(p.App=="@all" && p.Enabled && !pause.Checked){
-                    string cat=InstalledApps.Categorize(app,app);
-                    var baseSeed=cat!="Installed"?InstalledApps.SuggestTemplate(app,app):p;
+                    var baseSeed=InstalledApps.SuggestTemplate(app,app);
                     var seed=Shortcuts.FromMenu(h,app,baseSeed);
                     suggested=Shortcuts.Complete(seed);
                     Func<bool> live=delegate{return focusEpoch==epoch && GetForegroundWindow()==h;};
                     Discovery.Request(h,pid,seed,live,delegate(Profile result){
+                        if(!IsHandleCreated || IsDisposed)return;
                         BeginInvoke((Action)delegate{
+                            if(IsDisposed)return;
                             int owner;GetWindowThreadProcessId(h,out owner);
                             if(!live() || owner!=pid || pause.Checked || chord!=null || switching ||
                                held!=MouseButtons.None || options.Resolve(app,cls)!=p)return;
@@ -149,10 +159,24 @@ sealed partial class Flick : Form
                             if(studio!=null && !studio.IsDisposed && studio.Visible)studio.Follow(app,result);
                         });
                     });
-                }else if(p.App!="@shell" && p.Enabled && !pause.Checked &&
-                         String.Join("|",p.Map)==String.Join("|",p.Template().Map)){
+                }else if(p.App!="@shell" && p.Enabled && !pause.Checked && p.IsDefaultMap() && KeymapSync.Supports(p.App)){
                     var synced=p.Snapshot();
-                    if(KeymapSync.ApplyForApp(synced))suggested=synced;
+                    if(KeymapSync.HasCached(synced.App)){
+                        if(KeymapSync.TryApplyCached(synced))suggested=synced;
+                    }else{
+                        System.Threading.ThreadPool.QueueUserWorkItem(delegate{
+                            bool changed=KeymapSync.ApplyForApp(synced);
+                            if(!changed || !IsHandleCreated || IsDisposed)return;
+                            try{
+                                BeginInvoke((Action)delegate{
+                                    if(IsDisposed || focusEpoch!=epoch || GetForegroundWindow()!=h ||
+                                       pause.Checked || chord!=null || switching || held!=MouseButtons.None)return;
+                                    suggested=synced;checkedWindow=IntPtr.Zero;
+                                    if(studio!=null && !studio.IsDisposed && studio.Visible)studio.Follow(app,synced);
+                                });
+                            }catch(InvalidOperationException){}
+                        });
+                    }
                 }
                 lastApp=p.App=="@shell"?"@shell":app;
                 if(studio!=null && !studio.IsDisposed && studio.Visible)studio.Follow(lastApp,suggested);
@@ -165,6 +189,7 @@ sealed partial class Flick : Form
         var root=GetAncestor(WindowFromPoint(point),2);
         if(root==IntPtr.Zero)return IntPtr.Zero;
         if(root==checkedWindow && eligible && active!=null && active.App!="@shell")return IntPtr.Zero;
+        shellName.Length=0;
         if(GetClassName(root,shellName,shellName.Capacity)==0)return IntPtr.Zero;
         return Settings.IsShell(shellName.ToString())?root:IntPtr.Zero;
     }
@@ -177,20 +202,21 @@ sealed partial class Flick : Form
         checkedWindow = h;
         checkedPid = pid;
         eligible = false;
-        var name = new System.Text.StringBuilder(100);
-        GetClassName(h,name,name.Capacity);
+        windowClass.Length=0;
+        GetClassName(h,windowClass,windowClass.Capacity);
+        string cls=windowClass.ToString();
 
         try
         {
             using (var p = Process.GetProcessById(pid))
                 {
                     string app=p.ProcessName;
-                    active=options.Resolve(app,name.ToString());
+                    active=options.Resolve(app,cls);
                     if(active!=null && observed==h && suggested!=null && String.Equals(suggested.App,app,StringComparison.OrdinalIgnoreCase) &&
-                       (active.App=="@all" || String.Join("|",active.Map)==String.Join("|",active.Template().Map)))
+                       (active.App=="@all" || active.IsDefaultMap()))
                         active=suggested;
                     eligible=active!=null;
-                    fullAllowed=eligible && Settings.AllowFullWindow(app,name.ToString(),active.UsesBrowser);
+                    fullAllowed=eligible && Settings.AllowFullWindow(app,cls,active.UsesBrowser);
                 }
         }
         catch (ArgumentException) {}
@@ -252,8 +278,16 @@ sealed partial class Flick : Form
         Rectangle r;
         Point top = Point.Empty;
         if (pause.Checked || menu.Visible || !Match(h) || !GetClientRect(h,out r) ||
-            !ClientToScreen(h,ref top) || r.Height < 250 || r.Width < 300 || (!fullAllowed &&
-            new Rectangle(top,r.Size).Contains(Screen.FromHandle(h).Bounds)))
+            !ClientToScreen(h,ref top) || r.Height < 250 || r.Width < 300)
+        {
+            StopHook();
+            if (target!=IntPtr.Zero || Visible) { CancelGesture(); Hide(); }
+            target = IntPtr.Zero;
+            return;
+        }
+        var screenBounds = Screen.FromHandle(h).Bounds;
+        var winRect = new Rectangle(top,r.Size);
+        if (!fullAllowed && winRect.Contains(screenBounds))
         {
             StopHook();
             if (target!=IntPtr.Zero || Visible) { CancelGesture(); Hide(); }
@@ -262,7 +296,7 @@ sealed partial class Flick : Form
         }
         if (target != h) { CancelGesture(); target = h; }
         scale = Math.Max(1f, GetDpiForWindow(h)/96f);
-        var nextArea=Rectangle.Intersect(new Rectangle(top,r.Size),Screen.FromHandle(h).Bounds);
+        var nextArea=Rectangle.Intersect(winRect,screenBounds);
         if(nextArea.Width<300 || nextArea.Height<250){StopHook();CancelGesture();Hide();target=IntPtr.Zero;return;}
         if(area!=nextArea){if(chord==null || !chord.Scrolled)CancelGesture();area=nextArea;}
         if(Pill){
@@ -277,19 +311,21 @@ sealed partial class Flick : Form
     void Run(Command c)
     {
         if(active==null || c==Command.None)return;
-        string keys=Profile.KeysFor(active.Map[(int)c]);
+        string raw=active.Map[(int)c];
+        string keys=Profile.KeysFor(raw);
         if (keys == null || pause.Checked || menu.Visible ||
             (c == Command.Close && !close.Checked) || ModifierKeys != Keys.None ||
             target == IntPtr.Zero || GetForegroundWindow() != target || (shell==IntPtr.Zero && !Match(target))) return;
         if(shell!=IntPtr.Zero && !Profile.SystemAction(keys))return;
         try {
             if(Profile.SystemAction(keys)){ SystemGesture(keys); return; }
-            if((c==Command.Previous || c==Command.Next) && active.UsesBrowser &&
-               (keys=="^{PGUP}" || keys=="^{PGDN}")){
-                // SendWait pumps messages while Ctrl is down. A nested wheel event
-                // can see that synthetic Ctrl and abort its own gesture.
-                SendTabStep(keys=="^{PGDN}");
-            }else SendKeys.SendWait(keys);
+            if(c==Command.Previous || c==Command.Next){
+                // SendWait pumps messages while Ctrl/Alt/Shift is down. A nested wheel
+                // event can see that synthetic modifier and abort the gesture or zoom the app.
+                if(TrySendChord(raw)){ Feedback(c); return; }
+                return;
+            }
+            SendKeys.SendWait(keys);
             Feedback(c);
         }
         catch (Exception ex)
@@ -304,7 +340,10 @@ sealed partial class Flick : Form
         if (msg.Msg == 0x21) { msg.Result = (IntPtr)3; return; } // MA_NOACTIVATE
         if (msg.Msg == 0x20A && wheel.Checked && held == MouseButtons.None)
         {
-            Run(gestures.Scroll((short)(msg.WParam.ToInt64() >> 16)));
+            int steps = gestures.ScrollSteps((short)(msg.WParam.ToInt64() >> 16));
+            int count = Math.Min(5, Math.Abs(steps));
+            Command dir = steps > 0 ? Command.Previous : Command.Next;
+            for (int i = 0; i < count; i++) Run(dir);
             msg.Result = IntPtr.Zero;
             return;
         }
@@ -351,20 +390,41 @@ sealed partial class Flick : Form
         int d=Math.Min(Width,Height);
         Style.FillAndStroke(g,new Rectangle(0,0,Width-1,Height-1),d,hover?Style.Elevated:Style.Surface,hover?Style.AccentBorder:Style.Edge,1f);
         bool side=Height>Width;
+        float dot=Math.Max(3.5f,4f*scale);
+        float step=10f*scale;
         using(var b=new SolidBrush(hover?Style.Accent:Style.Muted))
-            for(int i=-1;i<=1;i++)g.FillEllipse(b,Width/2-2+(side?0:i*10),Height/2-2+(side?i*10:0),4,4);
+            for(int i=-1;i<=1;i++)g.FillEllipse(b,(Width-dot)/2f+(side?0:i*step),(Height-dot)/2f+(side?i*step:0),dot,dot);
     }
     protected override void OnSizeChanged(EventArgs e)
     {
         base.OnSizeChanged(e);
         if(Width>1 && Height>1){
-            using(var path=Art.Round(ClientRectangle,Math.Min(Width,Height)))Region=new Region(path);
+            using(var path=Art.Round(ClientRectangle,Math.Min(Width,Height))){
+                var old=Region;
+                Region=new Region(path);
+                if(old!=null)old.Dispose();
+            }
         }
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { CancelSwitch();reopen.Dispose();if(pocket!=null)pocket.Dispose();StopHook(true); radar.Dispose(); toast.Dispose(); preview.Dispose(); clock.Dispose(); tray.Visible = false; tray.Dispose(); menu.Dispose(); }
+        if (disposing) {
+            UnhookSystemSafety();
+            CancelSwitch();
+            reopen.Dispose();
+            if(studio!=null && !studio.IsDisposed)studio.Dispose();
+            if(pocket!=null && !pocket.IsDisposed)pocket.Dispose();
+            StopHook(true);
+            radar.Dispose();
+            toast.Dispose();
+            preview.Dispose();
+            modeCue.Dispose();
+            clock.Dispose();
+            tray.Visible = false;
+            tray.Dispose();
+            menu.Dispose();
+        }
         base.Dispose(disposing);
     }
 
@@ -374,7 +434,7 @@ sealed partial class Flick : Form
         bool first;
         using (var instance = new System.Threading.Mutex(true,@"Local\Flick.Brave.Gestures",out first))
         {
-            SetProcessDpiAwarenessContext((IntPtr)(-4));
+            try { SetProcessDpiAwarenessContext((IntPtr)(-4)); } catch (EntryPointNotFoundException) { }
             Application.EnableVisualStyles();
             if (!first)
             {
@@ -397,7 +457,7 @@ sealed partial class Flick : Form
                     poll.Start();if(wait.ShowDialog()!=DialogResult.OK)return;
                 }
             }
-            using (var strip = new Flick()) { strip.BeginInvoke((Action)delegate{if(strip.options.CheckUpdates)strip.CheckUpdates(false);if(!strip.options.GuideSeen)strip.FirstRun();}); Application.Run(); }
+            using (var strip = new Flick()) { strip.BeginInvoke((Action)delegate{if(!Settings.IsStoreBuild && strip.options.CheckUpdates)strip.CheckUpdates(false);if(!strip.options.GuideSeen)strip.FirstRun();}); Application.Run(); }
         }
     }
 }

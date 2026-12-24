@@ -147,7 +147,7 @@ sealed class Pocket : Form
 
     void Paste(int i)
     {
-        try { Store(i, Clipboard.GetDataObject()); }
+        try { TryStore(i, Clipboard.GetDataObject(), true); }
         catch (Exception) { status.Text = "Clipboard unavailable. Try again."; }
     }
 
@@ -202,9 +202,9 @@ sealed class Pocket : Form
         b.Invalidate();
     }
 
-    internal void Store(int i, IDataObject d) { TryStore(i, d); }
+    internal void Store(int i, IDataObject d) { TryStore(i, d, false); }
 
-    bool TryStore(int i, IDataObject d)
+    bool TryStore(int i, IDataObject d, bool ownsData = false)
     {
         if (i < 0 || i >= slots.Length || d == null || IsDisposed) return Fail("Nothing to paste.");
         object value = null;
@@ -221,9 +221,12 @@ sealed class Pocket : Form
                 tag = "FILE";
             } else if (d.GetDataPresent(DataFormats.Bitmap)) {
                 var image = d.GetData(DataFormats.Bitmap) as Image;
-                if (image == null || (long)image.Width * image.Height > 16000000)
+                if (image == null || (long)image.Width * image.Height > 16000000) {
+                    if (ownsData && image != null) image.Dispose();
                     return Fail("Choose an image up to 16 megapixels.");
-                value = new Bitmap(image);
+                }
+                try { value = new Bitmap(image); }
+                finally { if (ownsData) image.Dispose(); }
                 tag = "IMG";
             } else if (d.GetDataPresent(DataFormats.UnicodeText)) {
                 string text = d.GetData(DataFormats.UnicodeText) as string;

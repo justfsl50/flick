@@ -114,7 +114,7 @@ static class Shortcuts {
         }
     }
     public static Profile FromMenu(IntPtr window,string app,Profile fallback){
-        var p=new Profile(app,fallback.Enabled,String.Join("|",fallback.Map));
+        var p=fallback.Snapshot();p.App=app;
         int budget=256;Visit(GetMenu(window),p,0,ref budget);return p;
     }
     public static Profile Complete(Profile p){

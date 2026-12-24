@@ -309,8 +309,36 @@ sealed partial class Flick {
                     if(capturedTabs.Count!=100)throw new Exception("Stale target accepted");
                     test.generation++;
                 }
+                // Multi-notch deltas and micro-bounce tolerance.
+                var wheelTest = new Gestures(0);
+                if (wheelTest.ScrollSteps(-240) != -2 || wheelTest.ScrollSteps(360) != 3)
+                    throw new Exception("Multi-notch scroll steps failed");
+                if (wheelTest.ScrollSteps(50) != 0 || wheelTest.ScrollSteps(-5) != 0 || wheelTest.ScrollSteps(70) != 1)
+                    throw new Exception("Touchpad micro-bounce dropped accumulated delta");
+                // Explicit left-tap mode should tolerate hand drift before scrolling.
+                var tapDrift = new Chord(true);
+                tapDrift.Tap(10, 350);
+                tapDrift.Move(90, 0, 56);
+                if (tapDrift.ScrollSteps(-120) != -1 || tapDrift.WindowMode)
+                    throw new Exception("Drift after left-tap broke tab scroll");
+                // Horizontal wheel must be swallowed rather than cancelling an active chord.
+                test.chord = new Chord(true);
+                if (!test.HandleMouse(HorizontalWheel, data) || test.chord == null)
+                    throw new Exception("HorizontalWheel cancelled active chord");
+                test.chord = null;
+                // All non-browser tab/chat scroll shortcuts must route cleanly via TrySendChord.
+                foreach (var app in new[] { "Code", "explorer", "Claude", "slack", "idea64", "t3code" }) {
+                    var prof = Profile.Defaults(app);
+                    if (!TrySendChord(prof.Map[6]) || !TrySendChord(prof.Map[7]))
+                        throw new Exception("TrySendChord failed for " + app);
+                }
             }finally{Marshal.FreeHGlobal(data);}
         }
-        Console.WriteLine("200 tab wheel events across preview boundaries and native key batches passed");
+        using (var cue = new ModeCue()) {
+            cue.ShowCue(new System.Drawing.Point(200, 200), new System.Drawing.Rectangle(0, 0, 800, 600), 1f, "Tabs", "Next tab", false);
+            if (!cue.Visible) throw new Exception("ModeCue failed to show");
+            cue.Hide();
+        }
+        Console.WriteLine("200 tab wheel events, multi-notch, HorizontalWheel, non-browser chords and ModeCue passed");
     }
 }

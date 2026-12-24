@@ -27,20 +27,98 @@ sealed partial class Flick
         ushort key=(ushort)(next?34:33);
         return new[]{new TabInput(17,0),new TabInput(key,1),new TabInput(key,3),new TabInput(17,2)};
     }
-    static void SendTabStep(bool next){
-        var inputs=TabStep(next);
+    internal static bool TrySendChord(string shortcut)
+    {
+        if (String.IsNullOrWhiteSpace(shortcut)) return false;
+        string[] parts = shortcut.ToUpperInvariant().Replace(" ", "").Split('+');
+        if (parts.Length == 0) return false;
+        var mods = new List<ushort>(3);
+        for (int i = 0; i < parts.Length - 1; i++) {
+            ushort m = parts[i] == "CTRL" ? (ushort)17 : parts[i] == "SHIFT" ? (ushort)16 : parts[i] == "ALT" ? (ushort)18 : (ushort)0;
+            if (m == 0) return false;
+            mods.Add(m);
+        }
+        bool extended;
+        ushort vk = VirtualKey(parts[parts.Length - 1], out extended);
+        if (vk == 0) return false;
 #if FLICK_SMOKE
-        capturedTabs.Add(inputs[1].data.vk);
+        if (mods.Count == 1 && mods[0] == 17 && (vk == 33 || vk == 34)) capturedTabs.Add(vk);
+        return true;
 #else
-        uint sent=SendInput(4,inputs,Marshal.SizeOf(typeof(TabInput)));
-        if(sent==4)return;
-        if(sent==2)Key((byte)inputs[1].data.vk,true);
-        if(sent>0)Key(17,true);
-        throw new InvalidOperationException("Windows did not accept the tab shortcut.");
+        int total = mods.Count * 2 + 2;
+        var inputs = new TabInput[total];
+        int idx = 0;
+        for (int i = 0; i < mods.Count; i++) inputs[idx++] = new TabInput(mods[i], 0);
+        uint downFlag = extended ? 1u : 0u;
+        uint upFlag = extended ? 3u : 2u;
+        inputs[idx++] = new TabInput(vk, downFlag);
+        inputs[idx++] = new TabInput(vk, upFlag);
+        for (int i = mods.Count - 1; i >= 0; i--) inputs[idx++] = new TabInput(mods[i], 2);
+        uint sent = SendInput((uint)total, inputs, Marshal.SizeOf(typeof(TabInput)));
+        if (sent == (uint)total) return true;
+        // Release any key that was pressed if Windows rejected part of the batch.
+        if (sent > (uint)mods.Count && sent <= (uint)(mods.Count + 1)) keybd_event((byte)vk, 0, upFlag, UIntPtr.Zero);
+        for (int i = Math.Min(mods.Count, (int)sent) - 1; i >= 0; i--) Key((byte)mods[i], true);
+        return false;
 #endif
+    }
+    static ushort VirtualKey(string token, out bool extended)
+    {
+        extended = false;
+        switch (token) {
+            case "TAB": return 9;
+            case "PAGEUP": case "PGUP": extended = true; return 33;
+            case "PAGEDOWN": case "PGDN": extended = true; return 34;
+            case "LEFT": extended = true; return 37;
+            case "UP": extended = true; return 38;
+            case "RIGHT": extended = true; return 39;
+            case "DOWN": extended = true; return 40;
+            case "HOME": extended = true; return 36;
+            case "END": extended = true; return 35;
+            case "INSERT": extended = true; return 45;
+            case "DELETE": extended = true; return 46;
+            case "ENTER": return 13;
+            case "BACKSPACE": return 8;
+            case "ESC": return 27;
+            case "[": return 0xDB;
+            case "]": return 0xDD;
+            case "\\": return 0xDC;
+            case "/": return 0xBF;
+            case ",": return 0xBC;
+            case ".": return 0xBE;
+        }
+        if (token.Length == 1) {
+            char ch = token[0];
+            if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) return (ushort)ch;
+        }
+        int f;
+        if (token.StartsWith("F") && Int32.TryParse(token.Substring(1), out f) && f >= 1 && f <= 16 && token == "F" + f)
+            return (ushort)(111 + f);
+        return 0;
     }
     bool switching;
     int lastSwitch;
+    bool safetyHooked;
+    void HookSystemSafety()
+    {
+#if !FLICK_SMOKE
+        if (safetyHooked) return;
+        safetyHooked = true;
+        Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
+        Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
+#endif
+    }
+    void UnhookSystemSafety()
+    {
+#if !FLICK_SMOKE
+        if (!safetyHooked) return;
+        safetyHooked = false;
+        Microsoft.Win32.SystemEvents.SessionSwitch -= OnSessionSwitch;
+        Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+#endif
+    }
+    void OnSessionSwitch(object sender, Microsoft.Win32.SessionSwitchEventArgs e) { CancelSwitch(); }
+    void OnPowerModeChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e) { CancelSwitch(); }
     // A consumed right-down is paired with right-up in Filter. Native polling
     // is unreliable for a press suppressed by the low-level mouse hook.
     internal static bool SwitchExpired(bool rightHold,int now,int previous){
@@ -51,7 +129,7 @@ sealed partial class Flick
     void Cycle(int direction){
         if(!switching){
             if(ModifierKeys!=Keys.None || GetForegroundWindow()!=target)return;
-            radar.Hide();preview.Clear();toast.Hide();
+            radar.Hide();preview.Clear();toast.Hide();modeCue.Hide();
             switching=true;Key(18,false);
         }
         lastSwitch=Environment.TickCount;

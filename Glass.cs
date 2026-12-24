@@ -65,28 +65,14 @@ static class Glass
 
     static void DrawText(Graphics g, string text, RectangleF bounds, Color color, float size, bool semibold)
     {
-        using (var font = new Font(semibold ? "Segoe UI Semibold" : "Segoe UI", size, FontStyle.Regular, GraphicsUnit.Pixel))
         using (var brush = new SolidBrush(color))
-        using (var format = new StringFormat {
-            Alignment = StringAlignment.Center,
-            LineAlignment = StringAlignment.Center,
-            Trimming = StringTrimming.EllipsisCharacter,
-            FormatFlags = StringFormatFlags.NoWrap
-        })
-            g.DrawString(text, font, brush, bounds, format);
+            g.DrawString(text, Style.Font(size, semibold), brush, bounds, Style.CenterFormat);
     }
 
     static void DrawMono(Graphics g, string text, RectangleF bounds, Color color, float size)
     {
-        using (var font = new Font("Consolas", size, FontStyle.Bold, GraphicsUnit.Pixel))
         using (var brush = new SolidBrush(color))
-        using (var format = new StringFormat {
-            Alignment = StringAlignment.Center,
-            LineAlignment = StringAlignment.Center,
-            Trimming = StringTrimming.EllipsisCharacter,
-            FormatFlags = StringFormatFlags.NoWrap
-        })
-            g.DrawString(text, font, brush, bounds, format);
+            g.DrawString(text, Style.Mono(size, true), brush, bounds, Style.CenterFormat);
     }
 
     static string ShortLabel(string label)
@@ -129,7 +115,6 @@ static class Glass
             case "Model selector": return "Model";
             case "Chat settings": return "Prefs";
             case "LLM prefs": return "LLM";
-            case "Usage": return "Usage";
             case "Volume up": return "Vol+";
             case "Volume down": return "Vol\u2212";
             case "Left desktop": return "Desk\u2190";
@@ -286,24 +271,36 @@ abstract class Layer : Overlay
     [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr bitmap);
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
     protected Layer() : base(true) { }
+    Bitmap surface;
+    Size surfaceSize;
     protected abstract void PaintLayer(Graphics g);
     public bool Painted { get; private set; }
     public void Present()
     {
-        using (var surface = new Bitmap(Width, Height, PixelFormat.Format32bppPArgb)) {
-            using (var g = Graphics.FromImage(surface)) { g.Clear(Color.Transparent); PaintLayer(g); }
-            IntPtr dc = CreateCompatibleDC(IntPtr.Zero), bits = IntPtr.Zero, old = IntPtr.Zero;
-            try {
-                bits = surface.GetHbitmap(Color.FromArgb(0)); old = SelectObject(dc, bits);
-                var size = Size; var dst = Location; var src = Point.Empty;
-                var blend = new Blend { alpha = 255, format = 1 };
-                Painted = UpdateLayeredWindow(Handle, IntPtr.Zero, ref dst, ref size, dc, ref src, 0, ref blend, 2);
-                if (!Painted) Hide();
-            } finally {
-                if (old != IntPtr.Zero) SelectObject(dc, old);
-                if (bits != IntPtr.Zero) DeleteObject(bits);
-                DeleteDC(dc);
-            }
+        int w = Math.Max(1, Width), h = Math.Max(1, Height);
+        if (surface == null || surfaceSize.Width != w || surfaceSize.Height != h) {
+            if (surface != null) surface.Dispose();
+            surface = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+            surfaceSize = new Size(w, h);
         }
+        using (var g = Graphics.FromImage(surface)) { g.Clear(Color.Transparent); PaintLayer(g); }
+        IntPtr dc = CreateCompatibleDC(IntPtr.Zero), bits = IntPtr.Zero, old = IntPtr.Zero;
+        if (dc == IntPtr.Zero) { Painted = false; Hide(); return; }
+        try {
+            bits = surface.GetHbitmap(Color.FromArgb(0)); old = SelectObject(dc, bits);
+            var size = surfaceSize; var dst = Location; var src = Point.Empty;
+            var blend = new Blend { alpha = 255, format = 1 };
+            Painted = UpdateLayeredWindow(Handle, IntPtr.Zero, ref dst, ref size, dc, ref src, 0, ref blend, 2);
+            if (!Painted) Hide();
+        } finally {
+            if (old != IntPtr.Zero) SelectObject(dc, old);
+            if (bits != IntPtr.Zero) DeleteObject(bits);
+            DeleteDC(dc);
+        }
+    }
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && surface != null) { surface.Dispose(); surface = null; }
+        base.Dispose(disposing);
     }
 }

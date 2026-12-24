@@ -35,15 +35,26 @@ sealed class Gestures
         return count == 2 ? Command.Open : Command.None;
     }
 
+    public int ScrollSteps(int amount)
+    {
+        if (amount == 0) return 0;
+        clicks = 0;
+        if (delta != 0 && Math.Sign(amount) != Math.Sign(delta)) {
+            if (Math.Abs(amount) >= 30) delta = 0;
+            else return 0;
+        }
+        delta += amount;
+        if (Math.Abs(delta) < 120) return 0;
+        int steps = delta / 120;
+        delta %= 120;
+        return steps;
+    }
+
     public Command Scroll(int amount)
     {
-        if(amount==0)return Command.None;
-        clicks = 0;
-        if (Math.Sign(amount) != Math.Sign(delta)) delta = 0;
-        delta += amount;
-        if (Math.Abs(delta) < 120) return Command.None;
-        delta %= 120;
-        return amount > 0 ? Command.Previous : Command.Next;
+        int steps = ScrollSteps(amount);
+        if (steps == 0) return Command.None;
+        return steps > 0 ? Command.Previous : Command.Next;
     }
 
     public static Command Drag(int dx, int dy, int threshold)
@@ -81,6 +92,7 @@ sealed class Chord
     public Chord(bool preferWindows=false){windowsFirst=preferWindows;}
     public bool WindowMode {get{return scrolled && windowMode;}}
     public bool Scrolled {get{return scrolled;}}
+    public bool ScrollReady { get { return scrolled || (count == 1 && !cancelled); } }
     public bool Plain { get { return count == 0 && !scrolled && !cancelled; } }
 
     public void Move(int dx,int dy,int threshold)
@@ -115,13 +127,20 @@ sealed class Chord
         count++;
     }
 
-    public Command Scroll(int delta)
+    public int ScrollSteps(int delta)
     {
-        if(delta==0)return Command.None;
+        if(delta==0)return 0;
         if(!scrolled)windowMode=windowsFirst ? count==0 : count==1;
         scrolled = true;
-        if (count > 1 || cancelled || dragged) return Command.None;
-        return wheel.Scroll(delta);
+        if (count > 1 || cancelled || (count == 0 && dragged)) return 0;
+        return wheel.ScrollSteps(delta);
+    }
+
+    public Command Scroll(int delta)
+    {
+        int steps = ScrollSteps(delta);
+        if (steps == 0) return Command.None;
+        return steps > 0 ? Command.Previous : Command.Next;
     }
 
     public Command Finish(int dx, int dy, int threshold)

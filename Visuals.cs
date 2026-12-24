@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 
 static class Art
 {
-    public static Color Ink = Color.FromArgb(16, 16, 18), Panel = Color.FromArgb(28, 28, 31), Mint = Color.FromArgb(10, 132, 255);
+    public static readonly Color Ink = Color.FromArgb(16, 16, 18);
     public static GraphicsPath Round(Rectangle r, int d)
     {
         var path = new GraphicsPath();
@@ -24,13 +24,6 @@ static class Art
         path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
         path.CloseFigure();
         return path;
-    }
-    public static void Text(Graphics g, string text, Rectangle r, Color color, float size)
-    {
-        using (var font = new Font("Segoe UI Semibold", size, FontStyle.Regular, GraphicsUnit.Pixel))
-        using (var b = new SolidBrush(color))
-        using (var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
-            g.DrawString(text, font, b, r, fmt);
     }
 }
 
@@ -137,26 +130,46 @@ sealed class Preview : Overlay
     [DllImport("dwmapi.dll")] static extern int DwmUpdateThumbnailProperties(IntPtr id, ref Props props);
     [DllImport("dwmapi.dll")] static extern int DwmUnregisterThumbnail(IntPtr id);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder b, int n);
-    IntPtr thumb, source;
+    readonly System.Text.StringBuilder titleBuf = new System.Text.StringBuilder(200);
+    IntPtr thumb, thumbSource;
+    Rectangle lastArea;
     string caption;
+    float headZoom = 1f;
+    bool thumbActive;
 
-    public Preview() : base(true) { Opacity = .96; }
+    public Preview() : base(true) { Opacity = .94; }
 
-    public void RefreshTab(IntPtr h, Rectangle area, float zoom)
+    public void RefreshTab(IntPtr h, Rectangle area, float zoom, bool showThumbnail = true)
     {
-        var b = new System.Text.StringBuilder(200); GetWindowText(h, b, b.Capacity);
-        if (caption != b.ToString()) { caption = b.ToString(); Invalidate(); }
-        if (Visible) return;
-        source = h;
-        int w = Math.Min(area.Width - 16, (int)(328 * zoom)), head = (int)(38 * zoom);
-        int height = Math.Min(area.Height / 2, (w - 16) * area.Height / area.Width);
-        Bounds = new Rectangle(area.Left + (area.Width - w) / 2, area.Top + 14, w, height + head + 10);
-        Show();
-        if (DwmRegisterThumbnail(Handle, source, out thumb) == 0) {
+        titleBuf.Length = 0;
+        GetWindowText(h, titleBuf, titleBuf.Capacity);
+        string text = titleBuf.ToString();
+        if (caption != text) { caption = text; Invalidate(); }
+
+        int head = (int)(36 * zoom);
+        int w = Math.Min(area.Width - 16, (int)(328 * zoom));
+        int topOffset = Math.Min(area.Height / 4, (int)(74 * zoom)); // Keep clear of browser tab strip & address bar
+        int height = showThumbnail ? Math.Min(area.Height / 2, (w - 16) * area.Height / Math.Max(1, area.Width)) : 0;
+        int totalH = showThumbnail ? height + head + 8 : head;
+        var targetBounds = new Rectangle(area.Left + (area.Width - w) / 2, area.Top + topOffset, w, totalH);
+
+        if (Visible && lastArea == area && thumbSource == h && thumbActive == showThumbnail) return;
+        lastArea = area;
+        headZoom = zoom;
+        thumbSource = h;
+        thumbActive = showThumbnail;
+
+        if (thumb != IntPtr.Zero) { DwmUnregisterThumbnail(thumb); thumb = IntPtr.Zero; }
+        Bounds = targetBounds;
+        if (!Visible) Show();
+        if (showThumbnail && DwmRegisterThumbnail(Handle, h, out thumb) == 0) {
             var p = new Props { flags = 9, left = 8, top = head, right = w - 8, bottom = head + height, visible = 1 };
             if (DwmUpdateThumbnailProperties(thumb, ref p) == 0) return;
+            DwmUnregisterThumbnail(thumb);
+            thumb = IntPtr.Zero;
         }
         Height = head;
+        thumbActive = false;
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -165,17 +178,23 @@ sealed class Preview : Overlay
         g.Clear(Style.Paper);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        int head = Math.Min(Height, (int)(36 * headZoom));
+        int barW = Math.Max(3, (int)(4 * headZoom));
+        int barH = Math.Max(8, (int)(11 * headZoom));
+        int pad = Math.Max(8, (int)(12 * headZoom));
         using (var pen = new Pen(Style.Edge, 1f))
             g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
         using (var bar = new SolidBrush(Style.Accent))
-            g.FillRectangle(bar, 12, 16, 4, 10);
-        Style.Label(g, caption ?? "", new Rectangle(24, 0, Width - 36, Math.Min(Height, 38)), 12.5f, Style.Ink, true);
+            g.FillRectangle(bar, pad, (head - barH) / 2, barW, barH);
+        Style.Label(g, caption ?? "", new Rectangle(pad * 2, 0, Width - pad * 3, head), 12f * headZoom, Style.Ink, true);
     }
 
     public void Clear()
     {
-        if (thumb != IntPtr.Zero) DwmUnregisterThumbnail(thumb);
-        thumb = IntPtr.Zero;
+        if (thumb != IntPtr.Zero) { DwmUnregisterThumbnail(thumb); thumb = IntPtr.Zero; }
+        thumbSource = IntPtr.Zero;
+        lastArea = Rectangle.Empty;
+        thumbActive = false;
         Hide();
         caption = "";
     }
@@ -187,6 +206,68 @@ sealed class Preview : Overlay
     }
 }
 
+sealed class ModeCue : Overlay
+{
+    string label = "";
+    string sub = "";
+    bool emptyWarning;
+    float zoom = 1f;
+
+    public ModeCue() : base(true) { Opacity = .92; }
+
+    public void ShowCue(Point anchor, Rectangle area, float scale, string title, string detail, bool warning)
+    {
+        zoom = Math.Max(1f, scale);
+        int w = (int)(186 * zoom);
+        int h = (int)(36 * zoom);
+        int x = Math.Max(area.Left + 8, Math.Min(area.Right - w - 8, anchor.X - w / 2));
+        int y = Math.Max(area.Top + 8, anchor.Y - h - (int)(18 * zoom));
+        if (y < area.Top + 8) y = Math.Min(area.Bottom - h - 8, anchor.Y + (int)(22 * zoom));
+
+        bool changed = label != title || sub != detail || emptyWarning != warning;
+        label = title;
+        sub = detail;
+        emptyWarning = warning;
+        if (Bounds.Location != new Point(x, y) || Bounds.Size != new Size(w, h))
+            Bounds = new Rectangle(x, y, w, h);
+        if (!Visible) Show();
+        if (changed) Invalidate();
+    }
+
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (Width > 1 && Height > 1) {
+            using (var path = Art.Round(ClientRectangle, Height)) {
+                var old = Region;
+                Region = new Region(path);
+                if (old != null) old.Dispose();
+            }
+        }
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.Clear(Style.Paper);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        Style.GlassCard(g, new Rectangle(0, 0, Width - 1, Height - 1), Height, true);
+        int dotSize = Math.Max(6, (int)(7 * zoom));
+        int pad = (int)(14 * zoom);
+        using (var dot = new SolidBrush(emptyWarning ? Style.Subtle : Style.Accent))
+            g.FillEllipse(dot, pad, (Height - dotSize) / 2, dotSize, dotSize);
+        int textX = pad + dotSize + (int)(8 * zoom);
+        if (String.IsNullOrEmpty(sub)) {
+            Style.Label(g, label, new Rectangle(textX, 0, Width - textX - pad, Height), 11.5f * zoom, emptyWarning ? Style.Muted : Style.Ink, true);
+        } else {
+            int split = (int)(Width * 0.56f);
+            Style.Label(g, label, new Rectangle(textX, 0, split - textX, Height), 11.5f * zoom, emptyWarning ? Style.Muted : Style.Ink, true);
+            Style.Label(g, sub, new Rectangle(split, 0, Width - split - pad, Height), 10f * zoom, Style.Muted, false, true);
+        }
+    }
+}
+
 sealed class Toast : Overlay
 {
     public Toast() : base(false) { Cursor = Cursors.Hand; Opacity = .90; }
@@ -194,7 +275,11 @@ sealed class Toast : Overlay
     {
         base.OnSizeChanged(e);
         if (Width > 1 && Height > 1) {
-            using (var path = Art.Round(ClientRectangle, Height)) Region = new Region(path);
+            using (var path = Art.Round(ClientRectangle, Height)) {
+                var old = Region;
+                Region = new Region(path);
+                if (old != null) old.Dispose();
+            }
         }
     }
     protected override void OnPaint(PaintEventArgs e)

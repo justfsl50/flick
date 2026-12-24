@@ -12,6 +12,7 @@ sealed partial class Flick
     readonly Radar radar=new Radar();
     readonly Toast toast=new Toast();
     readonly Preview preview=new Preview();
+    readonly ModeCue modeCue=new ModeCue();
     readonly ToolStripMenuItem[] choices=new ToolStripMenuItem[3];
     ToolStripMenuItem trailMenu, previewMenu, undoMenu;
     Profile active;
@@ -124,25 +125,43 @@ sealed partial class Flick
     }
     void ResetVisuals()
     {
-        CancelSwitch();radar.Clear();preview.Clear();toast.Hide();dragging=false;
+        CancelSwitch();radar.Clear();preview.Clear();toast.Hide();modeCue.Hide();dragging=false;
     }
     void Feedback(Command c)
     {
         if(c==Command.Close && options.Undo && options.Display!=Mode.Invisible &&
            active.UsesBrowser && active.Map[3]=="Ctrl+W" && active.Map[2]=="Ctrl+Shift+T"){
             undoWindow=target;undoTime=Environment.TickCount;
-            toast.Bounds=new Rectangle(area.Left+(area.Width-244)/2,area.Bottom-74,244,40);toast.Show();
+            int tw=(int)(244*scale),th=(int)(40*scale);
+            toast.Bounds=new Rectangle(area.Left+(area.Width-tw)/2,area.Bottom-(int)(74*scale),tw,th);toast.Show();
         }
-        if((c==Command.Previous || c==Command.Next) && options.Display!=Mode.Invisible && options.Preview && active.UsesBrowser && chord!=null)
-            preview.RefreshTab(target,area,scale);
+        if((c==Command.Previous || c==Command.Next) && options.Display!=Mode.Invisible && options.Preview && chord!=null)
+            preview.RefreshTab(target,area,scale,active.UsesBrowser);
     }
     void DrawGesture()
     {
         if(toast.Visible && unchecked((uint)(Environment.TickCount-undoTime))>4500)toast.Hide();
         if(preview.Visible && !switching){
-            if(chord==null)preview.Clear();else preview.RefreshTab(target,area,scale);
+            if(chord==null)preview.Clear();else preview.RefreshTab(target,area,scale,active!=null && active.UsesBrowser);
         }
-        if(options.Display==Mode.Invisible)return;
+        if(options.Display==Mode.Invisible){if(modeCue.Visible)modeCue.Hide();return;}
+        if(chord!=null && chord.ScrollReady && !switching && wheel.Checked && active!=null){
+            bool willSwitchWindows=chord.Scrolled ? chord.WindowMode : !options.WindowsFirst;
+            if(willSwitchWindows){
+                modeCue.ShowCue(origin,area,scale,"Windows","Scroll to switch",false);
+            }else{
+                bool hasScroll=!String.IsNullOrEmpty(active.Map[6]) || !String.IsNullOrEmpty(active.Map[7]);
+                if(hasScroll){
+                    string title=active.UsesBrowser?"Tabs":"App items";
+                    string detail=!String.IsNullOrEmpty(active.Map[7])?active.Label(Command.Next):active.Label(Command.Previous);
+                    modeCue.ShowCue(origin,area,scale,title,detail,false);
+                }else{
+                    modeCue.ShowCue(origin,area,scale,"No scroll binding",active.Title,true);
+                }
+            }
+        }else if(modeCue.Visible){
+            modeCue.Hide();
+        }
         if(chord==null || !chord.Plain){
             if(radar.Visible)radar.Clear();
             return;
@@ -182,7 +201,7 @@ sealed partial class Flick
         int edge=0;for(int i=1;i<4;i++)if(distance[i]<distance[edge])edge=i;
         options.Edge=edge;
         var bounds=Docked();
-        int v=edge<2?(p.Y-area.Top-bounds.Height/2)*1000/(area.Height-bounds.Height):(p.X-area.Left-bounds.Width/2)*1000/(area.Width-bounds.Width);
+        int v=edge<2?(p.Y-area.Top-bounds.Height/2)*1000/Math.Max(1,area.Height-bounds.Height):(p.X-area.Left-bounds.Width/2)*1000/Math.Max(1,area.Width-bounds.Width);
         options.Offset=Math.Max(0,Math.Min(1000,v));Bounds=Docked();Save();
     }
     protected override void OnMouseMove(MouseEventArgs e)

@@ -17,7 +17,7 @@ static class Discovery {
                 if(root==null || root.Current.ProcessId!=pid)return;
                 int remaining=260;
                 Walk(root,p,pid,0,false,Stopwatch.StartNew(),ref remaining,live);
-                if(live() && String.Join("|",p.Map)!=String.Join("|",seed.Map))publish(Shortcuts.Complete(p));
+                if(live() && !Profile.SameMap(p.Map,seed.Map))publish(Shortcuts.Complete(p));
             };
             if(running)return;
             running=true;

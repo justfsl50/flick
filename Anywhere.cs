@@ -29,7 +29,7 @@ sealed partial class Flick
 
     bool CancelRequested()
     {
-        if((chord==null && !switching) || GetAsyncKeyState((int)Keys.Escape)>=0)return false;
+        if((chord==null && !switching) || (GetAsyncKeyState((int)Keys.Escape) & 0x8001)==0)return false;
         // Escape has already reached the OS. Release Alt without sending a
         // second Escape to the app underneath the task switcher.
         CommitSwitch();
@@ -72,9 +72,9 @@ sealed partial class Flick
         stopHookPending = consumeRightUp = consumeLeftUp = false;
     }
 
-    bool Inside(Point p)
+    bool Inside(Point p, bool foregroundVerified=false)
     {
-        return target != IntPtr.Zero && GetForegroundWindow() == target &&
+        return target != IntPtr.Zero && (foregroundVerified || GetForegroundWindow() == target) &&
             (!Visible || !Bounds.Contains(p)) && GetAncestor(WindowFromPoint(p),2) == (shell==IntPtr.Zero?target:shell);
     }
 
@@ -107,6 +107,14 @@ sealed partial class Flick
         });
     }
 
+    void DispatchScrollSteps(int steps, bool windowsOnly)
+    {
+        if (steps == 0) return;
+        int count = Math.Min(5, Math.Abs(steps));
+        Command direction = steps > 0 ? Command.Previous : Command.Next;
+        for (int i = 0; i < count; i++) QueueAction(direction, false, windowsOnly);
+    }
+
     IntPtr Filter(int code, IntPtr msg, IntPtr data)
     {
         int m = msg.ToInt32();
@@ -137,9 +145,15 @@ sealed partial class Flick
     bool HandleMouse(int m, IntPtr data)
     {
         if(CancelRequested())return false;
-        // A tilt wheel or touchpad can report both axes during one scroll.
-        if(m==HorizontalWheel && chord!=null && chord.Scrolled)return true;
-        if(m==MiddleDown || m==XDown || m==HorizontalWheel){
+        // A tilt wheel or touchpad can emit horizontal events before or during
+        // vertical scrolling. Swallow them while a right-hold or commit is active.
+        if(m==HorizontalWheel){
+            if(chord!=null || switching)return true;
+            return false;
+        }
+        if(m==MiddleDown || m==XDown){
+            // Never send Escape during commit-pending state after RightUp.
+            if(switching && chord==null){CommitSwitch();return false;}
             if(chord!=null || switching)CancelChord();
             return false;
         }
@@ -151,12 +165,15 @@ sealed partial class Flick
                 return true;
             }
             if(m==Wheel && chord!=null){
-                var direction=chord.Scroll((short)(Marshal.ReadInt32(data,8)>>16));
-                QueueAction(direction,false,true);
+                if(!wheel.Checked){CancelChord();return false;}
+                int steps=chord.ScrollSteps((short)(Marshal.ReadInt32(data,8)>>16));
+                DispatchScrollSteps(steps,true);
                 return true;
             }
             if(m==LeftUp && leftHeld){leftHeld=false;return true;}
-            if(m==LeftDown || m==RightDown){CancelChord();return false;}
+            // Let a left-click on a window thumbnail commit/activate it instead of sending Escape.
+            if(m==LeftDown){CommitSwitch();chord=null;leftHeld=false;return false;}
+            if(m==RightDown){CommitSwitch();chord=null;leftHeld=false;return false;}
         }
         if (m != RightDown && chord == null) return false;
         if (pause.Checked || menu.Visible || !anywhere.Checked || GetForegroundWindow()!=target)
@@ -175,9 +192,9 @@ sealed partial class Flick
         if (m == RightDown)
         {
             if (ModifierKeys != Keys.None || (MouseButtons & ~MouseButtons.Right)!=0 ||
-                held != MouseButtons.None || !Inside(p)) return false;
+                held != MouseButtons.None || !Inside(p,true)) return false;
             if(toast.Visible && toast.Bounds.Contains(p))return false;
-            generation++;CancelSwitch();began=Environment.TickCount;radar.Clear();toast.Hide();
+            generation++;CancelSwitch();began=Environment.TickCount;radar.Clear();toast.Hide();modeCue.Hide();
             origin = p;
             gestures.Reset();
             chord = new Chord(options.WindowsFirst);
@@ -188,7 +205,7 @@ sealed partial class Flick
         {
             Chord finished = chord;
             chord = null;
-            bool cancel = leftHeld || !Inside(p) || ModifierKeys != Keys.None;
+            bool cancel = leftHeld || !Inside(p,true) || ModifierKeys != Keys.None;
             leftHeld = false;
             if(finished.Scrolled){
                 int token=generation;
@@ -212,13 +229,13 @@ sealed partial class Flick
             // The right press established ownership. A tab preview or popup
             // under the pointer must not terminate this hold. Focus is checked above.
             if (!wheel.Checked || ModifierKeys!=Keys.None) { CancelChord(); return false; }
-            Command c = chord.Scroll((short)(Marshal.ReadInt32(data,8)>>16));
-            QueueAction(c,false,chord.WindowMode);
+            int steps = chord.ScrollSteps((short)(Marshal.ReadInt32(data,8)>>16));
+            DispatchScrollSteps(steps,chord.WindowMode);
             return true;
         }
         if (m == LeftDown)
         {
-            if (!Inside(p) || ModifierKeys!=Keys.None) { CancelChord(); return false; }
+            if (!Inside(p,true) || ModifierKeys!=Keys.None) { CancelChord(); return false; }
             leftHeld = true;
             chord.Tap(Environment.TickCount,SystemInformation.DoubleClickTime);
         }

@@ -4,72 +4,63 @@ using System.Windows.Forms;
 using System.Xml.Serialization;
 using System.Collections.Generic;
 
+using System.Runtime.InteropServices;
+
 public enum Mode { Dynamic, Floating, Invisible }
 public sealed class Profile
 {
     public string App;
     public bool Browser;
     public static readonly string[] SystemActions={"Task view","Desktop","Screenshot","Volume up","Volume down","Mute","Left desktop","Right desktop","Prev window","Next window","Prev track","Next track","Play/pause","Pocket","Clipboard history"};
-    public static bool SystemAction(string key){return Array.IndexOf(SystemActions,key)>=0;}
-    public static bool IsBrowser(string app){
-        return Array.Exists("brave chrome msedge firefox opera opera_gx vivaldi chromium thorium librewolf waterfox floorp zen arc dia comet helium browser duckduckgo mullvad-browser palemoon basilisk seamonkey ungoogled-chromium wavebox".Split(' '),x=>String.Equals(x,app,StringComparison.OrdinalIgnoreCase));
+    static readonly HashSet<string> SystemActionSet=new HashSet<string>(SystemActions,StringComparer.Ordinal);
+    static readonly HashSet<string> BrowserSet=new HashSet<string>("brave chrome msedge firefox opera opera_gx vivaldi chromium thorium librewolf waterfox floorp zen arc dia comet helium browser duckduckgo mullvad-browser palemoon basilisk seamonkey ungoogled-chromium wavebox".Split(' '),StringComparer.OrdinalIgnoreCase);
+    static readonly HashSet<string> EditorSet=new HashSet<string>(new[]{"Code","Code - Insiders","Cursor","Windsurf","VSCodium"},StringComparer.OrdinalIgnoreCase);
+    static readonly HashSet<string> SpecialKeySet=new HashSet<string>("TAB ENTER LEFT RIGHT UP DOWN PGUP PGDN HOME END DELETE INSERT ESC BACKSPACE".Split(' '),StringComparer.OrdinalIgnoreCase);
+    static readonly Dictionary<string,string> Titles=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase){
+        {"@shell","Desktop and taskbar"},{"Taskmgr","Task Manager"},{"SystemSettings","Windows Settings"},
+        {"@all","Other applications"},{"@browsers","Other browsers"},{"brave","Brave"},
+        {"chrome","Google Chrome"},{"msedge","Microsoft Edge"},{"firefox","Firefox"},
+        {"opera","Opera"},{"opera_gx","Opera GX"},{"vivaldi","Vivaldi"},{"zen","Zen"},{"arc","Arc"},
+        {"explorer","File Explorer"},{"Code","VS Code"},{"WindowsTerminal","Windows Terminal"},
+        {"WINWORD","Word"},{"EXCEL","Excel"},{"POWERPNT","PowerPoint"},{"notepad","Notepad"},
+        {"notepad++","Notepad++"},{"sublime_text","Sublime Text"},{"sublime_merge","Sublime Merge"},
+        {"devenv","Visual Studio"},{"idea64","IntelliJ IDEA"},{"webstorm64","WebStorm"},
+        {"pycharm64","PyCharm"},{"goland64","GoLand"},{"clion64","CLion"},{"phpstorm64","PhpStorm"},
+        {"rubymine64","RubyMine"},{"rustrover64","RustRover"},{"aqua64","Aqua"},{"datagrip64","DataGrip"},
+        {"rider64","Rider"},{"studio64","Android Studio"},{"wezterm-gui","WezTerm"},{"dbeaver","DBeaver"},
+        {"gitkraken","GitKraken"},{"GitHubDesktop","GitHub Desktop"},{"t3code","T3 Code"},
+        {"dopus","Directory Opus"},{"TOTALCMD64","Total Commander"},{"slack","Slack"}
+    };
+    static readonly Dictionary<string,string[]> DefaultMapCache=new Dictionary<string,string[]>(StringComparer.OrdinalIgnoreCase);
+    public static bool SystemAction(string key){return key!=null && SystemActionSet.Contains(key);}
+    public static bool IsBrowser(string app){return app!=null && BrowserSet.Contains(app);}
+    public static bool Editor(string app){return app!=null && EditorSet.Contains(app);}
+    public static bool SameMap(string[] a,string[] b){
+        if(ReferenceEquals(a,b))return true;
+        if(a==null || b==null || a.Length!=b.Length)return false;
+        for(int i=0;i<a.Length;i++)if(!String.Equals(a[i],b[i],StringComparison.Ordinal))return false;
+        return true;
     }
-    public static bool Editor(string app){
-        return Array.Exists(new[]{"Code","Code - Insiders","Cursor","Windsurf","VSCodium"},x=>String.Equals(app,x,StringComparison.OrdinalIgnoreCase));
+    static string[] DefaultMapFor(string key){
+        if(key==null)key="";
+        string[] cached;
+        lock(DefaultMapCache){
+            if(DefaultMapCache.TryGetValue(key,out cached))return cached;
+            cached=Defaults(key).Map;
+            DefaultMapCache[key]=cached;
+            return cached;
+        }
+    }
+    public bool IsDefaultMap(){
+        return SameMap(Map,DefaultMapFor(Browser?"@browsers":App));
     }
     public bool UsesBrowser {get{return Browser || App=="@browsers" || IsBrowser(App);}}
     public string Title {get{
         if(String.IsNullOrEmpty(App))return "";
-        switch(App){
-            case "@shell":return "Desktop and taskbar";
-            case "Taskmgr":return "Task Manager";
-            case "SystemSettings":return "Windows Settings";
-            case "@all":return "Other applications";
-            case "@browsers":return "Other browsers";
-            case "brave":return "Brave";
-            case "chrome":return "Google Chrome";
-            case "msedge":return "Microsoft Edge";
-            case "firefox":return "Firefox";
-            case "opera":return "Opera";
-            case "opera_gx":return "Opera GX";
-            case "vivaldi":return "Vivaldi";
-            case "zen":return "Zen";
-            case "arc":return "Arc";
-            case "explorer":return "File Explorer";
-            case "Code":return "VS Code";
-            case "WindowsTerminal":return "Windows Terminal";
-            case "WINWORD":return "Word";
-            case "EXCEL":return "Excel";
-            case "POWERPNT":return "PowerPoint";
-            case "notepad":return "Notepad";
-            case "notepad++":return "Notepad++";
-            case "sublime_text":return "Sublime Text";
-            case "sublime_merge":return "Sublime Merge";
-            case "devenv":return "Visual Studio";
-            case "idea64":return "IntelliJ IDEA";
-            case "webstorm64":return "WebStorm";
-            case "pycharm64":return "PyCharm";
-            case "goland64":return "GoLand";
-            case "clion64":return "CLion";
-            case "phpstorm64":return "PhpStorm";
-            case "rubymine64":return "RubyMine";
-            case "rustrover64":return "RustRover";
-            case "aqua64":return "Aqua";
-            case "datagrip64":return "DataGrip";
-            case "rider64":return "Rider";
-            case "studio64":return "Android Studio";
-            case "wezterm-gui":return "WezTerm";
-            case "dbeaver":return "DBeaver";
-            case "gitkraken":return "GitKraken";
-            case "GitHubDesktop":return "GitHub Desktop";
-            case "t3code":return "T3 Code";
-            case "dopus":return "Directory Opus";
-            case "TOTALCMD64":return "Total Commander";
-            case "slack":return "Slack";
-            default:
-                if(Char.IsLower(App[0]))return Char.ToUpperInvariant(App[0])+App.Substring(1);
-                return App;
-        }
+        string title;
+        if(Titles.TryGetValue(App,out title))return title;
+        if(Char.IsLower(App[0]))return Char.ToUpperInvariant(App[0])+App.Substring(1);
+        return App;
     }}
 
     public bool Enabled;
@@ -107,7 +98,8 @@ public sealed class Profile
                 case "Ctrl+T":return "New tab";case "Ctrl+O":return "Open";case "Ctrl+A":return "Select all";
             }
         }
-        if(SystemAction(Map[i]) || Map[i]!=Template().Map[i])return Map[i];
+        string[] defMap=DefaultMapFor(Browser?"@browsers":App);
+        if(SystemAction(Map[i]) || i>=defMap.Length || Map[i]!=defMap[i])return Map[i];
         if(i==10 && Editor(App)){
             if(Map[i]=="Ctrl+I")return "Agent panel";
             if(Map[i]=="Ctrl+Alt+I")return "Open chat";
@@ -178,7 +170,7 @@ public sealed class Profile
         int f;
         if(k.StartsWith("F") && Int32.TryParse(k.Substring(1),out f) && f>=1 && f<=16 && k=="F"+f)
             return prefix+"{"+k+"}";
-        if(prefix!="" && Array.IndexOf("TAB ENTER LEFT RIGHT UP DOWN PGUP PGDN HOME END DELETE INSERT ESC BACKSPACE".Split(' '),k)>=0)
+        if(prefix!="" && SpecialKeySet.Contains(k))
             return prefix+"{"+k+"}";
         throw new FormatException(value);
     }
@@ -195,19 +187,34 @@ public sealed class Settings
     public bool Trails=true, Preview=true, Undo=true, Close=true, Wheel=true, Anywhere=true;
     public int Edge=1, Offset=500;
     public int DragThreshold=56, CompassDelayMs=300;
-    public static string AppVersion {
-        get {
-            try {
-                string raw=Application.ProductVersion;
-                if(!String.IsNullOrEmpty(raw))return raw.Split('+')[0];
-            } catch(Exception) {}
-            return "1.9.1";
-        }
+    public static readonly string AppVersion=ReadAppVersion();
+    static string ReadAppVersion(){
+        try {
+            string raw=Application.ProductVersion;
+            if(!String.IsNullOrEmpty(raw))return raw.Split('+')[0];
+        } catch(Exception) {}
+        return "1.9.1";
+    }
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode)]
+    static extern int GetCurrentPackageFullName(ref int length, System.Text.StringBuilder fullName);
+    const int ErrorInsufficientBuffer=122;
+    public static readonly bool IsStoreBuild=DetectStoreBuild();
+    static bool DetectStoreBuild(){
+#if FLICK_STORE
+        return true;
+#else
+        try {
+            int length=0;
+            return GetCurrentPackageFullName(ref length,null)==ErrorInsufficientBuffer;
+        } catch(EntryPointNotFoundException) { return false; }
+        catch(Exception) { return false; }
+#endif
     }
     public static bool StartWithWindows(){
 #if FLICK_SMOKE
         return false;
 #else
+        if(IsStoreBuild)return false;
         try {
             using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",false))
                 return key!=null && key.GetValue("Flick")!=null;
@@ -216,6 +223,7 @@ public sealed class Settings
     }
     public static void SetStartWithWindows(bool enabled){
 #if !FLICK_SMOKE
+        if(IsStoreBuild)return;
         using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",true)){
             if(key==null)return;
             if(enabled)key.SetValue("Flick","\""+Application.ExecutablePath+"\"");
@@ -223,6 +231,14 @@ public sealed class Settings
         }
 #endif
     }
+    static readonly HashSet<string> BlockedSet=new HashSet<string>("flick flake keepass keepassxc bitwarden 1password lastpass nordpass dashlane protonpass credentialuibroker consent logonui lockapp mstsc msrdc windowssecurity securityhealthsystray winlogon gamebar cs2 valorant-win64-shipping fortniteclient-win64-shipping gta5 minecraft.windows".Split(' '),StringComparer.OrdinalIgnoreCase);
+    static readonly HashSet<string> BuiltInAppSet=BuildBuiltInAppSet();
+    static HashSet<string> BuildBuiltInAppSet(){
+        var set=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(var p in CreateProfiles())if(p!=null && !String.IsNullOrEmpty(p.App))set.Add(p.App);
+        return set;
+    }
+    public static bool IsBuiltIn(string app){return app!=null && BuiltInAppSet.Contains(app);}
     public Profile[] Profiles=CreateProfiles();
     static Profile[] CreateProfiles(){
         var defaults=new List<Profile>();
@@ -233,7 +249,7 @@ public sealed class Settings
         return defaults.ToArray();
     }
     public static bool Blocked(string app){
-        return String.IsNullOrEmpty(app) || Array.Exists("flick flake keepass keepassxc bitwarden 1password lastpass nordpass dashlane protonpass credentialuibroker consent logonui lockapp mstsc msrdc windowssecurity securityhealthsystray winlogon gamebar cs2 valorant-win64-shipping fortniteclient-win64-shipping gta5 minecraft.windows".Split(' '),x=>String.Equals(x,app,StringComparison.OrdinalIgnoreCase));
+        return String.IsNullOrEmpty(app) || BlockedSet.Contains(app);
     }
     public Profile Find(string app){
         return Array.Find(Profiles,p=>String.Equals(p.App,app,StringComparison.OrdinalIgnoreCase));

@@ -23,7 +23,7 @@ sealed class Guide : Form
         threshold = Math.Max(32, Math.Min(110, dragThreshold));
         Style.Dark(this);
         Text = "Flick — Quick start";
-        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        Icon = Style.AppIcon;
         AutoScaleMode = AutoScaleMode.None;
         ClientSize = new Size(660, 420);
         BackColor = Style.Paper;

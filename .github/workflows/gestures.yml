@@ -26,6 +26,12 @@ jobs:
         run: .\build.cmd
       - if: runner.os == 'Windows'
         run: |
+          $csc = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          $wpf = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\WPF"
+          & $csc /nologo /warnaserror /optimize+ /define:FLICK_STORE /target:winexe /win32icon:flick.ico /out:bin\Flick-Store.exe Flick.cs Anywhere.cs Gestures.cs WindowsKeys.cs Desktop.cs Pocket.cs Universal.cs Visuals.cs Glass.cs Controls.cs Profiles.cs Shortcuts.cs DevApps.cs WorkApps.cs SocialApps.cs "/lib:$wpf" /r:UIAutomationClient.dll,UIAutomationTypes.dll,WindowsBase.dll Discovery.cs InstalledApps.cs KeymapSync.cs Studio.cs Guide.cs
+          if ($LASTEXITCODE) {exit 1}
+      - if: runner.os == 'Windows'
+        run: |
           python package.py
           if ($LASTEXITCODE) {exit 1}
           python verify.py

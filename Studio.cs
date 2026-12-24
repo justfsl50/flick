@@ -23,6 +23,7 @@ sealed class Studio : Form
     readonly CheckBox closeBox = new CheckBox();
     readonly CheckBox wheelBox = new CheckBox();
     readonly CheckBox startupBox = new CheckBox();
+    readonly Label storeStartupNote = new Label();
     readonly Chip exportBtn = new Chip { Compact = true };
     readonly Chip importBtn = new Chip { Compact = true };
     readonly Chip scanBtn = new Chip { Compact = true };
@@ -82,7 +83,9 @@ sealed class Studio : Form
             r.Invalidate();
         }
         scrollOrder.Visible = plainScroll.Visible = tappedScroll.Visible = trail.Visible = page == 2;
-        previewBox.Visible = undoBox.Visible = closeBox.Visible = wheelBox.Visible = startupBox.Visible = updates.Visible = page == 2;
+        previewBox.Visible = undoBox.Visible = closeBox.Visible = wheelBox.Visible = page == 2;
+        startupBox.Visible = updates.Visible = page == 2 && !Settings.IsStoreBuild;
+        storeStartupNote.Visible = page == 2 && Settings.IsStoreBuild;
         exportBtn.Visible = importBtn.Visible = page == 2;
         enabled.Visible = reset.Visible = appPicker.Visible = scanBtn.Visible = page == 0;
         pad.Visible = page == 1;
@@ -200,9 +203,9 @@ sealed class Studio : Form
             var it = appPicker.Items[i] as PickerItem;
             if (it != null && it.Suggested != null) extra++;
         }
-        if (current != null && !current.App.StartsWith("@") &&
-            String.Join("|", current.Map) == String.Join("|", current.Template().Map)) {
+        if (current != null && !current.App.StartsWith("@") && current.IsDefaultMap()) {
             var synced = current.Snapshot();
+            KeymapSync.InvalidateCache();
             if (KeymapSync.ApplyForApp(synced)) LoadProfile(synced);
         }
         scanBtn.Text = extra > 0 ? "Found " + extra : "Scan apps";
@@ -230,12 +233,12 @@ sealed class Studio : Form
         syncingPicker = was;
     }
 
-    int CountBound(Profile p, int[] indices)
+    int CountBound(Profile p)
     {
         if (p == null) return 0;
         int count = 0;
-        for (int i = 0; i < indices.Length; i++) {
-            if (!String.IsNullOrWhiteSpace(p.Map[indices[i]])) count++;
+        for (int i = 1; i <= 10 && i < p.Map.Length; i++) {
+            if (!String.IsNullOrWhiteSpace(p.Map[i])) count++;
         }
         return count;
     }
@@ -273,7 +276,7 @@ sealed class Studio : Form
             using (var dot = new SolidBrush(enabled.Checked ? Style.Success : Style.Subtle))
                 g.FillEllipse(dot, card.X + 12, card.Y + 15, 7, 7);
             Style.Label(g, current.Title, new Rectangle(card.X + 25, card.Y + 7, card.Width - 34, 22), 12f, Style.Ink, true);
-            int totalBound = CountBound(current, new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 });
+            int totalBound = CountBound(current);
             string summary = enabled.Checked ? totalBound + " of 10 bindings active" : "Paused for this app";
             Style.Label(g, summary, new Rectangle(card.X + 12, card.Y + 32, card.Width - 20, 20), 11f, Style.Muted, false);
         }
@@ -284,7 +287,7 @@ sealed class Studio : Form
         Style.Label(g, title, new Rectangle(ContentX, 20, page == 0 ? 310 : ContentW, 38), 25f, Style.Ink, true);
 
         string source = "Built-in profile";
-        if (previous >= 0 && new Settings().Find(current.App) == null) source = "Custom app override";
+        if (previous >= 0 && !Settings.IsBuiltIn(current.App)) source = "Custom app override";
         else if (inherited != null && previous < 0 && !current.UsesBrowser)
             source = Array.TrueForAll(current.Map, String.IsNullOrEmpty) ? "No app commands detected" : "Auto-detected shortcuts";
         else if (current.App == "@shell") source = "Desktop, taskbar & system";
@@ -361,7 +364,7 @@ sealed class Studio : Form
         BackColor = Style.Paper;
         Font = Style.Font(13f, false);
         DoubleBuffered = true;
-        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        Icon = Style.AppIcon;
         AutoScaleMode = AutoScaleMode.None;
         ClientSize = new Size(840, 594);
         StartPosition = FormStartPosition.CenterScreen;
@@ -440,7 +443,7 @@ sealed class Studio : Form
             commands.DropDown.BackColor = Style.Surface;
             actions.Items.Add(commands);
             actions.Opening += delegate {
-                commands.DropDownItems.Clear();
+                while (commands.DropDownItems.Count > 0) commands.DropDownItems[0].Dispose();
                 commands.Visible = current.App != "@shell";
                 foreach (var pair in Shortcuts.For(current)) {
                     var preset = pair;
@@ -531,6 +534,11 @@ sealed class Studio : Form
         StyleCheck(startupBox, ContentX + 16, 498, 170, 20, "Start with Windows", Settings.StartWithWindows());
         StyleCheck(updates, ContentX + 190, 498, 230, 20, "Check GitHub for updates on launch", options.CheckUpdates);
         previewBox.BackColor = undoBox.BackColor = closeBox.BackColor = wheelBox.BackColor = startupBox.BackColor = updates.BackColor = Style.Surface;
+        storeStartupNote.ForeColor = Style.Subtle;
+        storeStartupNote.Font = Style.Font(11f, false);
+        storeStartupNote.TextAlign = ContentAlignment.MiddleLeft;
+        Place(storeStartupNote, ContentX + 16, 498, 390, 20, "Startup & updates are managed in Windows Settings and Microsoft Store.");
+        storeStartupNote.BackColor = Style.Surface;
 
         previewBox.CheckedChanged += delegate { options.Preview = previewBox.Checked; };
         undoBox.CheckedChanged += delegate { options.Undo = undoBox.Checked; };
@@ -575,12 +583,17 @@ sealed class Studio : Form
         };
         pad.MouseWheel += delegate(object sender, MouseEventArgs e) {
             if (demo != null) {
-                Report(demo.Scroll(e.Delta));
-                if (demo.WindowMode && highlight != Command.None) {
-                    message = "Switch windows";
+                Command step = demo.Scroll(e.Delta);
+                if (step != Command.None) {
+                    Report(step);
+                    if (demo.WindowMode) {
+                        message = "Switch windows";
+                        pad.Invalidate();
+                    }
+                } else {
+                    message = demo.WindowMode ? "Scroll more to switch windows" : "Scroll more to switch app items";
                     pad.Invalidate();
                 }
-                pad.Invalidate();
             }
         };
         pad.MouseUp += delegate(object sender, MouseEventArgs e) {
@@ -749,7 +762,7 @@ sealed class Studio : Form
     internal void ResetProfile()
     {
         string app = current.App;
-        if (previous >= 0 && new Settings().Find(app) == null) {
+        if (previous >= 0 && !Settings.IsBuiltIn(app)) {
             var list = new List<Profile>(options.Profiles);
             list.RemoveAt(previous);
             options.Profiles = list.ToArray();
@@ -769,7 +782,7 @@ sealed class Studio : Form
         if (current == null) return;
         current.Enabled = enabled.Checked;
         if (previous >= 0) { options.Profiles[previous] = current; return; }
-        if (current.Enabled == inherited.Enabled && String.Join("|", current.Map) == String.Join("|", inherited.Map)) return;
+        if (inherited != null && current.Enabled == inherited.Enabled && Profile.SameMap(current.Map, inherited.Map)) return;
         previous = options.Profiles.Length;
         Array.Resize(ref options.Profiles, previous + 1);
         options.Profiles[previous] = current;

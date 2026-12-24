@@ -92,27 +92,62 @@ static class Style
         }
     }
 
+    static readonly System.Collections.Generic.Dictionary<int, Font> FontCache = new System.Collections.Generic.Dictionary<int, Font>();
+    static readonly object FontGate = new object();
+    static Icon cachedAppIcon;
+    public static readonly StringFormat LeftFormat = new StringFormat {
+        Alignment = StringAlignment.Near,
+        LineAlignment = StringAlignment.Center,
+        Trimming = StringTrimming.EllipsisCharacter,
+        FormatFlags = StringFormatFlags.NoWrap
+    };
+    public static readonly StringFormat CenterFormat = new StringFormat {
+        Alignment = StringAlignment.Center,
+        LineAlignment = StringAlignment.Center,
+        Trimming = StringTrimming.EllipsisCharacter,
+        FormatFlags = StringFormatFlags.NoWrap
+    };
+
+    public static Icon AppIcon {
+        get {
+            if (cachedAppIcon == null) {
+                try { cachedAppIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); }
+                catch (Exception) { }
+            }
+            return cachedAppIcon;
+        }
+    }
+
     public static Font Font(float size, bool semibold)
     {
-        return new Font(semibold ? "Segoe UI Semibold" : "Segoe UI", size, FontStyle.Regular, GraphicsUnit.Pixel);
+        int key = ((int)Math.Round(size * 10f) << 2) | (semibold ? 1 : 0);
+        lock (FontGate) {
+            Font f;
+            if (!FontCache.TryGetValue(key, out f)) {
+                f = new Font(semibold ? "Segoe UI Semibold" : "Segoe UI", size, FontStyle.Regular, GraphicsUnit.Pixel);
+                FontCache[key] = f;
+            }
+            return f;
+        }
     }
 
     public static Font Mono(float size, bool bold)
     {
-        return new Font("Consolas", size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+        int key = ((int)Math.Round(size * 10f) << 2) | (bold ? 3 : 2);
+        lock (FontGate) {
+            Font f;
+            if (!FontCache.TryGetValue(key, out f)) {
+                f = new Font("Consolas", size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+                FontCache[key] = f;
+            }
+            return f;
+        }
     }
 
     public static void Label(Graphics g, string text, Rectangle r, float size, Color color, bool bold = false, bool centered = false)
     {
-        using (var f = Font(size, bold))
         using (var b = new SolidBrush(color))
-        using (var fmt = new StringFormat {
-            Alignment = centered ? StringAlignment.Center : StringAlignment.Near,
-            LineAlignment = StringAlignment.Center,
-            Trimming = StringTrimming.EllipsisCharacter,
-            FormatFlags = StringFormatFlags.NoWrap
-        })
-            g.DrawString(text, f, b, r, fmt);
+            g.DrawString(text, Font(size, bold), b, r, centered ? CenterFormat : LeftFormat);
     }
 
     public static void Fill(Graphics g, Rectangle rect, int d, Color color)
@@ -151,46 +186,46 @@ static class Style
         }
         bool isSystem = Profile.SystemAction(shortcut) || shortcut == "Duplicate URL";
         if (isSystem) {
-            using (var f = Font(11.5f, true)) {
-                int w = Math.Min(area.Width, (int)Math.Ceiling(g.MeasureString(shortcut, f).Width) + 16);
-                int h = 22;
-                int x = rightAlign ? area.Right - w : area.X;
-                int y = area.Y + (area.Height - h) / 2;
-                var pill = new Rectangle(x, y, w, h);
-                FillAndStroke(g, pill, 6, AccentTint, AccentBorder, 1f);
-                Label(g, shortcut, pill, 11.5f, Accent, true, true);
-            }
+            var f = Font(11.5f, true);
+            int w = Math.Min(area.Width, (int)Math.Ceiling(g.MeasureString(shortcut, f).Width) + 16);
+            int h = 22;
+            int x = rightAlign ? area.Right - w : area.X;
+            int y = area.Y + (area.Height - h) / 2;
+            var pill = new Rectangle(x, y, w, h);
+            FillAndStroke(g, pill, 6, AccentTint, AccentBorder, 1f);
+            using (var b = new SolidBrush(Accent))
+                g.DrawString(shortcut, f, b, pill, CenterFormat);
             return;
         }
         string[] parts = shortcut.Split('+');
-        using (var f = Mono(11f, true)) {
-            int gap = 4;
-            int total = 0;
-            int[] widths = new int[parts.Length];
+        var mf = Mono(11f, true);
+        int gap = 4;
+        int total = 0;
+        int[] widths = new int[parts.Length];
+        for (int i = 0; i < parts.Length; i++) {
+            string token = parts[i].Trim();
+            int tw = Math.Max(22, (int)Math.Ceiling(g.MeasureString(token, mf).Width) + 12);
+            widths[i] = tw;
+            total += tw;
+        }
+        total += gap * (parts.Length - 1);
+        int px = rightAlign ? Math.Max(area.X, area.Right - total) : area.X;
+        int ph = 22;
+        int py = area.Y + (area.Height - ph) / 2;
+        using (var brush = new SolidBrush(active ? Ink : Color.FromArgb(224, 224, 230))) {
             for (int i = 0; i < parts.Length; i++) {
-                string token = parts[i].Trim();
-                int tw = Math.Max(22, (int)Math.Ceiling(g.MeasureString(token, f).Width) + 12);
-                widths[i] = tw;
-                total += tw;
-            }
-            total += gap * (parts.Length - 1);
-            int x = rightAlign ? Math.Max(area.X, area.Right - total) : area.X;
-            int h = 22;
-            int y = area.Y + (area.Height - h) / 2;
-            for (int i = 0; i < parts.Length; i++) {
-                int w = Math.Min(widths[i], Math.Max(18, area.Right - x));
+                int w = Math.Min(widths[i], Math.Max(18, area.Right - px));
                 if (w <= 0) break;
-                var cap = new Rectangle(x, y, w, h);
-                // Subtle bottom bevel gives hardware keycap depth without clutter.
-                Fill(g, new Rectangle(x, y + 1, w, h), 5, Color.FromArgb(12, 12, 14));
+                var cap = new Rectangle(px, py, w, ph);
+                Fill(g, new Rectangle(px, py + 1, w, ph), 5, Color.FromArgb(12, 12, 14));
                 FillAndStroke(g, cap, 5, active ? Elevated : Surface, active ? AccentBorder : Edge, 1f);
-                using (var brush = new SolidBrush(active ? Ink : Color.FromArgb(224, 224, 230)))
-                using (var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
-                    g.DrawString(parts[i].Trim(), f, brush, cap, fmt);
-                x += w + gap;
+                g.DrawString(parts[i].Trim(), mf, brush, cap, CenterFormat);
+                px += w + gap;
             }
         }
     }
+
+    static readonly float[] DirectionAngles = { 0, 0, -45, 180, -90, 90, 0, 180, 45, -135, 135 };
 
     public static void DrawDirectionIcon(Graphics g, int commandId, int cx, int cy, float size, Color color, float strokeWidth = 1.65f)
     {
@@ -199,27 +234,20 @@ static class Style
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using (var p = new Pen(color, strokeWidth) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round }) {
             if (commandId == 6 || commandId == 7) {
-                // Scroll wheel icon with directional chevron.
                 float s = size * 0.85f;
                 var body = new Rectangle((int)(-s * 0.45f), (int)(-s * 0.65f), (int)(s * 0.9f), (int)(s * 1.3f));
                 using (var path = Art.Round(body, 6)) g.DrawPath(p, path);
                 float dy = commandId == 6 ? -s * 0.16f : s * 0.16f;
+                float wing = commandId == 6 ? s * 0.18f : -s * 0.18f;
                 g.DrawLine(p, 0, -s * 0.3f, 0, s * 0.05f);
-                g.DrawLines(p, new[] {
-                    new PointF(-s * 0.22f, dy + (commandId == 6 ? s * 0.18f : -s * 0.18f)),
-                    new PointF(0, dy),
-                    new PointF(s * 0.22f, dy + (commandId == 6 ? s * 0.18f : -s * 0.18f))
-                });
+                g.DrawLine(p, -s * 0.22f, dy + wing, 0, dy);
+                g.DrawLine(p, 0, dy, s * 0.22f, dy + wing);
             } else {
-                float[] angles = { 0, 0, -45, 180, -90, 90, 0, 180, 45, -135, 135 };
-                g.RotateTransform(angles[commandId]);
+                g.RotateTransform(DirectionAngles[commandId]);
                 float r = size * 0.56f;
                 g.DrawLine(p, 0, r, 0, -r);
-                g.DrawLines(p, new[] {
-                    new PointF(-r * 0.68f, -r * 0.24f),
-                    new PointF(0, -r),
-                    new PointF(r * 0.68f, -r * 0.24f)
-                });
+                g.DrawLine(p, -r * 0.68f, -r * 0.24f, 0, -r);
+                g.DrawLine(p, 0, -r, r * 0.68f, -r * 0.24f);
             }
         }
         g.Restore(state);

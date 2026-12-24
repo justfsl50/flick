@@ -42,7 +42,7 @@ static class InstalledApps
         "pycharm", "goland", "clion", "phpstorm", "rubymine", "rustrover", "rider", "datagrip",
         "android studio", "sublime", "notepad++", "neovide", "neovim", "emacs", "helix",
         "postman", "bruno", "insomnia", "dbeaver", "tableplus", "gitkraken", "github desktop",
-        "docker desktop", "mongodb", "pgadmin", "heidisql", "fork", "rider", "webstorm",
+        "docker desktop", "mongodb", "pgadmin", "heidisql", "fork",
         "code editor", "developer", "devtools", "workbench", "sourcegraph"
     };
 
@@ -160,10 +160,10 @@ static class InstalledApps
         if (String.IsNullOrWhiteSpace(processName) || Settings.Blocked(processName)) return true;
         string lowerProc = processName.ToLowerInvariant();
         string lowerName = (displayName ?? "").ToLowerInvariant();
+        if (lowerName.Contains("uninstall") || lowerName.Contains("redistributable") || lowerName.Contains("sdk ") || lowerName.Contains("runtime"))
+            return true;
         for (int i = 0; i < IgnoreNames.Length; i++) {
             if (lowerProc.IndexOf(IgnoreNames[i], StringComparison.Ordinal) >= 0) return true;
-            if (lowerName.Contains("uninstall") || lowerName.Contains("redistributable") || lowerName.Contains("sdk ") || lowerName.Contains("runtime"))
-                return true;
         }
         return false;
     }
@@ -197,7 +197,6 @@ static class InstalledApps
                 foreach (string name in root.GetSubKeyNames()) {
                     if (!name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
                     string proc = Path.GetFileNameWithoutExtension(name);
-                    string display = proc;
                     try {
                         using (var item = root.OpenSubKey(name, false)) {
                             if (item != null) {

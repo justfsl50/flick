@@ -62,28 +62,78 @@ static class KeymapSync
         { "toggleFullscreen", 10 }
     };
 
+    static readonly object CacheGate = new object();
+    static readonly Dictionary<string, string[]> CachedMaps = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+
+    static readonly Regex JsonObjRx = new Regex(@"\{[^{}]*\}", RegexOptions.Compiled);
+    static readonly Regex TermObjRx = new Regex(@"\{[^{}]*""keys""\s*:[^{}]*\}", RegexOptions.Compiled);
+    static readonly Regex CmdRx = new Regex(@"""command""\s*:\s*""([^""]+)""", RegexOptions.Compiled);
+    static readonly Regex ActionRx = new Regex(@"""action""\s*:\s*""([^""]+)""", RegexOptions.Compiled);
+    static readonly Regex KeyRx = new Regex(@"""key""\s*:\s*""([^""]+)""", RegexOptions.Compiled);
+    static readonly Regex KeysRx = new Regex(@"""keys""\s*:\s*""([^""]+)""", RegexOptions.Compiled);
+    static readonly Regex ZedPairRx = new Regex(@"""([^""]+)""\s*:\s*""([a-zA-Z_]+::[a-zA-Z0-9_]+)""", RegexOptions.Compiled);
+
+    public static void InvalidateCache()
+    {
+        lock (CacheGate) CachedMaps.Clear();
+    }
+
+    public static bool TryApplyCached(Profile profile)
+    {
+#if FLICK_SMOKE
+        return false;
+#else
+        if (profile == null || String.IsNullOrEmpty(profile.App)) return false;
+        string[] map;
+        lock (CacheGate) {
+            if (!CachedMaps.TryGetValue(profile.App, out map)) return false;
+        }
+        if (map == null || Profile.SameMap(profile.Map, map)) return false;
+        Array.Copy(map, profile.Map, Math.Min(map.Length, profile.Map.Length));
+        return true;
+#endif
+    }
+
+    public static bool HasCached(string app)
+    {
+        if (String.IsNullOrEmpty(app)) return false;
+        lock (CacheGate) return CachedMaps.ContainsKey(app);
+    }
+
+    public static bool Supports(string app)
+    {
+        if (String.IsNullOrEmpty(app)) return false;
+        return VsCodeProducts.ContainsKey(app) ||
+            String.Equals(app, "Zed", StringComparison.OrdinalIgnoreCase) ||
+            String.Equals(app, "WindowsTerminal", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static bool ApplyForApp(Profile profile)
     {
 #if FLICK_SMOKE
         return false;
 #else
         if (profile == null || String.IsNullOrEmpty(profile.App)) return false;
+        bool changed = false;
         try {
             string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             string product;
             if (VsCodeProducts.TryGetValue(profile.App, out product)) {
                 string path = Path.Combine(appData, product, "User", "keybindings.json");
-                if (File.Exists(path)) return ApplyVsCodeJson(profile, ReadLimited(path));
+                if (File.Exists(path)) changed = ApplyVsCodeJson(profile, ReadLimited(path));
             } else if (String.Equals(profile.App, "Zed", StringComparison.OrdinalIgnoreCase)) {
                 string path = Path.Combine(appData, "Zed", "keymap.json");
-                if (File.Exists(path)) return ApplyZedJson(profile, ReadLimited(path));
+                if (File.Exists(path)) changed = ApplyZedJson(profile, ReadLimited(path));
             } else if (String.Equals(profile.App, "WindowsTerminal", StringComparison.OrdinalIgnoreCase)) {
                 string path = FindWindowsTerminalSettings(localAppData);
-                if (path != null) return ApplyTerminalJson(profile, ReadLimited(path));
+                if (path != null) changed = ApplyTerminalJson(profile, ReadLimited(path));
             }
         } catch (Exception) { }
-        return false;
+        lock (CacheGate) {
+            CachedMaps[profile.App] = changed ? (string[])profile.Map.Clone() : null;
+        }
+        return changed;
 #endif
     }
 
@@ -214,10 +264,10 @@ static class KeymapSync
         if (p == null || String.IsNullOrEmpty(json)) return false;
         string clean = StripComments(json);
         bool changed = false;
-        foreach (Match obj in Regex.Matches(clean, @"\{[^{}]*\}")) {
+        foreach (Match obj in JsonObjRx.Matches(clean)) {
             string block = obj.Value;
-            Match cmd = Regex.Match(block, @"""command""\s*:\s*""([^""]+)""");
-            Match key = Regex.Match(block, @"""key""\s*:\s*""([^""]+)""");
+            Match cmd = CmdRx.Match(block);
+            Match key = KeyRx.Match(block);
             if (!cmd.Success || !key.Success) continue;
             string commandId = cmd.Groups[1].Value;
             if (commandId.StartsWith("-")) continue;
@@ -234,7 +284,7 @@ static class KeymapSync
         if (p == null || String.IsNullOrEmpty(json)) return false;
         string clean = StripComments(json);
         bool changed = false;
-        foreach (Match pair in Regex.Matches(clean, @"""([^""]+)""\s*:\s*""([a-zA-Z_]+::[a-zA-Z0-9_]+)""")) {
+        foreach (Match pair in ZedPairRx.Matches(clean)) {
             string action = pair.Groups[2].Value;
             int slot;
             if (!ZedActions.TryGetValue(action, out slot)) continue;
@@ -249,11 +299,11 @@ static class KeymapSync
         if (p == null || String.IsNullOrEmpty(json)) return false;
         string clean = StripComments(json);
         bool changed = false;
-        foreach (Match obj in Regex.Matches(clean, @"\{[^{}]*""keys""\s*:[^{}]*\}")) {
+        foreach (Match obj in TermObjRx.Matches(clean)) {
             string block = obj.Value;
-            Match cmd = Regex.Match(block, @"""command""\s*:\s*""([^""]+)""");
-            if (!cmd.Success) cmd = Regex.Match(block, @"""action""\s*:\s*""([^""]+)""");
-            Match key = Regex.Match(block, @"""keys""\s*:\s*""([^""]+)""");
+            Match cmd = CmdRx.Match(block);
+            if (!cmd.Success) cmd = ActionRx.Match(block);
+            Match key = KeysRx.Match(block);
             if (!cmd.Success || !key.Success) continue;
             int slot;
             if (!TerminalActions.TryGetValue(cmd.Groups[1].Value, out slot)) continue;
