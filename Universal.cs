@@ -98,7 +98,11 @@ sealed partial class Flick
     }
     bool switching;
     int lastSwitch;
+#if !FLICK_SMOKE
     bool safetyHooked;
+    void OnSessionSwitch(object sender, Microsoft.Win32.SessionSwitchEventArgs e) { CancelSwitch(); }
+    void OnPowerModeChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e) { CancelSwitch(); }
+#endif
     void HookSystemSafety()
     {
 #if !FLICK_SMOKE
@@ -117,8 +121,6 @@ sealed partial class Flick
         Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
 #endif
     }
-    void OnSessionSwitch(object sender, Microsoft.Win32.SessionSwitchEventArgs e) { CancelSwitch(); }
-    void OnPowerModeChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e) { CancelSwitch(); }
     // A consumed right-down is paired with right-up in Filter. Native polling
     // is unreliable for a press suppressed by the low-level mouse hook.
     internal static bool SwitchExpired(bool rightHold,int now,int previous){
