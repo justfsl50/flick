@@ -84,7 +84,7 @@ static class Glass
         var font = Style.Font(size, semibold);
         // Subtle optical shadow keeps translucent Liquid Glass labels legible over light & dark apps.
         var shadowBox = new RectangleF(bounds.X, bounds.Y + 0.9f, bounds.Width, bounds.Height);
-        using (var shadow = new SolidBrush(Color.FromArgb(Math.Min(160, color.A), 0, 0, 0)))
+        using (var shadow = new SolidBrush(Color.FromArgb(Math.Min(160, (int)color.A), 0, 0, 0)))
             g.DrawString(text, font, shadow, shadowBox, Style.CenterFormat);
         using (var brush = new SolidBrush(color))
             g.DrawString(text, font, brush, bounds, Style.CenterFormat);
@@ -94,7 +94,7 @@ static class Glass
     {
         var font = Style.Mono(size, true);
         var shadowBox = new RectangleF(bounds.X, bounds.Y + 0.8f, bounds.Width, bounds.Height);
-        using (var shadow = new SolidBrush(Color.FromArgb(Math.Min(150, color.A), 0, 0, 0)))
+        using (var shadow = new SolidBrush(Color.FromArgb(Math.Min(150, (int)color.A), 0, 0, 0)))
             g.DrawString(text, font, shadow, shadowBox, Style.CenterFormat);
         using (var brush = new SolidBrush(color))
             g.DrawString(text, font, brush, bounds, Style.CenterFormat);

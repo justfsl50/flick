@@ -68,9 +68,48 @@ try:
         "ARPHELPLINK",
         "WIXUI_EXITDIALOGOPTIONALCHECKBOX",
         "WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT",
-        "WixShellExecTarget",
     ):
         assert req in props, f"Missing property {req}"
+
+    def rows(sql, ncols):
+        view, row = c.c_uint(), c.c_uint()
+        check(msi.MsiDatabaseOpenViewW(db, sql, c.byref(view)), sql)
+        check(msi.MsiViewExecute(view, 0), sql)
+        out = []
+        try:
+            while True:
+                rc = msi.MsiViewFetch(view, c.byref(row))
+                if rc == 259:
+                    break
+                check(rc, sql)
+                vals = []
+                for idx in range(1, ncols + 1):
+                    sz = c.c_uint(512)
+                    buf = c.create_unicode_buffer(sz.value)
+                    check(msi.MsiRecordGetStringW(row, idx, buf, c.byref(sz)), sql)
+                    vals.append(buf.value)
+                out.append(tuple(vals))
+                msi.MsiCloseHandle(row)
+                row = c.c_uint()
+        finally:
+            if row.value:
+                msi.MsiCloseHandle(row)
+            if view.value:
+                msi.MsiCloseHandle(view)
+        return out
+
+    ca_rows = rows(
+        "SELECT `Action`, `Type`, `Source`, `Target` FROM `CustomAction` WHERE `Action`='LaunchFlick'", 4
+    )
+    assert ca_rows and ca_rows[0][2] == "FlickExe" and "--setup" in ca_rows[0][3], f"Unexpected LaunchFlick CA: {ca_rows}"
+
+    finish_events = rows(
+        "SELECT `Event`, `Argument`, `Condition`, `Ordering` FROM `ControlEvent` "
+        "WHERE `Dialog_`='ExitDialog' AND `Control_`='Finish' ORDER BY `Ordering`", 4
+    )
+    assert any(ev == "DoAction" and arg == "LaunchFlick" for ev, arg, _, _ in finish_events), (
+        f"LaunchFlick not wired to ExitDialog Finish: {finish_events}"
+    )
 
     lic_ctl = col(
         "SELECT `Control` FROM `Control` WHERE `Dialog_`='LicenseAgreementDlg' AND `Property`='LicenseAccepted'"
@@ -88,7 +127,7 @@ try:
 
     print(
         f"MSI UI verified: {len(dialogs)} dialogs, features={sorted(features)}, "
-        f"license={lic_ctl}, launch={launch_ctl}"
+        f"license={lic_ctl}, launch={launch_ctl}, ca={ca_rows[0]}, finish_events={finish_events}"
     )
 finally:
     if db.value:

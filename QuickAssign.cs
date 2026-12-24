@@ -23,7 +23,7 @@ sealed class QuickAssign : Form
     readonly float ui;
 
     static readonly Command[] Order = {
-        Command.Open, Command.Duplicate, Command.Forward, Command.FullScreen,
+        Command.Open, Command.Duplicate, Command.Forward, Command.Fullscreen,
         Command.Close, Command.History, Command.Back, Command.Restore,
         Command.Previous, Command.Next
     };
