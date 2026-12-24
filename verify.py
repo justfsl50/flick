@@ -22,8 +22,9 @@ try:
         cab=folder/'data.cab'
         cab.write_bytes(data.raw)
         subprocess.run(['expand.exe',str(cab),'-F:*',tmp],check=True)
-        for file,path in [('Flick.exe','bin/Flick.exe'),('Guide.md','Guide12.md'),('License.txt','LICENSE')]:
-            assert (folder/file).read_bytes()==(base/path).read_bytes(),file
+        for cab_id,name,path in [('FlickExe','Flick.exe','bin/Flick.exe'),('GuideMd','Guide.md','Guide12.md'),('LicenseTxt','License.txt','LICENSE')]:
+            extracted=folder/cab_id if (folder/cab_id).exists() else folder/name
+            assert extracted.read_bytes()==(base/path).read_bytes(),name
         print('All embedded files match.')
 finally:
     for h in (row,view,db):
