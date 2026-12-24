@@ -1,14 +1,12 @@
 # Flick. Your mouse can do more.
 
-Use the same mouse movements to create, close and navigate across desktop apps. Flick picks shortcuts for the focused window. No account or app picker.
-
-Hold the right mouse button and scroll to switch windows. Tap left before scrolling to move between tabs. Pause with right held and a small compass shows what you can do in the current app.
+Flick turns right-button mouse gestures into shortcuts for the app in focus. Use the same upward drag to open a browser tab, create a file in an editor, or start a chat in a supported desktop app. Flick needs no account.
 
 ## Download Flick
 
 | Platform | Download | What you get |
 | --- | --- | --- |
-| Windows 10 and 11 x64 | **[Installer](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.1-x64.msi)** or [portable ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.1-Windows.zip) | Windows 1.9 preview, unsigned |
+| Windows 10 and 11 x64 | **[Installer](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.1-x64.msi)** or [portable ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.1-Windows.zip) | Windows 1.9.1 preview, unsigned |
 | macOS | [Swift source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.1-macOS.zip) | Experimental command-line helper. [Build and run](ports/mac/README.md) |
 | Linux X11 | [Python source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.1-Linux-X11.zip) | Experimental wheel and side-button helper. [Setup](ports/linux/README.md) |
 
@@ -20,15 +18,26 @@ The Windows preview is unsigned. Keep Defender enabled. If Windows blocks the do
 
 ## Quick start on Windows
 
-1. Save your Pocket items and quit any older copy. Install the MSI or extract the ZIP and run Flick.exe.
-2. Try one upward drag in the practice window. It never sends a shortcut.
-3. Try a right-button drag up in your browser for a new tab, or in a supported editor for a new file. Return to the start before releasing to cancel.
+1. Save your Pocket items and quit any older Flick instance from its tray icon. Install the MSI or extract the portable ZIP and run `Flick.exe`.
+2. Open two disposable browser tabs. Start each gesture inside the page, away from the tab strip and address bar.
+
+| Gesture | Expected result |
+| --- | --- |
+| Right-click without moving | The browser opens its normal context menu |
+| Hold right for about half a second | Flick shows the compass in Dynamic mode |
+| Hold right, drag up, then release | The browser opens a new tab |
+| Hold right, drag down, then release | The browser closes the current tab |
+| Drag down, return to the starting point, then release right | The current tab stays open |
+| Hold right, tap left once, then scroll | Flick switches browser tabs |
+| Hold right and scroll, then release right | Windows switches to the selected window |
+
+The scroll gestures above use the default **Windows first** setting. To rehearse a drag, open **Practice** from Flick's tray settings. Practice leaves your tabs and windows alone.
 
 ![Learn how dragging up changes with the active app](docs/quick-start.png)
 
-## AI apps on Windows
+## AI app gestures in 1.9.1
 
-Hold the right button and drag toward the lower right to reach the assistant in Cursor, VS Code, Windsurf or Kiro. In the Antigravity app, drag up for a new conversation or lower left to find an existing one. In ChatGPT, Codex and Claude Desktop, tap left once while holding right and scroll through chats.
+Flick 1.9.1 adds Windows presets for Claude Desktop, Kiro, Antigravity and Antigravity IDE. Hold right and drag lower right to open the assistant in Cursor, VS Code, Windsurf or Kiro. In the Antigravity app, drag up to start a conversation or lower left to find one. In ChatGPT, Codex and Claude Desktop, hold right, tap left once and scroll through chats. Existing custom mappings keep their shortcuts.
 
 [AI shortcuts and keymap notes](docs/ai-apps.md) · [All Windows shortcuts](docs/shortcuts.md)
 
@@ -46,13 +55,13 @@ Desktop shortcuts assume the default keymap. A web app inside a browser uses bro
 
 ## Automatic gestures
 
-Flick uses the active app to pick shortcuts. Double-click the tray icon to see its actions. Click a row and press the shortcut to change it. In unfamiliar Windows apps, Flick looks for recognized menu commands and toolbar shortcuts. Up creates, Down closes supported tabs or editors and Left and Right navigate. Missing commands stay off. Hold right and scroll to switch windows. [How command discovery works](docs/discovery.md)
+Flick uses the active app to pick shortcuts. Double-click the tray icon to see its actions. Click a row and press the shortcut to change it. In unfamiliar Windows apps, Flick looks for recognized menu commands and toolbar shortcuts. Up creates, Down closes supported tabs or editors and Left and Right navigate. Missing commands stay off. [How command discovery works](docs/discovery.md)
 
 ![Automatic actions for File Explorer and the practice compass](docs/settings.png)
 
 ## Development
 
-Experimental source builds are available for [macOS](ports/mac/README.md) and [Linux X11](ports/linux/README.md). Both need native testing and have fewer features than Windows. Wayland requires desktop bindings for individual actions.
+Run `build.cmd` on Windows to build Flick and run the Windows suite. Run `dotnet run --project portable/checks` for the portable gesture checks and `python verify_downloads.py` to verify the release files.
 
 [Signing Windows releases](docs/signing.md) / [Build and test](docs/guide.md#build-and-test) / [Checksums](dist/SHA256SUMS.txt) / [Privacy](docs/guide.md#privacy-and-limits) / [MIT license](LICENSE)
 
