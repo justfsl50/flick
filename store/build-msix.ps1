@@ -57,17 +57,17 @@ try {
     Copy-Item "LICENSE" (Join-Path $Stage "LICENSE.txt")
 
     $Manifest = Get-Content -Raw "store\AppxManifest.xml"
-    $Manifest = $Manifest -replace 'Version="[^"]+"', "Version=`"$MsixVersion`""
+    $Manifest = $Manifest -creplace 'Version="\d+\.\d+\.\d+\.\d+"', "Version=`"$MsixVersion`""
     if ($IdentityName) {
-        $Manifest = $Manifest -replace 'Name="REPLACE-WITH-PARTNER-CENTER-PACKAGE-IDENTITY-NAME"', "Name=`"$IdentityName`""
+        $Manifest = $Manifest -creplace 'Name="REPLACE-WITH-PARTNER-CENTER-PACKAGE-IDENTITY-NAME"', "Name=`"$IdentityName`""
     }
     if ($Publisher) {
-        $Manifest = $Manifest -replace 'Publisher="CN=REPLACE-WITH-PARTNER-CENTER-PUBLISHER-GUID"', "Publisher=`"$Publisher`""
+        $Manifest = $Manifest -creplace 'Publisher="CN=REPLACE-WITH-PARTNER-CENTER-PUBLISHER-GUID"', "Publisher=`"$Publisher`""
     }
     if ($PublisherDisplayName) {
-        $Manifest = $Manifest -replace '<PublisherDisplayName>[^<]+</PublisherDisplayName>', "<PublisherDisplayName>$PublisherDisplayName</PublisherDisplayName>"
+        $Manifest = $Manifest -creplace '<PublisherDisplayName>[^<]+</PublisherDisplayName>', "<PublisherDisplayName>$PublisherDisplayName</PublisherDisplayName>"
     }
-    $Manifest | Set-Content -Encoding UTF8 (Join-Path $Stage "AppxManifest.xml")
+    [System.IO.File]::WriteAllText((Join-Path $Stage "AppxManifest.xml"), $Manifest, (New-Object System.Text.UTF8Encoding($false)))
 
     $SdkBin = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Directory -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
