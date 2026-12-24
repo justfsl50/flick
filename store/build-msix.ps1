@@ -50,7 +50,7 @@ try {
         /win32icon:flick.ico "/out:$StageExe" `
         Flick.cs Anywhere.cs Gestures.cs WindowsKeys.cs Desktop.cs Pocket.cs Universal.cs Visuals.cs Glass.cs Controls.cs Profiles.cs Shortcuts.cs DevApps.cs WorkApps.cs SocialApps.cs `
         "/lib:$Wpf" /r:UIAutomationClient.dll,UIAutomationTypes.dll,WindowsBase.dll `
-        Discovery.cs InstalledApps.cs KeymapSync.cs Studio.cs Guide.cs
+        Discovery.cs InstalledApps.cs KeymapSync.cs Studio.cs QuickAssign.cs Guide.cs
     if ($LASTEXITCODE -ne 0) { throw "Flick.exe Store build failed." }
 
     Copy-Item "store\Assets\*.png" (Join-Path $Stage "Assets") -Exclude "StoreListing-*.png"
