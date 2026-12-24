@@ -29,7 +29,7 @@ sealed partial class Flick
 
     bool CancelRequested()
     {
-        if((chord==null && !switching) || (GetAsyncKeyState((int)Keys.Escape) & 0x8001)==0)return false;
+        if((chord==null && !switching) || GetAsyncKeyState((int)Keys.Escape)>=0)return false;
         // Escape has already reached the OS. Release Alt without sending a
         // second Escape to the app underneath the task switcher.
         CommitSwitch();
