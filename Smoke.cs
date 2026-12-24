@@ -231,7 +231,123 @@ class Smoke {
     if(!System.Linq.Enumerable.Any(System.Linq.Enumerable.OfType<Button>(pocket.Controls),x=>x.Text=="Item 3"))throw new Exception("Append failed");
     if(System.Linq.Enumerable.Any(System.Linq.Enumerable.OfType<Button>(pocket.Controls),x=>x.Text=="Item 4"))throw new Exception("Lost clip");
     if(!Array.Exists(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Cast<Control>(pocket.Controls)),x=>x.Text=="Flick sample"))throw new Exception("Pocket");
+    // FileDrop, real Bitmap copy, and invalid inputs.
+    var fileObj=new DataObject();fileObj.SetData(DataFormats.FileDrop,new[]{System.IO.Path.GetTempPath()+"demo.txt"});
+    pocket.Store(0,fileObj);
+    if(!System.Linq.Enumerable.Any(System.Linq.Enumerable.OfType<Button>(pocket.Controls),x=>x.Text=="demo.txt"))throw new Exception("Pocket FileDrop failed");
+    using(var bmpClip=new System.Drawing.Bitmap(32,32)){
+        var imgObj=new DataObject();imgObj.SetImage(bmpClip);
+        pocket.Store(1,imgObj);
+    }
+    pocket.Store(2,null);
+    var emptyObj=new DataObject();emptyObj.SetText("");
+    pocket.Store(2,emptyObj);
+    if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1"){
+        pocket.StartPosition=FormStartPosition.Manual;pocket.Location=new System.Drawing.Point(-30000,-30000);pocket.ShowInTaskbar=false;
+        pocket.Show();Application.DoEvents();
+        using(var pImg=new System.Drawing.Bitmap(pocket.Width,pocket.Height)){
+            pocket.DrawToBitmap(pImg,new System.Drawing.Rectangle(System.Drawing.Point.Empty,pImg.Size));
+            pImg.Save("bin/Pocket.png");
+        }
+    }
  }
+ Console.WriteLine("Pocket text, FileDrop, image and validation checks passed");
+ // Settings XML SaveTo/LoadFrom roundtrip and out-of-range clamping.
+ {
+    string tmpXml=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"flick-smoke-"+Guid.NewGuid().ToString("N")+".xml");
+    try{
+        var saved=new Settings{WindowsFirst=false,Trails=false,Preview=false,Undo=false,DragThreshold=76,CompassDelayMs=120};
+        saved.Find("brave").Map[1]="Ctrl+P";
+        saved.SaveTo(tmpXml);
+        var loaded=Settings.LoadFrom(tmpXml);
+        if(loaded.WindowsFirst || loaded.Trails || loaded.Preview || loaded.Undo ||
+           loaded.DragThreshold!=76 || loaded.CompassDelayMs!=120 || loaded.Find("brave").Map[1]!="Ctrl+P")
+            throw new Exception("Settings XML roundtrip mismatch");
+        string clampedXml=System.IO.File.ReadAllText(tmpXml).Replace("<DragThreshold>76</DragThreshold>","<DragThreshold>5</DragThreshold>").Replace("<CompassDelayMs>120</CompassDelayMs>","<CompassDelayMs>9999</CompassDelayMs>");
+        System.IO.File.WriteAllText(tmpXml,clampedXml);
+        var clamped=Settings.LoadFrom(tmpXml);
+        if(clamped.DragThreshold!=32 || clamped.CompassDelayMs!=1000)throw new Exception("Settings clamping failed");
+    }finally{if(System.IO.File.Exists(tmpXml))System.IO.File.Delete(tmpXml);}
+    Console.WriteLine("Settings XML roundtrip and clamping passed");
+ }
+ // KeymapSync JSONC parsing, safety rules, and InstalledApps categorization.
+ {
+    if(KeymapSync.NormalizeChord("ctrl+shift+p")!="Ctrl+Shift+P" ||
+       KeymapSync.NormalizeChord("control+pgdn")!="Ctrl+PageDown" ||
+       KeymapSync.NormalizeChord("alt+left")!="Alt+Left" ||
+       KeymapSync.NormalizeChord("ctrl+\\")!="Ctrl+\\" ||
+       KeymapSync.NormalizeChord("ctrl+k ctrl+s")!=null ||
+       KeymapSync.NormalizeChord("cmd+t")!=null ||
+       KeymapSync.NormalizeChord("a")!=null)
+        throw new Exception("KeymapSync.NormalizeChord failed");
+    if(!KeymapSync.Supports("Code") || !KeymapSync.Supports("Cursor") || !KeymapSync.Supports("Zed") ||
+       !KeymapSync.Supports("WindowsTerminal") || KeymapSync.Supports("chrome"))
+        throw new Exception("KeymapSync.Supports mismatch");
+    var vsc=Profile.Defaults("Code");
+    string vscJson="[\n// comment with \"http://example.com\"\n/* block */\n"
+        +"{ \"key\": \"ctrl+shift+j\", \"command\": \"workbench.action.files.newUntitledFile\" },\n"
+        +"{ \"key\": \"ctrl+k\", \"command\": \"-workbench.action.showCommands\" },\n"
+        +"{ \"key\": \"ctrl+q\", \"command\": \"workbench.action.closeActiveEditor\" },\n"
+        +"{ \"key\": \"ctrl+enter\", \"command\": \"workbench.action.quickOpen\" },\n"
+        +"{ \"key\": \"ctrl+alt+p\", \"command\": \"workbench.action.showCommands\" }\n]";
+    if(!KeymapSync.ApplyVsCodeJson(vsc,vscJson) || vsc.Map[1]!="Ctrl+Shift+J" ||
+       vsc.Map[3]!="Ctrl+W" || vsc.Map[8]!="Ctrl+Alt+P" || vsc.Map[9]!="Ctrl+P")
+        throw new Exception("KeymapSync.ApplyVsCodeJson failed");
+    var zed=Profile.Defaults("Zed");
+    string zedJson="[{\"bindings\": {\"ctrl-shift-u\": \"workspace::NewFile\", \"ctrl-alt-right\": \"pane::ActivateNextItem\", \"ctrl-q\": \"pane::CloseActiveItem\"}}]";
+    if(!KeymapSync.ApplyZedJson(zed,zedJson) || zed.Map[1]!="Ctrl+Shift+U" || zed.Map[7]!="Ctrl+Alt+Right" || zed.Map[3]!="Ctrl+W")
+        throw new Exception("KeymapSync.ApplyZedJson failed");
+    var wt=Profile.Defaults("WindowsTerminal");
+    string wtJson="{\"actions\": [{\"action\": \"newTab\", \"keys\": \"ctrl+shift+y\"}, {\"command\": \"find\", \"keys\": \"ctrl+shift+g\"}, {\"command\": \"prevTab\", \"keys\": \"ctrl+enter\"}]}";
+    if(!KeymapSync.ApplyTerminalJson(wt,wtJson) || wt.Map[1]!="Ctrl+Shift+Y" || wt.Map[9]!="Ctrl+Shift+G" || wt.Map[6]!="Ctrl+Shift+Tab")
+        throw new Exception("KeymapSync.ApplyTerminalJson failed");
+    KeymapSync.InvalidateCache();
+    if(KeymapSync.HasCached("Code"))throw new Exception("KeymapSync.InvalidateCache failed");
+    if(InstalledApps.Categorize("dia","Dia")!="Browser" ||
+       InstalledApps.Categorize("Claude","Claude")!="AI / Agent" ||
+       InstalledApps.Categorize("wezterm-gui","WezTerm")!="Terminal" ||
+       InstalledApps.Categorize("Cursor","Cursor")!="IDE / Code" ||
+       InstalledApps.Categorize("VideoEditor","Video Editor")=="IDE / Code" ||
+       InstalledApps.Categorize("MyRandomApp","My Random App")!="Installed")
+        throw new Exception("InstalledApps.Categorize failed");
+    var aiSeed=InstalledApps.SuggestTemplate("UnknownAI","Unknown AI Chat");
+    if(aiSeed.Map[3]!="" || Array.Exists(aiSeed.Map,k=>k.EndsWith("Enter",StringComparison.OrdinalIgnoreCase)) || aiSeed.Label(Command.Open)!="New chat")
+        throw new Exception("InstalledApps.SuggestTemplate AI failed");
+    var unkSeed=InstalledApps.SuggestTemplate("MyRandomApp","My Random App");
+    if(unkSeed.Map[1]!="" || unkSeed.Map[3]!="")throw new Exception("InstalledApps.SuggestTemplate unknown failed");
+    if(!Settings.IsBuiltIn("brave") || !Settings.IsBuiltIn("Code") || !Settings.IsBuiltIn("t3code") || Settings.IsBuiltIn("CustomUnknownApp123"))
+        throw new Exception("Settings.IsBuiltIn failed");
+    if(!Profile.SameMap(Profile.Defaults("brave").Map,Profile.Defaults("brave").Map) || Profile.SameMap(Profile.Defaults("brave").Map,Profile.Defaults("Code").Map))
+        throw new Exception("Profile.SameMap failed");
+    if(!Profile.Defaults("brave").IsDefaultMap())throw new Exception("Profile.IsDefaultMap failed");
+    Console.WriteLine("KeymapSync, InstalledApps and Profile helper checks passed");
+ }
+ // Store build policy assertions (active when compiled with /define:FLICK_STORE).
+#if FLICK_STORE
+ {
+    if(!Settings.IsStoreBuild)throw new Exception("FLICK_STORE must set Settings.IsStoreBuild");
+    if(Settings.StartWithWindows())throw new Exception("Store build must not report StartWithWindows");
+    Settings.SetStartWithWindows(true);
+    if(Settings.StartWithWindows())throw new Exception("Store build must not write HKCU Run");
+    using(var sf=(Form)Activator.CreateInstance(typeof(Flick),true)){
+        var trayObj=(NotifyIcon)typeof(Flick).GetField("tray",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(sf);
+        foreach(ToolStripItem item in trayObj.ContextMenuStrip.Items)
+            if(item.Text!=null && item.Text.IndexOf("update",StringComparison.OrdinalIgnoreCase)>=0)
+                throw new Exception("Store build tray menu must hide update check");
+    }
+    using(var st=new Studio(new Settings())){
+        st.StartPosition=FormStartPosition.Manual;st.Location=new System.Drawing.Point(-30000,-30000);st.ShowInTaskbar=false;st.Show();st.Page(2);Application.DoEvents();
+        bool sawNote=false;
+        foreach(Control c in st.Controls){
+            if(c is CheckBox && (c.Text.StartsWith("Check GitHub") || c.Text.StartsWith("Start with Windows")) && c.Visible)
+                throw new Exception("Store build Studio must hide "+c.Text);
+            if(c is Label && c.Text.StartsWith("Startup & updates are managed") && c.Visible)sawNote=true;
+        }
+        if(!sawNote)throw new Exception("Store build Studio must show Store startup note");
+    }
+    Console.WriteLine("FLICK_STORE policy compliance checks passed");
+ }
+#endif
  using(var radar=new Radar()){
  radar.Bounds=new System.Drawing.Rectangle(-30000,-30000,280,280);
  radar.Profile=Profile.Defaults("brave");radar.Center=new System.Drawing.Point(140,140);radar.Zoom=1;
@@ -258,6 +374,13 @@ class Smoke {
  }
  }
  if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1")sheet.Save("bin/Compass.png");
+ }
+ // Multi-DPI Glass.Draw sanity checks (1.0x, 1.25x, 1.5x, 2.0x).
+ foreach(float z in new[]{1f,1.25f,1.5f,2f})
+ using(var dpiBmp=new System.Drawing.Bitmap((int)(220*z),(int)(220*z)))
+ using(var g=System.Drawing.Graphics.FromImage(dpiBmp)){
+     Glass.Draw(g,new System.Drawing.Point(dpiBmp.Width/2,dpiBmp.Height/2),z,Profile.Defaults("t3code"),Command.Open,false);
+     Glass.Draw(g,new System.Drawing.Point(dpiBmp.Width/2,dpiBmp.Height/2),z,Profile.Defaults("brave"),Command.None,true);
  }
  Console.WriteLine("Tray and form lifecycle OK");
  }
@@ -321,24 +444,78 @@ sealed partial class Flick {
                 tapDrift.Move(90, 0, 56);
                 if (tapDrift.ScrollSteps(-120) != -1 || tapDrift.WindowMode)
                     throw new Exception("Drift after left-tap broke tab scroll");
-                // Horizontal wheel must be swallowed rather than cancelling an active chord.
+                // Horizontal wheel must be swallowed rather than cancelling an active chord or switcher.
                 test.chord = new Chord(true);
                 if (!test.HandleMouse(HorizontalWheel, data) || test.chord == null)
                     throw new Exception("HorizontalWheel cancelled active chord");
                 test.chord = null;
-                // All non-browser tab/chat scroll shortcuts must route cleanly via TrySendChord.
-                foreach (var app in new[] { "Code", "explorer", "Claude", "slack", "idea64", "t3code" }) {
-                    var prof = Profile.Defaults(app);
-                    if (!TrySendChord(prof.Map[6]) || !TrySendChord(prof.Map[7]))
-                        throw new Exception("TrySendChord failed for " + app);
+                test.switching = true;
+                test.chord = new Chord(true);
+                if (!test.HandleMouse(HorizontalWheel, data) || !test.switching)
+                    throw new Exception("HorizontalWheel cancelled active switcher");
+                // Left-click during Alt+Tab must commit and pass through to select the window.
+                if (test.HandleMouse(LeftDown, data) || test.switching || test.chord != null)
+                    throw new Exception("LeftDown during switching did not commit cleanly");
+                // MiddleDown during commit-pending (switching && chord == null) must commit, not cancel.
+                test.switching = true;
+                test.chord = null;
+                if (test.HandleMouse(MiddleDown, data) || test.switching)
+                    throw new Exception("MiddleDown during commit-pending failed");
+                // RightUp during switching clears chord and commits via BeginInvoke.
+                test.switching = true;
+                test.chord = new Chord(true);
+                if (!test.HandleMouse(RightUp, data) || test.chord != null)
+                    throw new Exception("RightUp during switching did not clear chord");
+                Application.DoEvents();
+                if (test.switching)
+                    throw new Exception("RightUp during switching did not commit");
+                // Disabling wheel mid-switch must cancel cleanly.
+                test.switching = true;
+                test.chord = new Chord(true);
+                test.wheel.Checked = false;
+                if (test.HandleMouse(Wheel, data) || test.switching)
+                    throw new Exception("Wheel disabled during switching did not cancel");
+                test.wheel.Checked = true;
+                // Invalid shortcuts rejected cleanly by TrySendChord.
+                if (TrySendChord("") || TrySendChord("NotAKey") || TrySendChord("Ctrl+"))
+                    throw new Exception("TrySendChord accepted invalid input");
+                // Validate EVERY built-in profile's scroll chords (slots 6 and 7).
+                int checkedScrolls = 0;
+                foreach (var prof in new Settings().Profiles) {
+                    foreach (int slot in new[] { 6, 7 }) {
+                        string k = prof.Map[slot];
+                        if (String.IsNullOrEmpty(k) || Profile.SystemAction(k)) continue;
+                        if (!TrySendChord(k))
+                            throw new Exception("TrySendChord failed for " + prof.App + " slot " + slot + " (" + k + ")");
+                        checkedScrolls++;
+                    }
                 }
+                Console.WriteLine(checkedScrolls + " preset scroll chords validated via TrySendChord");
             }finally{Marshal.FreeHGlobal(data);}
         }
+        using (var prev = new Preview()) {
+            var area = new System.Drawing.Rectangle(0, 0, 1280, 720);
+            prev.RefreshTab(GetForegroundWindow(), area, 1.25f, false);
+            if (!prev.Visible) throw new Exception("Preview non-browser pill failed to show");
+            prev.RefreshTab(GetForegroundWindow(), new System.Drawing.Rectangle(20, 20, 1000, 600), 1.5f, false);
+            prev.Clear();
+            if (prev.Visible) throw new Exception("Preview failed to clear");
+        }
         using (var cue = new ModeCue()) {
-            cue.ShowCue(new System.Drawing.Point(200, 200), new System.Drawing.Rectangle(0, 0, 800, 600), 1f, "Tabs", "Next tab", false);
-            if (!cue.Visible) throw new Exception("ModeCue failed to show");
+            var area = new System.Drawing.Rectangle(0, 0, 800, 600);
+            cue.ShowCue(new System.Drawing.Point(0, 0), area, 1f, "Windows", "Scroll to switch", false);
+            if (!cue.Visible || cue.Left < area.Left || cue.Top < area.Top) throw new Exception("ModeCue edge clamp failed");
+            cue.ShowCue(new System.Drawing.Point(799, 599), area, 1.25f, "No scroll binding", "Notepad", true);
+            if (cue.Right > area.Right || cue.Bottom > area.Bottom) throw new Exception("ModeCue bottom-right clamp failed");
+            cue.ShowCue(new System.Drawing.Point(200, 200), area, 1f, "Tabs", "Next tab", false);
+            if (Environment.GetEnvironmentVariable("FLICK_TEST_RENDER") == "1") {
+                using (var cImg = new System.Drawing.Bitmap(cue.Width, cue.Height)) {
+                    cue.DrawToBitmap(cImg, new System.Drawing.Rectangle(System.Drawing.Point.Empty, cImg.Size));
+                    cImg.Save("bin/ModeCue.png");
+                }
+            }
             cue.Hide();
         }
-        Console.WriteLine("200 tab wheel events, multi-notch, HorizontalWheel, non-browser chords and ModeCue passed");
+        Console.WriteLine("200 tab wheel events, multi-notch, Alt+Tab safety, Preview, all preset chords and ModeCue passed");
     }
 }

@@ -25,11 +25,40 @@ jobs:
       - if: runner.os == 'Windows'
         run: .\build.cmd
       - if: runner.os == 'Windows'
+        env:
+          FLICK_TEST_RENDER: '1'
+        run: bin\Smoke.exe
+      - if: runner.os == 'Windows'
         run: |
           $csc = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           $wpf = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\WPF"
           & $csc /nologo /warnaserror /optimize+ /define:FLICK_STORE /target:winexe /win32icon:flick.ico /out:bin\Flick-Store.exe Flick.cs Anywhere.cs Gestures.cs WindowsKeys.cs Desktop.cs Pocket.cs Universal.cs Visuals.cs Glass.cs Controls.cs Profiles.cs Shortcuts.cs DevApps.cs WorkApps.cs SocialApps.cs "/lib:$wpf" /r:UIAutomationClient.dll,UIAutomationTypes.dll,WindowsBase.dll Discovery.cs InstalledApps.cs KeymapSync.cs Studio.cs Guide.cs
           if ($LASTEXITCODE) {exit 1}
+          & $csc /nologo /warnaserror /define:FLICK_SMOKE /define:FLICK_STORE /main:Smoke /win32icon:flick.ico /out:bin\Smoke-Store.exe Flick.cs Anywhere.cs Gestures.cs WindowsKeys.cs Desktop.cs Pocket.cs Universal.cs Visuals.cs Glass.cs Controls.cs Profiles.cs Shortcuts.cs DevApps.cs WorkApps.cs SocialApps.cs "/lib:$wpf" /r:UIAutomationClient.dll,UIAutomationTypes.dll,WindowsBase.dll Discovery.cs InstalledApps.cs KeymapSync.cs Studio.cs Guide.cs AppChecks.cs SafetyChecks.cs Smoke.cs
+          if ($LASTEXITCODE) {exit 1}
+          bin\Smoke-Store.exe
+          if ($LASTEXITCODE) {exit 1}
+      - if: runner.os == 'Windows'
+        run: |
+          foreach ($ps in @("store\build-msix.ps1", "sign-release.ps1")) {
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $ps), [ref]$null, [ref]$errors)
+            if ($errors.Count -gt 0) { throw "PowerShell syntax error in $ps : $errors" }
+          }
+          powershell -ExecutionPolicy Bypass -File .\store\build-msix.ps1 `
+            -IdentityName "FlickTest.FlickPreview" `
+            -Publisher "CN=00000000-0000-0000-0000-000000000000" `
+            -PublisherDisplayName "Flick Test"
+          if ($LASTEXITCODE) {exit 1}
+          python -c "import glob, zipfile, xml.etree.ElementTree as ET; p=glob.glob('bin/store/*.msix')[0]; z=zipfile.ZipFile(p); names=z.namelist(); assert 'Flick.exe' in names and 'AppxManifest.xml' in names and 'Assets/StoreLogo.png' in names, names; ET.fromstring(z.read('AppxManifest.xml')); print('MSIX verified:', p, len(names), 'entries')"
+          if ($LASTEXITCODE) {exit 1}
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-render
+          path: |
+            bin/*.png
+            bin/shortcuts.md
       - if: runner.os == 'Windows'
         run: |
           python package.py
