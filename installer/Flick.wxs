@@ -69,6 +69,7 @@
         <File Id="FlickExe" Name="Flick.exe" Source="..\bin\Flick.exe" />
         <RegistryValue Root="HKCU" Key="Software\Flick" Name="InstalledVersion" Type="string" Value="$(var.Version)" KeyPath="yes" />
         <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+        <RemoveFolder Id="RemoveUserProgramsFolder" Directory="UserProgramsFolder" On="uninstall" />
       </Component>
       <Component Id="FlickGuide" Guid="E1B8E231-98E0-4DA3-B8CE-6D93D65AC412">
         <File Id="GuideMd" Name="Guide.md" Source="..\Guide12.md" />
@@ -86,7 +87,7 @@
           Id="StartFlickShortcut"
           Name="Flick"
           Description="Flick mouse gestures"
-          Target="[#FlickExe]"
+          Target="[INSTALLFOLDER]Flick.exe"
           WorkingDirectory="INSTALLFOLDER"
           Icon="FlickIcon" />
         <RegistryValue Root="HKCU" Key="Software\Flick" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
@@ -99,7 +100,7 @@
           Id="DesktopFlickShortcut"
           Name="Flick"
           Description="Flick mouse gestures"
-          Target="[#FlickExe]"
+          Target="[INSTALLFOLDER]Flick.exe"
           WorkingDirectory="INSTALLFOLDER"
           Icon="FlickIcon" />
         <RegistryValue Root="HKCU" Key="Software\Flick" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
