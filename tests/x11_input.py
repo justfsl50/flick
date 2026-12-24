@@ -33,6 +33,9 @@ def button(app, number, wanted, mods=0):
     while time.monotonic() < until:
         while d.pending_events():
             event = d.next_event()
+            if event.type not in (X.ButtonPress, X.KeyPress, X.ButtonRelease, X.KeyRelease):
+                seen.append((event.type, None, None))
+                continue
             seen.append((event.type, event.detail, event.state))
             if wanted == "native":
                 if event.type == X.ButtonPress and event.detail == number:

@@ -12,14 +12,64 @@ public sealed class Profile
     public static readonly string[] SystemActions={"Task view","Desktop","Screenshot","Volume up","Volume down","Mute","Left desktop","Right desktop","Prev window","Next window","Prev track","Next track","Play/pause","Pocket","Clipboard history"};
     public static bool SystemAction(string key){return Array.IndexOf(SystemActions,key)>=0;}
     public static bool IsBrowser(string app){
-        return Array.Exists("brave chrome msedge firefox opera opera_gx vivaldi chromium thorium librewolf waterfox floorp zen arc browser duckduckgo mullvad-browser palemoon basilisk seamonkey ungoogled-chromium wavebox".Split(' '),x=>String.Equals(x,app,StringComparison.OrdinalIgnoreCase));
+        return Array.Exists("brave chrome msedge firefox opera opera_gx vivaldi chromium thorium librewolf waterfox floorp zen arc dia comet helium browser duckduckgo mullvad-browser palemoon basilisk seamonkey ungoogled-chromium wavebox".Split(' '),x=>String.Equals(x,app,StringComparison.OrdinalIgnoreCase));
     }
     public static bool Editor(string app){
         return Array.Exists(new[]{"Code","Code - Insiders","Cursor","Windsurf","VSCodium"},x=>String.Equals(app,x,StringComparison.OrdinalIgnoreCase));
     }
     public bool UsesBrowser {get{return Browser || App=="@browsers" || IsBrowser(App);}}
     public string Title {get{
-        switch(App){case "@shell":return "Desktop and taskbar";case "Taskmgr":return "Task Manager";case "SystemSettings":return "Windows Settings";case "@all":return "Other applications";case "@browsers":return "Other browsers";case "brave":return "Brave";case "explorer":return "File Explorer";case "Code":return "VS Code";default:return App;}
+        if(String.IsNullOrEmpty(App))return "";
+        switch(App){
+            case "@shell":return "Desktop and taskbar";
+            case "Taskmgr":return "Task Manager";
+            case "SystemSettings":return "Windows Settings";
+            case "@all":return "Other applications";
+            case "@browsers":return "Other browsers";
+            case "brave":return "Brave";
+            case "chrome":return "Google Chrome";
+            case "msedge":return "Microsoft Edge";
+            case "firefox":return "Firefox";
+            case "opera":return "Opera";
+            case "opera_gx":return "Opera GX";
+            case "vivaldi":return "Vivaldi";
+            case "zen":return "Zen";
+            case "arc":return "Arc";
+            case "explorer":return "File Explorer";
+            case "Code":return "VS Code";
+            case "WindowsTerminal":return "Windows Terminal";
+            case "WINWORD":return "Word";
+            case "EXCEL":return "Excel";
+            case "POWERPNT":return "PowerPoint";
+            case "notepad":return "Notepad";
+            case "notepad++":return "Notepad++";
+            case "sublime_text":return "Sublime Text";
+            case "sublime_merge":return "Sublime Merge";
+            case "devenv":return "Visual Studio";
+            case "idea64":return "IntelliJ IDEA";
+            case "webstorm64":return "WebStorm";
+            case "pycharm64":return "PyCharm";
+            case "goland64":return "GoLand";
+            case "clion64":return "CLion";
+            case "phpstorm64":return "PhpStorm";
+            case "rubymine64":return "RubyMine";
+            case "rustrover64":return "RustRover";
+            case "aqua64":return "Aqua";
+            case "datagrip64":return "DataGrip";
+            case "rider64":return "Rider";
+            case "studio64":return "Android Studio";
+            case "wezterm-gui":return "WezTerm";
+            case "dbeaver":return "DBeaver";
+            case "gitkraken":return "GitKraken";
+            case "GitHubDesktop":return "GitHub Desktop";
+            case "t3code":return "T3 Code";
+            case "dopus":return "Directory Opus";
+            case "TOTALCMD64":return "Total Commander";
+            case "slack":return "Slack";
+            default:
+                if(Char.IsLower(App[0]))return Char.ToUpperInvariant(App[0])+App.Substring(1);
+                return App;
+        }
     }}
 
     public bool Enabled;
@@ -66,6 +116,12 @@ public sealed class Profile
         if(Editor(App) && i==1)return "New file";
         if(Editor(App) && i==8)return "Commands";
         if(App=="Taskmgr" && i==9)return "Filter";
+        if(App=="explorer"){
+            if(i==2)return "New folder";
+            if(i==8)return "Address bar";
+            if(i==9)return "Search";
+            if(i==10)return "Preview pane";
+        }
         if(Editor(App) && i==9)return "Quick open";
         if(App=="WindowsTerminal"){
             if(i==4)return "Previous tab";
@@ -92,9 +148,10 @@ public sealed class Profile
             }
             return new Profile(app,true,"|Ctrl+N|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown|Ctrl+Shift+P|Ctrl+P|"+panel);
         }
-        if(app=="explorer") return new Profile(app,true,"|Ctrl+T||Ctrl+W|Alt+Left|Alt+Right|Ctrl+Shift+Tab|Ctrl+Tab|||F11");
+        if(app=="explorer") return new Profile(app,true,"|Ctrl+T|Ctrl+Shift+N|Ctrl+W|Alt+Left|Alt+Right|Ctrl+Shift+Tab|Ctrl+Tab|Ctrl+L|Ctrl+F|Alt+P");
         if(app=="WindowsTerminal")return new Profile(app,true,"|Ctrl+Shift+T|||Ctrl+Shift+Tab|Ctrl+Tab|Ctrl+Shift+Tab|Ctrl+Tab|Ctrl+Shift+D|Ctrl+Shift+P|F11");
         if(app=="Spotify")return new Profile(app,true,"|||||||||Play/pause|Mute");
+        if(app=="@all")return new Profile(app,true,"||Left desktop||||||Right desktop|Pocket|Clipboard history");
         if(app!="@browsers" && !IsBrowser(app))return new Profile(app,true,"||||||||||");
         return new Profile(app,true,"|Ctrl+T|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown|Duplicate URL|Ctrl+H|F11");
     }
@@ -113,6 +170,7 @@ public sealed class Profile
         }
         string k=parts[parts.Length-1];
         if((k=="[" || k=="]") && prefix!="")return prefix+"{"+k+"}";
+        if((k=="\\" || k=="/" || k=="," || k==".") && prefix!="")return prefix+k;
         if(k.Length==1 && "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".Contains(k) && prefix.Length>0)
             return prefix+k.ToLowerInvariant();
         if(k=="PAGEUP") k="PGUP"; if(k=="PAGEDOWN") k="PGDN";
@@ -136,6 +194,35 @@ public sealed class Settings
     }
     public bool Trails=true, Preview=true, Undo=true, Close=true, Wheel=true, Anywhere=true;
     public int Edge=1, Offset=500;
+    public int DragThreshold=56, CompassDelayMs=300;
+    public static string AppVersion {
+        get {
+            try {
+                string raw=Application.ProductVersion;
+                if(!String.IsNullOrEmpty(raw))return raw.Split('+')[0];
+            } catch(Exception) {}
+            return "1.9.1";
+        }
+    }
+    public static bool StartWithWindows(){
+#if FLICK_SMOKE
+        return false;
+#else
+        try {
+            using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",false))
+                return key!=null && key.GetValue("Flick")!=null;
+        } catch(Exception) { return false; }
+#endif
+    }
+    public static void SetStartWithWindows(bool enabled){
+#if !FLICK_SMOKE
+        using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",true)){
+            if(key==null)return;
+            if(enabled)key.SetValue("Flick","\""+Application.ExecutablePath+"\"");
+            else key.DeleteValue("Flick",false);
+        }
+#endif
+    }
     public Profile[] Profiles=CreateProfiles();
     static Profile[] CreateProfiles(){
         var defaults=new List<Profile>();
@@ -185,7 +272,10 @@ public sealed class Settings
             string current=String.Join("|",old.Map);
             if((Profile.Editor(old.App) && current=="|Ctrl+N|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown|Ctrl+Shift+P|Ctrl+P|F11") ||
                (Profile.Editor(old.App) && current=="|Ctrl+N|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown||Ctrl+P|F11") ||
-               (old.App=="Taskmgr" && current=="||||||||||") || current==previous || current=="|Task view|Left desktop|Desktop|Volume down|Volume up|||Right desktop|Mute|Screenshot")
+               (old.App=="Taskmgr" && current=="||||||||||") ||
+               (old.App=="explorer" && current=="|Ctrl+T||Ctrl+W|Alt+Left|Alt+Right|Ctrl+Shift+Tab|Ctrl+Tab|||F11") ||
+               (old.App=="@all" && current=="||||||||||") ||
+               current==previous || current=="|Task view|Left desktop|Desktop|Volume down|Volume up|||Right desktop|Mute|Screenshot")
                 old.Map=old.Template().Map;
         }
         foreach(var p in new Settings().Profiles){
@@ -208,28 +298,39 @@ public sealed class Settings
         }
     }
     static string PathName { get {return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Flick","settings.xml");} }
+    public static Settings LoadFrom(string path)
+    {
+        using(var file=File.OpenRead(path)){
+            var s=(Settings)new XmlSerializer(typeof(Settings)).Deserialize(file);
+            if(s.Profiles==null || s.Profiles.Length<3 || s.Edge<0 || s.Edge>3 || s.Offset<0 || s.Offset>1000) throw new InvalidDataException("Invalid settings file.");
+            s.DragThreshold=Math.Max(32,Math.Min(110,s.DragThreshold<=0?56:s.DragThreshold));
+            s.CompassDelayMs=Math.Max(0,Math.Min(1000,s.CompassDelayMs<0?300:s.CompassDelayMs));
+            var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for(int i=0;i<s.Profiles.Length;i++){
+                var p=s.Profiles[i];
+                if(p==null || String.IsNullOrWhiteSpace(p.App) || !seen.Add(p.App) || p.Map==null || p.Map.Length!=Profile.Labels.Length)
+                    throw new InvalidDataException("Invalid profile entry.");
+                foreach(string v in p.Map) Profile.KeysFor(v);
+            }
+            s.Upgrade();return s;
+        }
+    }
     public static Settings Load()
     {
-        try {
-            using(var file=File.OpenRead(PathName)){
-                var s=(Settings)new XmlSerializer(typeof(Settings)).Deserialize(file);
-                if(s.Profiles.Length<3 || s.Edge<0 || s.Edge>3 || s.Offset<0 || s.Offset>1000) return new Settings();
-                var clean=new Settings();
-                var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                for(int i=0;i<s.Profiles.Length;i++){
-                    var p=s.Profiles[i];
-                    if(String.IsNullOrWhiteSpace(p.App) || !seen.Add(p.App) || p.Map.Length!=Profile.Labels.Length) return clean;
-                    foreach(string v in p.Map) Profile.KeysFor(v);
-                }
-                s.Upgrade();return s;
-            }
-        } catch(Exception){return new Settings();}
+        try { return LoadFrom(PathName); }
+        catch(Exception){ return new Settings(); }
+    }
+    public void SaveTo(string path)
+    {
+        string dir=Path.GetDirectoryName(path);
+        if(!String.IsNullOrEmpty(dir))Directory.CreateDirectory(dir);
+        string tmp=path+".tmp";
+        using(var file=File.Create(tmp)) new XmlSerializer(typeof(Settings)).Serialize(file,this);
+        if(File.Exists(path)) File.Replace(tmp,path,null);
+        else File.Move(tmp,path);
     }
     public void Save()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(PathName));
-        using(var file=File.Create(PathName+".tmp")) new XmlSerializer(typeof(Settings)).Serialize(file,this);
-        if(File.Exists(PathName)) File.Replace(PathName+".tmp",PathName,null);
-        else File.Move(PathName+".tmp",PathName);
+        SaveTo(PathName);
     }
 }

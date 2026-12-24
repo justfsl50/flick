@@ -412,7 +412,7 @@ func handle(_ proxy: CGEventTapProxy, _ kind: CGEventType, _ event: CGEvent,
             held = nil
             switch capture.stroke.release(event.location) {
             case .click:
-                capture.down.tapPostEvent(tap: proxy)
+                capture.down.tapPostEvent(proxy)
                 return pass
             case .invoke(let intent):
                 _ = dispatch(intent, snapshot: capture.snapshot, id: capture.bundleID)

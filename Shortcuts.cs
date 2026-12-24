@@ -16,7 +16,11 @@ static class Shortcuts {
         Pack("Antigravity IDE","New file|Ctrl+N;Reopen editor|Ctrl+Shift+T;;Back|Alt+Left;Forward|Alt+Right;Previous editor|Ctrl+PageUp;Next editor|Ctrl+PageDown;Commands|Ctrl+Shift+P;Quick open|Ctrl+P;Focus prompt|Ctrl+L");
         Pack("Kiro","New file|Ctrl+N;Reopen editor|Ctrl+Shift+T;;Back|Alt+Left;Forward|Alt+Right;Previous editor|Ctrl+PageUp;Next editor|Ctrl+PageDown;Commands|Ctrl+Shift+P;Quick open|Ctrl+P;Open chat|Ctrl+L");
         Pack("ChatGPT,Codex","New chat|Ctrl+N;Reopen tab|Ctrl+Shift+T;;Back|Ctrl+[;Forward|Ctrl+];Previous chat|Ctrl+Shift+Tab;Next chat|Ctrl+Tab;Commands|Ctrl+Shift+P;Find in chat|Ctrl+F;Sidebar|Ctrl+B");
+        Pack("Perplexity,Gemini,Grok,DeepSeek,Copilot,Poe","New chat|Ctrl+N;;;Back|Alt+Left;Forward|Alt+Right;Previous chat|Ctrl+Shift+Tab;Next chat|Ctrl+Tab;Commands|Ctrl+K;Search chats|Ctrl+F;Sidebar|Ctrl+B");
+        Pack("LM Studio,Ollama,Jan,Cherry Studio,Msty","New chat|Ctrl+N;;;Back|Alt+Left;Forward|Alt+Right;Previous chat|Ctrl+Shift+Tab;Next chat|Ctrl+Tab;Commands|Ctrl+K;Search chats|Ctrl+F;Sidebar|Ctrl+B");
+        Pack("AnythingLLM","New chat|Ctrl+N;;;Back|Alt+Left;Forward|Alt+Right;Previous chat|Ctrl+Shift+Tab;Next chat|Ctrl+Tab;Model selector|Ctrl+Shift+L;Chat settings|Ctrl+Shift+C;LLM prefs|Ctrl+L");
         Pack("Notion","New page|Ctrl+N;Reopen tab|Ctrl+Shift+T;Close tab|Ctrl+W;Back|Ctrl+[;Forward|Ctrl+];Previous tab|Ctrl+Shift+Tab;Next tab|Ctrl+Tab;New tab|Ctrl+T;Search|Ctrl+P;Find|Ctrl+F");
+        Pack("Logseq,Anytype,Capacities,Craft,Reflect","New page|Ctrl+N;Quick open|Ctrl+O;Close tab|Ctrl+W;Back|Alt+Left;Forward|Alt+Right;Previous tab|Ctrl+Shift+Tab;Next tab|Ctrl+Tab;Command palette|Ctrl+K;Find|Ctrl+F;Toggle sidebar|Ctrl+B");
         Pack("notepad,WINWORD,EXCEL,POWERPNT","New|Ctrl+N;Open|Ctrl+O;;;;;;Copy|Ctrl+C;Find|Ctrl+F;Select all|Ctrl+A");
         Pack("slack","New message|Ctrl+N;;;Back|Alt+Left;Forward|Alt+Right;Previous channel|Alt+Up;Next channel|Alt+Down;Jump to|Ctrl+K;Find|Ctrl+F;");
     }
@@ -66,10 +70,13 @@ static class Shortcuts {
         "5|forward,go forward,navigate forward|Alt+Right,Ctrl+]",
         "6|previous tab,select previous tab,switch to previous tab|Ctrl+Shift+Tab,Ctrl+PageUp",
         "7|next tab,select next tab,switch to next tab|Ctrl+Tab,Ctrl+PageDown",
-        "8|command palette,show all commands,commands|Ctrl+Shift+P",
+        "8|command palette,show all commands,commands,find action,quick actions|Ctrl+Shift+P,Ctrl+Shift+A,Ctrl+K",
+        "8|split pane,split editor,split right|Ctrl+Shift+D",
         "8|copy|Ctrl+C",
-        "9|find,search,find in page,find in files,find in document|Ctrl+F,Ctrl+Shift+F",
+        "9|find,search,find in page,find in files,find in document,quick open,go to file|Ctrl+F,Ctrl+Shift+F,Ctrl+P",
         "10|full screen,toggle full screen,fullscreen|F11",
+        "10|toggle sidebar,toggle primary side bar,sidebar|Ctrl+B",
+        "10|open chat,focus prompt,ai chat|Ctrl+L,Ctrl+I,Ctrl+Alt+I",
         "10|select all|Ctrl+A"
     };
     public static void Learn(Profile p,string text){

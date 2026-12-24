@@ -169,7 +169,7 @@ sealed partial class Flick
         {
             if (chord.Scrolled) return false;
             if (ModifierKeys != Keys.None) CancelChord();
-            else chord.Move(p.X-origin.X,p.Y-origin.Y,(int)(56*scale));
+            else chord.Move(p.X-origin.X,p.Y-origin.Y,(int)(options.DragThreshold*scale));
             return false;
         }
         if (m == RightDown)
@@ -203,7 +203,7 @@ sealed partial class Flick
             {
                 int dx = p.X-origin.X, dy = p.Y-origin.Y;
                 bool click = finished.IsClick(dx,dy,(int)(9*scale));
-                QueueAction(finished.Finish(dx,dy,(int)(56*scale)),click);
+                QueueAction(finished.Finish(dx,dy,(int)(options.DragThreshold*scale)),click);
             }
             return true;
         }

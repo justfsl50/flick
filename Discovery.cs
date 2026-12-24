@@ -15,7 +15,7 @@ static class Discovery {
                 var p=seed.Snapshot();
                 var root=AutomationElement.FromHandle(h);
                 if(root==null || root.Current.ProcessId!=pid)return;
-                int remaining=180;
+                int remaining=260;
                 Walk(root,p,pid,0,false,Stopwatch.StartNew(),ref remaining,live);
                 if(live() && String.Join("|",p.Map)!=String.Join("|",seed.Map))publish(Shortcuts.Complete(p));
             };
@@ -36,10 +36,10 @@ static class Discovery {
         }
     }
     static void Walk(AutomationElement node,Profile p,int pid,int depth,bool toolbar,Stopwatch watch,ref int budget,Func<bool> live){
-        if(depth>6 || budget<=0 || watch.ElapsedMilliseconds>450 || !live())return;
+        if(depth>7 || budget<=0 || watch.ElapsedMilliseconds>550 || !live())return;
         var walker=TreeWalker.ControlViewWalker;
         for(var e=walker.GetFirstChild(node);e!=null;e=walker.GetNextSibling(e)){
-            if(--budget<0 || watch.ElapsedMilliseconds>450 || !live())return;
+            if(--budget<0 || watch.ElapsedMilliseconds>550 || !live())return;
             var c=e.Current;
             if(c.ProcessId!=pid || c.IsPassword || !c.IsEnabled)continue;
             var type=c.ControlType;

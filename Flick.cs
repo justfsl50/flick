@@ -68,14 +68,14 @@ sealed partial class Flick : Form
         ShowInTaskbar = false;
         TopMost = true;
         DoubleBuffered = true;
-        BackColor = Color.FromArgb(21,24,38);
+        BackColor = Style.Paper;
         StartPosition=FormStartPosition.Manual;
-        Opacity=.92;
-        menu.Items.Add("Flick    /    1.9.1").Enabled=false;
-        menu.Items.Add("Pocket",null,delegate{BeginInvoke((Action)OpenPocket);});
+        Opacity=.95;
+        menu.Items.Add("Flick   "+Settings.AppVersion).Enabled=false;
         menu.Items.Add("Gesture settings",null,delegate{BeginInvoke((Action)OpenStudio);});
+        menu.Items.Add("Pocket",null,delegate{BeginInvoke((Action)OpenPocket);});
         menu.Items.Add(new ToolStripSeparator());
-        pause=Toggle("Pause",false);
+        pause=Toggle("Pause gestures",false);
         anywhere=Toggle("Gestures anywhere",options.Anywhere);
         close=Toggle("Allow down / triple-click",options.Close);
         wheel=Toggle("Wheel gestures",options.Wheel);
@@ -83,7 +83,7 @@ sealed partial class Flick : Form
         menu.Items.Add("Check for updates",null,delegate{CheckUpdates(true);});
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit Flick",null,delegate { Application.Exit(); });
-        tray.Text = "Flick 1.9.1 | Right-click for gestures";
+        tray.Text = "Flick "+Settings.AppVersion+" — Right-click for options";
         tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
@@ -135,7 +135,9 @@ sealed partial class Flick : Form
                 if(p==null || app=="ShellExperienceHost" || app=="StartMenuExperienceHost")return;
                 suggested=null;
                 if(p.App=="@all" && p.Enabled && !pause.Checked){
-                    var seed=Shortcuts.FromMenu(h,app,p);
+                    string cat=InstalledApps.Categorize(app,app);
+                    var baseSeed=cat!="Installed"?InstalledApps.SuggestTemplate(app,app):p;
+                    var seed=Shortcuts.FromMenu(h,app,baseSeed);
                     suggested=Shortcuts.Complete(seed);
                     Func<bool> live=delegate{return focusEpoch==epoch && GetForegroundWindow()==h;};
                     Discovery.Request(h,pid,seed,live,delegate(Profile result){
@@ -147,6 +149,10 @@ sealed partial class Flick : Form
                             if(studio!=null && !studio.IsDisposed && studio.Visible)studio.Follow(app,result);
                         });
                     });
+                }else if(p.App!="@shell" && p.Enabled && !pause.Checked &&
+                         String.Join("|",p.Map)==String.Join("|",p.Template().Map)){
+                    var synced=p.Snapshot();
+                    if(KeymapSync.ApplyForApp(synced))suggested=synced;
                 }
                 lastApp=p.App=="@shell"?"@shell":app;
                 if(studio!=null && !studio.IsDisposed && studio.Visible)studio.Follow(lastApp,suggested);
@@ -180,7 +186,8 @@ sealed partial class Flick : Form
                 {
                     string app=p.ProcessName;
                     active=options.Resolve(app,name.ToString());
-                    if(active!=null && active.App=="@all" && observed==h && suggested!=null && suggested.App==app)
+                    if(active!=null && observed==h && suggested!=null && String.Equals(suggested.App,app,StringComparison.OrdinalIgnoreCase) &&
+                       (active.App=="@all" || String.Join("|",active.Map)==String.Join("|",active.Template().Map)))
                         active=suggested;
                     eligible=active!=null;
                     fullAllowed=eligible && Settings.AllowFullWindow(app,name.ToString(),active.UsesBrowser);
@@ -330,7 +337,7 @@ sealed partial class Flick : Form
             return;
         }
         gestures.Reset();
-        Command c = Gestures.Drag(dx,dy,(int)(56*scale));
+        Command c = Gestures.Drag(dx,dy,(int)(options.DragThreshold*scale));
         if (e.Button == MouseButtons.Left) c = c == Command.Back ? Command.Forward : Command.None;
         Run(c);
     }
@@ -342,11 +349,9 @@ sealed partial class Flick : Form
         var g = e.Graphics;
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         int d=Math.Min(Width,Height);
-        using(var path=Art.Round(ClientRectangle,d)){
-            using(var b=new SolidBrush(Art.Panel))g.FillPath(b,path);
-        }
+        Style.FillAndStroke(g,new Rectangle(0,0,Width-1,Height-1),d,hover?Style.Elevated:Style.Surface,hover?Style.AccentBorder:Style.Edge,1f);
         bool side=Height>Width;
-        using(var b=new SolidBrush(hover ? Color.White:Art.Mint))
+        using(var b=new SolidBrush(hover?Style.Accent:Style.Muted))
             for(int i=-1;i<=1;i++)g.FillEllipse(b,Width/2-2+(side?0:i*10),Height/2-2+(side?i*10:0),4,4);
     }
     protected override void OnSizeChanged(EventArgs e)
@@ -377,13 +382,13 @@ sealed partial class Flick : Form
                 if(System.Threading.EventWaitHandle.TryOpenExisting(@"Local\Flick.Open.1",out signal)){
                     using(signal)signal.Set();return;
                 }
-                using(var wait=new Form{Text="Flick 1.9",ClientSize=new Size(430,165),BackColor=Style.Paper,
+                using(var wait=new Form{Text="Flick "+Settings.AppVersion,ClientSize=new Size(430,165),BackColor=Style.Paper,
                     FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen})
                 using(var poll=new Timer{Interval=350})
                 {
-                    Style.Dark(wait);wait.Controls.Add(new Label{Text="Flick is already running",Font=Style.Font(19,true),ForeColor=Style.Ink,Bounds=new Rectangle(20,16,395,32)});
-                    wait.Controls.Add(new Label{Text="Right-click the Flick tray icon and choose Quit Flick.\nThis window will switch to the new version automatically.",Font=Style.Font(14,false),ForeColor=Style.Muted,Bounds=new Rectangle(21,53,395,50)});
-                    var cancel=new Chip{Text="Cancel",Bounds=new Rectangle(310,112,98,36),BackColor=Style.Paper};
+                    Style.Dark(wait);wait.Controls.Add(new Label{Text="Flick is already running",Font=Style.Font(17,true),ForeColor=Style.Ink,Bounds=new Rectangle(22,18,390,30)});
+                    wait.Controls.Add(new Label{Text="Quit the running instance from the tray icon.\nThis window will switch to the new version automatically.",Font=Style.Font(12.5f,false),ForeColor=Style.Muted,Bounds=new Rectangle(22,52,390,46)});
+                    var cancel=new Chip{Text="Cancel",Bounds=new Rectangle(312,112,96,34),BackColor=Style.Paper};
                     cancel.Click+=delegate{wait.Close();};wait.Controls.Add(cancel);
                     poll.Tick+=delegate{
                         try{if(!instance.WaitOne(0))return;}catch(System.Threading.AbandonedMutexException){}

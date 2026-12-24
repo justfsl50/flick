@@ -13,7 +13,7 @@ sealed partial class Flick
     readonly Toast toast=new Toast();
     readonly Preview preview=new Preview();
     readonly ToolStripMenuItem[] choices=new ToolStripMenuItem[3];
-    ToolStripMenuItem trailMenu;
+    ToolStripMenuItem trailMenu, previewMenu, undoMenu;
     Profile active;
     Rectangle area;
     Studio studio;
@@ -38,7 +38,7 @@ sealed partial class Flick
     }
     void FirstRun(){
         // The walkthrough is self-contained. Return directly to the user's app.
-        using(var guide=new Guide(options.WindowsFirst)){
+        using(var guide=new Guide(options.WindowsFirst,options.DragThreshold)){
             guide.StartPosition=FormStartPosition.CenterScreen;
             guide.ShowDialog();
         }
@@ -48,7 +48,18 @@ sealed partial class Flick
     {
         if(studio!=null && !studio.IsDisposed){studio.WindowState=FormWindowState.Normal;studio.Activate();return;}
         CancelGesture();Hide();
-        var copy=new Settings{Display=options.Display,WindowsFirst=options.WindowsFirst,CheckUpdates=options.CheckUpdates,Trails=options.Trails};
+        var copy=new Settings{
+            Display=options.Display,
+            WindowsFirst=options.WindowsFirst,
+            CheckUpdates=options.CheckUpdates,
+            Trails=options.Trails,
+            Preview=options.Preview,
+            Undo=options.Undo,
+            Close=close.Checked,
+            Wheel=wheel.Checked,
+            DragThreshold=options.DragThreshold,
+            CompassDelayMs=options.CompassDelayMs
+        };
         copy.Profiles=new Profile[options.Profiles.Length];
         for(int i=0;i<options.Profiles.Length;i++){
             var p=options.Profiles[i];
@@ -59,9 +70,18 @@ sealed partial class Flick
         form.OpenPocket=OpenPocket;
         form.FormClosed+=delegate{
             if(form.Saved){
-                options.Profiles=copy.Profiles;options.WindowsFirst=copy.WindowsFirst;
-                options.Trails=copy.Trails;trailMenu.Checked=copy.Trails;
-                options.Welcomed=true;options.CheckUpdates=copy.CheckUpdates;SelectMode(copy.Display);
+                options.Profiles=copy.Profiles;
+                options.WindowsFirst=copy.WindowsFirst;
+                options.Trails=copy.Trails;if(trailMenu!=null)trailMenu.Checked=copy.Trails;
+                options.Preview=copy.Preview;if(previewMenu!=null)previewMenu.Checked=copy.Preview;
+                options.Undo=copy.Undo;if(undoMenu!=null)undoMenu.Checked=copy.Undo;
+                close.Checked=copy.Close;
+                wheel.Checked=copy.Wheel;
+                options.DragThreshold=copy.DragThreshold;
+                options.CompassDelayMs=copy.CompassDelayMs;
+                options.Welcomed=true;
+                options.CheckUpdates=copy.CheckUpdates;
+                SelectMode(copy.Display);
             }
             studio=null;checkedWindow=observed=IntPtr.Zero;focusEpoch++;
         };
@@ -82,10 +102,16 @@ sealed partial class Flick
             if(options.Trails==trailMenu.Checked)return;
             options.Trails=trailMenu.Checked;Save();
         };
-        var tabs=Toggle("Live tab preview",options.Preview);
-        tabs.CheckedChanged+=delegate{options.Preview=tabs.Checked;Save();};
-        var undo=Toggle("Undo notification",options.Undo);
-        undo.CheckedChanged+=delegate{options.Undo=undo.Checked;Save();};
+        previewMenu=Toggle("Live tab preview",options.Preview);
+        previewMenu.CheckedChanged+=delegate{
+            if(options.Preview==previewMenu.Checked)return;
+            options.Preview=previewMenu.Checked;Save();
+        };
+        undoMenu=Toggle("Undo notification",options.Undo);
+        undoMenu.CheckedChanged+=delegate{
+            if(options.Undo==undoMenu.Checked)return;
+            options.Undo=undoMenu.Checked;Save();
+        };
         anywhere.CheckedChanged+=delegate{
             if(!anywhere.Checked)SelectMode(Mode.Floating);
             Save();
@@ -105,7 +131,7 @@ sealed partial class Flick
         if(c==Command.Close && options.Undo && options.Display!=Mode.Invisible &&
            active.UsesBrowser && active.Map[3]=="Ctrl+W" && active.Map[2]=="Ctrl+Shift+T"){
             undoWindow=target;undoTime=Environment.TickCount;
-            toast.Bounds=new Rectangle(area.Left+(area.Width-206)/2,area.Bottom-76,206,44);toast.Show();
+            toast.Bounds=new Rectangle(area.Left+(area.Width-244)/2,area.Bottom-74,244,40);toast.Show();
         }
         if((c==Command.Previous || c==Command.Next) && options.Display!=Mode.Invisible && options.Preview && active.UsesBrowser && chord!=null)
             preview.RefreshTab(target,area,scale);
@@ -124,7 +150,7 @@ sealed partial class Flick
         var p=Cursor.Position;
         if(!Inside(p)){radar.Clear();return;}
         if(!radar.Visible){
-            if(!radar.Delay.Ready(generation,began,Environment.TickCount,origin,p,scale))return;
+            if(!radar.Delay.Ready(generation,began,Environment.TickCount,origin,p,scale,options.CompassDelayMs))return;
             radar.Profile=active;radar.Zoom=Math.Min(scale,Math.Min(area.Width,area.Height)/170f);
             int size=Math.Min((int)(208*scale),Math.Min(area.Width,area.Height));
             radar.Bounds=new Rectangle(Math.Max(area.Left,Math.Min(area.Right-size,origin.X-size/2)),Math.Max(area.Top,Math.Min(area.Bottom-size,origin.Y-size/2)),size,size);
@@ -133,7 +159,7 @@ sealed partial class Flick
             radar.StartTrail(new Point(origin.X-radar.Left,origin.Y-radar.Top),options.Trails && Radar.WindowsAnimationsEnabled());
         }
         int dx=p.X-origin.X,dy=p.Y-origin.Y;
-        int threshold=(int)(56*scale);
+        int threshold=(int)(options.DragThreshold*scale);
         var oldAction=radar.Selection;
         bool wasCancelling=radar.CancelOnRelease;
         radar.Selection=Gestures.Direction(dx,dy,threshold);

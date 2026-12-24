@@ -18,5 +18,11 @@ static class WorkApps {
             "New window|Ctrl+N;Open document|Ctrl+O;Close document|Ctrl+W;Back|Alt+Left;Forward|Alt+Right;Previous page|PageUp;Next page|PageDown;Command palette|Ctrl+K;Find text|Ctrl+F;Fullscreen|F11");
         pack("soffice.bin,soffice",
             "New document|Ctrl+N;Open document|Ctrl+O;;;;;;Templates|Ctrl+Shift+N;Find|Ctrl+F;");
+        pack("Figma",
+            "New tab|Ctrl+T;Reopen tab|Ctrl+Shift+T;Close tab|Ctrl+W;;;" +
+            "Previous tab|Ctrl+Shift+Tab;Next tab|Ctrl+Tab;Actions menu|Ctrl+K;Find|Ctrl+F;Toggle UI|Ctrl+\\");
+        pack("Linear",
+            "New issue|Ctrl+N;Go to inbox|Ctrl+I;;Back|Alt+Left;Forward|Alt+Right;" +
+            "Previous item|Alt+Up;Next item|Alt+Down;Command menu|Ctrl+K;Search|Ctrl+F;Toggle sidebar|Ctrl+B");
     }
 }
