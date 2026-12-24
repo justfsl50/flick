@@ -372,6 +372,8 @@ sealed class Chip : Button
             Style.FillAndStroke(g, rect, radius, fill, border, 1f);
         else if (fill.A > 0)
             Style.Fill(g, rect, radius, fill);
+        else if (border.A > 0)
+            Style.Stroke(g, rect, radius, border, 1f);
 
         float fontSize = Compact ? 12f : Segment ? 12.5f : 13f;
         Style.Label(g, Text, rect, fontSize, textColor, Primary || Chosen || Segment, true);
