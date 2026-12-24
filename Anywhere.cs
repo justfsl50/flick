@@ -177,7 +177,7 @@ sealed partial class Flick
             if (ModifierKeys != Keys.None || (MouseButtons & ~MouseButtons.Right)!=0 ||
                 held != MouseButtons.None || !Inside(p)) return false;
             if(toast.Visible && toast.Bounds.Contains(p))return false;
-            generation++;CancelSwitch();began=Environment.TickCount;fade=0;radar.Hide();radar.Points.Clear();toast.Hide();
+            generation++;CancelSwitch();began=Environment.TickCount;radar.Clear();toast.Hide();
             origin = p;
             gestures.Reset();
             chord = new Chord(options.WindowsFirst);

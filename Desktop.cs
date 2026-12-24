@@ -13,12 +13,13 @@ sealed partial class Flick
     readonly Toast toast=new Toast();
     readonly Preview preview=new Preview();
     readonly ToolStripMenuItem[] choices=new ToolStripMenuItem[3];
+    ToolStripMenuItem trailMenu;
     Profile active;
     Rectangle area;
     Studio studio;
     bool dragging;
     Point initial;
-    int began,undoTime,fade;
+    int began,undoTime;
     IntPtr undoWindow;
     bool Pill {get{return options.Display==Mode.Floating || !anywhere.Checked;}}
     void Save()
@@ -47,7 +48,7 @@ sealed partial class Flick
     {
         if(studio!=null && !studio.IsDisposed){studio.WindowState=FormWindowState.Normal;studio.Activate();return;}
         CancelGesture();Hide();
-        var copy=new Settings{Display=options.Display,WindowsFirst=options.WindowsFirst,CheckUpdates=options.CheckUpdates};
+        var copy=new Settings{Display=options.Display,WindowsFirst=options.WindowsFirst,CheckUpdates=options.CheckUpdates,Trails=options.Trails};
         copy.Profiles=new Profile[options.Profiles.Length];
         for(int i=0;i<options.Profiles.Length;i++){
             var p=options.Profiles[i];
@@ -59,6 +60,7 @@ sealed partial class Flick
         form.FormClosed+=delegate{
             if(form.Saved){
                 options.Profiles=copy.Profiles;options.WindowsFirst=copy.WindowsFirst;
+                options.Trails=copy.Trails;trailMenu.Checked=copy.Trails;
                 options.Welcomed=true;options.CheckUpdates=copy.CheckUpdates;SelectMode(copy.Display);
             }
             studio=null;checkedWindow=observed=IntPtr.Zero;focusEpoch++;
@@ -75,8 +77,11 @@ sealed partial class Flick
             choices[(int)m]=item;item.Checked=options.Display==m;
             item.Click+=delegate{SelectMode(selected);};mode.DropDownItems.Add(item);
         }
-        var trails=Toggle("Fading trails",options.Trails);
-        trails.CheckedChanged+=delegate{options.Trails=trails.Checked;Save();};
+        trailMenu=Toggle("Gesture trail",options.Trails);
+        trailMenu.CheckedChanged+=delegate{
+            if(options.Trails==trailMenu.Checked)return;
+            options.Trails=trailMenu.Checked;Save();
+        };
         var tabs=Toggle("Live tab preview",options.Preview);
         tabs.CheckedChanged+=delegate{options.Preview=tabs.Checked;Save();};
         var undo=Toggle("Undo notification",options.Undo);
@@ -93,7 +98,7 @@ sealed partial class Flick
     }
     void ResetVisuals()
     {
-        CancelSwitch();radar.Hide();radar.Points.Clear();preview.Clear();toast.Hide();dragging=false;fade=0;
+        CancelSwitch();radar.Clear();preview.Clear();toast.Hide();dragging=false;
     }
     void Feedback(Command c)
     {
@@ -113,37 +118,29 @@ sealed partial class Flick
         }
         if(options.Display==Mode.Invisible)return;
         if(chord==null || !chord.Plain){
-            if(radar.Visible){
-                radar.Ring=false;
-                if(radar.Points.Count<2 || ++fade>5){radar.Hide();radar.Points.Clear();}
-                else{radar.Points.RemoveRange(0,Math.Max(1,radar.Points.Count/3));radar.Present();}
-            }
+            if(radar.Visible)radar.Clear();
             return;
         }
         var p=Cursor.Position;
-        if(!Inside(p)){radar.Hide();return;}
+        if(!Inside(p)){radar.Clear();return;}
         if(!radar.Visible){
             if(!radar.Delay.Ready(generation,began,Environment.TickCount,origin,p,scale))return;
-            radar.Points.Clear();radar.Profile=active;radar.Zoom=Math.Min(scale,Math.Min(area.Width,area.Height)/170f);
+            radar.Profile=active;radar.Zoom=Math.Min(scale,Math.Min(area.Width,area.Height)/170f);
             int size=Math.Min((int)(208*scale),Math.Min(area.Width,area.Height));
             radar.Bounds=new Rectangle(Math.Max(area.Left,Math.Min(area.Right-size,origin.X-size/2)),Math.Max(area.Top,Math.Min(area.Bottom-size,origin.Y-size/2)),size,size);
             int r=(int)(85*radar.Zoom);
             radar.Center=new Point(Math.Max(r,Math.Min(size-r,origin.X-radar.Left)),Math.Max(r,Math.Min(size-r,origin.Y-radar.Top)));
-            radar.Points.Add(new Point(origin.X-radar.Left,origin.Y-radar.Top));
+            radar.StartTrail(new Point(origin.X-radar.Left,origin.Y-radar.Top),options.Trails && Radar.WindowsAnimationsEnabled());
         }
         int dx=p.X-origin.X,dy=p.Y-origin.Y;
-        bool oldRing=radar.Ring;
+        int threshold=(int)(56*scale);
         var oldAction=radar.Selection;
-        bool moved=false;
-        radar.Ring=true;
-        radar.Selection=Gestures.Direction(dx,dy,(int)(56*scale));
-        if(options.Trails && (Math.Abs(dx)+Math.Abs(dy)>6)){
-            var next=new Point(p.X-radar.Left,p.Y-radar.Top);
-            if(next!=radar.Points[radar.Points.Count-1]){radar.Points.Add(next);moved=true;}
-            if(radar.Points.Count>14)radar.Points.RemoveAt(0);
-        }
+        bool wasCancelling=radar.CancelOnRelease;
+        radar.Selection=Gestures.Direction(dx,dy,threshold);
+        radar.CancelOnRelease=chord.ReturnedToOrigin(dx,dy,threshold);
+        bool moved=Math.Abs(dx)+Math.Abs(dy)>6 && radar.Track(new Point(p.X-radar.Left,p.Y-radar.Top));
         if(!radar.Visible){radar.Show();radar.Present();}
-        else if(radar.Visible && (moved || oldRing!=radar.Ring || oldAction!=radar.Selection))radar.Present();
+        else if(moved || wasCancelling!=radar.CancelOnRelease || oldAction!=radar.Selection)radar.Present();
     }
     Rectangle Docked()
     {

@@ -55,7 +55,7 @@ static class Glass
         return label.Replace("+", "+\u200B");
     }
 
-    public static void Draw(Graphics g, Point center, float scale, Profile profile, Command selected)
+    public static void Draw(Graphics g, Point center, float scale, Profile profile, Command selected, bool cancelOnRelease=false)
     {
         var state = g.Save();
         g.TranslateTransform(center.X, center.Y);
@@ -107,7 +107,9 @@ static class Glass
             g.DrawEllipse(divider, -31, -31, 62, 62);
 
         var centerText = new Rectangle(-30, -23, 60, 46);
-        if (!haveActions) {
+        if (cancelOnRelease) {
+            Caption(g, "Release\nto cancel", centerText, Color.White, 11);
+        } else if (!haveActions) {
             Caption(g, "No drag\nactions", centerText, Color.White, 12);
         } else if (selection != null) {
             Caption(g, WrapShortcut(selection), centerText, Color.White, selection.Length > 9 ? 11 : 12);

@@ -130,7 +130,38 @@ class Smoke {
  }
  editor.Page(1);
  foreach(Control control in editor.Controls)if(control is Row && control.Visible)throw new Exception("Leaked settings row");
+ editor.Page(2);
+ RadioButton windowsFirstChoice=null, appFirstChoice=null;
+ CheckBox trailChoice=null;
+ Label plainScrollLabel=null, tappedScrollLabel=null;
+ foreach(Control control in editor.Controls){
+    if(control.AccessibleName=="Scroll order")
+        foreach(RadioButton button in control.Controls){
+            if(button.Text=="Windows first")windowsFirstChoice=button;
+            else appFirstChoice=button;
+        }
+    if(control is CheckBox && control.Text.StartsWith("Show gesture trail"))trailChoice=(CheckBox)control;
+    if(control is Label && control.Text.StartsWith("Hold right and scroll:"))plainScrollLabel=(Label)control;
+    if(control is Label && control.Text.StartsWith("Hold right, tap left"))tappedScrollLabel=(Label)control;
+ }
+ if(windowsFirstChoice==null || appFirstChoice==null || trailChoice==null || plainScrollLabel==null || tappedScrollLabel==null ||
+    !windowsFirstChoice.Checked || appFirstChoice.Checked || !plainScrollLabel.Text.EndsWith("Switch windows") || !trailChoice.Checked)
+    throw new Exception("Missing or incorrect gesture preferences");
+ appFirstChoice.Checked=true;
+ trailChoice.Checked=false;
+ if(preferences.WindowsFirst || preferences.Trails || windowsFirstChoice.Checked || !tappedScrollLabel.Text.EndsWith("Switch windows"))
+    throw new Exception("Preference controls failed to update selection and gesture mappings");
+ windowsFirstChoice.Checked=true;
+ trailChoice.Checked=true;
  editor.Page(0);
+ foreach(Control control in inputs[1].Parent.Controls){
+    var button=control as Button;
+    if(button!=null && button.AccessibleName=="Edit Up shortcut")button.PerformClick();
+ }
+ if(!inputs[1].Visible || !inputs[1].AccessibleDescription.Contains("Delete clears"))
+    throw new Exception("Shortcut editor is missing keyboard access or local instructions");
+ editor.Page(0);
+ Console.WriteLine("Scroll order, trail preference and shortcut editor checked");
  Console.WriteLine("Automatic views and isolated overrides checked");
  if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1"){
     for(int n=1;n<=4;n++){
@@ -204,11 +235,18 @@ class Smoke {
  using(var radar=new Radar()){
  radar.Bounds=new System.Drawing.Rectangle(-30000,-30000,280,280);
  radar.Profile=Profile.Defaults("brave");radar.Center=new System.Drawing.Point(140,140);radar.Zoom=1;
- radar.Ring=true;radar.Show();radar.Present();
+ radar.Show();radar.Present();
  if(!radar.Painted)throw new Exception("No layered window");
  radar.Selection=Command.Close;radar.Present();
  if(!radar.Painted)throw new Exception("No layer update");
- radar.Hide();
+ radar.StartTrail(start,false);
+ if(radar.Track(end))throw new Exception("Trail drew despite motion being disabled");
+ radar.StartTrail(start,true);
+ if(!radar.Track(end) || radar.Track(end))throw new Exception("Trail failed to track pointer changes");
+ radar.Selection=Command.None;radar.CancelOnRelease=true;radar.Present();
+ if(!radar.Painted)throw new Exception("Cancellation cue failed to render");
+ radar.Clear();
+ if(radar.Visible || radar.Track(start))throw new Exception("Trail remained after compass dismissal");
  }
  using(var sheet=new System.Drawing.Bitmap(840,280)){
  using(var g=System.Drawing.Graphics.FromImage(sheet)){

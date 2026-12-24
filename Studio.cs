@@ -10,6 +10,9 @@ sealed class Studio : Form
     int page,section;
     readonly Chip[] nav=new Chip[5], tabs=new Chip[3];
     readonly CheckBox updates=new CheckBox();
+    readonly CheckBox trail=new CheckBox();
+    readonly Panel scrollOrder=new Panel();
+    readonly Label plainScroll=new Label(), tappedScroll=new Label();
     static readonly int[][] groups={new[]{1,3,4,5},new[]{2,8,9,10},new[]{6,7}};
     static readonly Color rail=Color.FromArgb(14,15,18);
     Profile inherited;
@@ -24,11 +27,10 @@ sealed class Studio : Form
     int previous=-1;
     public bool Saved;
     public Action OpenPocket;
-    readonly Chip swap=new Chip(), reset=new Chip();
+    readonly Chip reset=new Chip();
     readonly Row[] rows=new Row[11];
-    int editing;
     internal void Page(int value,int group=0,int active=0){
-        page=value;section=group;editing=active;
+        page=value;section=group;
         demo=null;pad.Capture=false;highlight=Command.None;message="Hold the right button and move here";
         for(int i=0;i<3;i++){
             nav[i].Chosen=i==page;nav[i].Invalidate();
@@ -39,10 +41,10 @@ sealed class Studio : Form
             int rank=Array.IndexOf(groups[section],i);
             var r=rows[i];r.Visible=page==0 && rank>=0;
             if(rank>=0)r.Top=193+rank*61;
-            r.Input.Visible=i==editing;
+            r.SetEditing(i==active);
             r.Invalidate();
         }
-        swap.Visible=updates.Visible=page==2;
+        scrollOrder.Visible=plainScroll.Visible=tappedScroll.Visible=trail.Visible=updates.Visible=page==2;
         enabled.Visible=reset.Visible=page==0;
         pad.Visible=page==1;pad.Invalidate();Invalidate();
     }
@@ -52,7 +54,10 @@ sealed class Studio : Form
         if(box.ReadOnly)box.ContextMenuStrip.Show(box,0,box.Height);
     }
     void RefreshWheel(){
-        swap.Text=options.WindowsFirst?"Windows first":"App first";
+        const string windows="Switch windows";
+        const string app="Switch tabs, chats or other app items";
+        plainScroll.Text="Hold right and scroll: "+(options.WindowsFirst?windows:app);
+        tappedScroll.Text="Hold right, tap left, then scroll: "+(options.WindowsFirst?app:windows);
         pad.Invalidate();Invalidate();
     }
     static readonly string[] names={"","Up","Upper left","Down","Left","Right","Scroll up","Scroll down","Upper right","Lower left","Lower right"};
@@ -90,23 +95,21 @@ sealed class Studio : Form
         Style.Label(g,subtitle,new Rectangle(233,77,544,32),17,Style.Muted);
         if(page==0){
             Style.Fill(g,new Rectangle(234,131,540,44),16,Style.Surface);
-            string help=section==0?"Hold right and drag. Click a row to change its shortcut.":
+            string help=section==0?"Hold right and drag.":
                 section==1?"Hold right and drag toward a corner.":options.WindowsFirst?"Hold right, click left once, then scroll.":"Hold right and scroll.";
             if(section!=2 && Array.TrueForAll(groups[section],i=>String.IsNullOrEmpty(current.Map[i])))
                 help=options.WindowsFirst?"Hold right and scroll to switch windows.":"Hold right, tap left, then scroll to switch windows.";
-            if(editing>0)help=current.App=="@shell"?"Choose a Windows action from the menu.":"Press a shortcut, right-click for actions or press Delete to clear.";
             Style.Label(g,help,new Rectangle(234,442,547,42),16,Style.Muted);
             if(section==2){
                 Style.Label(g,"Switch windows",new Rectangle(242,338,265,35),18,Style.Ink,true);
                 Style.Label(g,options.WindowsFirst?"Hold right and scroll.":"Hold right, click left once, then scroll.",new Rectangle(242,377,520,37),17,Style.Muted);
             }
         }else if(page==2){
-            Style.Label(g,"Gesture display",new Rectangle(233,127,540,32),18,Style.Ink,true);
-            Style.Fill(g,new Rectangle(234,172,540,44),16,Style.Surface);
-            Style.Label(g,hints[(int)options.Display],new Rectangle(233,220,542,40),16,Style.Muted);
-            Style.Label(g,"Hold right and scroll",new Rectangle(233,284,335,33),18,Style.Ink,true);
-            Style.Label(g,options.WindowsFirst?"Click left first to switch tabs or chats." :"Click left first to switch windows.",new Rectangle(233,320,540,40),16,Style.Muted);
-            using(var pen=new Pen(Style.Gray))g.DrawLine(pen,236,389,773,389);
+            Style.Label(g,"Gesture display",new Rectangle(233,116,540,30),18,Style.Ink,true);
+            Style.Fill(g,new Rectangle(234,151,540,44),16,Style.Surface);
+            Style.Label(g,hints[(int)options.Display],new Rectangle(233,194,542,30),16,Style.Muted);
+            Style.Label(g,"Scroll order",new Rectangle(233,266,540,30),18,Style.Ink,true);
+            using(var pen=new Pen(Style.Gray))g.DrawLine(pen,236,418,773,418);
         }else{
             Style.Label(g,"Hold right. Click left twice for Up or three times for Down.",new Rectangle(232,445,555,38),15,Style.Muted);
         }
@@ -152,14 +155,38 @@ sealed class Studio : Form
             row.Input.Disposed+=delegate{actions.Dispose();};
             row.Input.TextChanged+=delegate{if(current!=null){current.Map[i]=boxes[i].Text.Trim();row.Describe(current.Label((Command)i));pad.Invalidate();Invalidate();}};
         }
-        Group(modes,237,177,178,Enum.GetNames(typeof(Mode)),delegate(int i){
+        Group(modes,237,156,178,Enum.GetNames(typeof(Mode)),delegate(int i){
             options.Display=(Mode)i;SelectGroup(modes,i);Invalidate();
         });
         SelectGroup(modes,(int)options.Display);
         Place(reset,222,516,144,39,"Reset gestures");
         reset.Click+=delegate{ResetProfile();};
-        swap.Chosen=true;Place(swap,598,280,176,40,"");
-        swap.Click+=delegate{options.WindowsFirst=!options.WindowsFirst;demo=null;RefreshWheel();};
+        trail.ForeColor=Style.Ink;
+        trail.Checked=options.Trails;
+        trail.AccessibleDescription="Follow the pointer while dragging when Windows animations are enabled.";
+        Place(trail,238,225,530,30,"Show gesture trail when Windows animations are enabled");
+        trail.CheckedChanged+=delegate{options.Trails=trail.Checked;};
+        Place(scrollOrder,233,299,540,36,"");
+        scrollOrder.AccessibleName="Scroll order";
+        for(int i=0;i<2;i++){
+            bool windowsFirst=i==0;
+            var choice=new RadioButton{
+                Bounds=new Rectangle(5+i*176,0,168,34),
+                ForeColor=Style.Ink,
+                Text=windowsFirst?"Windows first":"App first",
+                Checked=options.WindowsFirst==windowsFirst
+            };
+            scrollOrder.Controls.Add(choice);
+            choice.CheckedChanged+=delegate{
+                if(!choice.Checked)return;
+                options.WindowsFirst=windowsFirst;
+                RefreshWheel();
+            };
+        }
+        plainScroll.ForeColor=tappedScroll.ForeColor=Style.Ink;
+        plainScroll.TextAlign=tappedScroll.TextAlign=ContentAlignment.MiddleLeft;
+        Place(plainScroll,238,339,533,28,"");
+        Place(tappedScroll,238,370,533,28,"");
         RefreshWheel();
         Place(pad,234,132,540,302,"");pad.TabStop=true;pad.AccessibleName="Gesture playground";
         pad.Paint+=delegate(object sender,PaintEventArgs e){
@@ -193,7 +220,7 @@ sealed class Studio : Form
         var save=new Chip{Primary=true};Place(save,625,515,148,42,"Save & close");save.UseMnemonic=false;
         var cancel=new Chip();Place(cancel,525,515,88,42,"Cancel");cancel.Click+=delegate{Close();};
         updates.Checked=options.CheckUpdates;updates.AutoSize=false;
-        Place(updates,238,411,510,40,"Check GitHub for updates on launch");
+        Place(updates,238,430,510,40,"Check GitHub for updates on launch");
         updates.CheckedChanged+=delegate{options.CheckUpdates=updates.Checked;};
         CancelButton=cancel;Follow("@shell");Page(0);
         save.Click+=delegate{

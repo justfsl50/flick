@@ -33,12 +33,17 @@ static class SafetyChecks
         if (click.Finish(0, 0, 56) != Command.None) throw new Exception("A moving chord closed a tab");
 
         var drag = new Chord();
+        if(drag.ReturnedToOrigin(0,0,56))throw new Exception("Cancellation cue appeared before a drag");
         drag.Move(60, 0, 56);
         if (drag.Finish(0, 60, 56) != Command.None) throw new Exception("Button-up drift changed the command");
         drag.Move(0, 60, 56);
         if (drag.Finish(0, 60, 56) != Command.Close) throw new Exception("Intentional direction change was blocked");
         drag.Move(0, 0, 56);
-        if (drag.Finish(0, 0, 56) != Command.None) throw new Exception("Returning to center committed a drag");
+        if (!drag.ReturnedToOrigin(0,0,56) || drag.Finish(0,0,56)!=Command.None)
+            throw new Exception("Returning to center failed to preview cancellation");
+        drag.Move(60,0,56);
+        if(drag.ReturnedToOrigin(60,0,56) || drag.Finish(60,0,56)!=Command.Forward)
+            throw new Exception("Moving out again failed to reselect the direction");
         if (drag.Scroll(120) != Command.None) throw new Exception("A drag became a wheel action");
     }
 }

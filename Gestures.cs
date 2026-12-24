@@ -72,7 +72,7 @@ sealed class Gestures
 sealed class Chord
 {
     int count, last;
-    bool scrolled, cancelled, dragged;
+    bool scrolled, cancelled, dragged, hadDirection;
     int travel;
     Command direction;
     readonly Gestures wheel = new Gestures(0);
@@ -93,6 +93,13 @@ sealed class Chord
         if (distance < (long)threshold*threshold) return;
         dragged = true;
         direction = Gestures.Direction(dx,dy,threshold);
+        hadDirection |= direction != Command.None;
+    }
+
+    public bool ReturnedToOrigin(int dx,int dy,int threshold)
+    {
+        int radius = threshold / 2;
+        return Plain && hadDirection && (long)dx*dx + (long)dy*dy < (long)radius*radius;
     }
 
     public bool IsClick(int dx,int dy,int tolerance)

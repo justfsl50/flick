@@ -55,22 +55,48 @@ sealed class CompassDelay
 }
 sealed class Radar : Layer
 {
+    const uint GetClientAreaAnimation=0x1042;
+    [DllImport("user32.dll", EntryPoint="SystemParametersInfoW")]
+    static extern bool SystemParametersInfo(uint action,uint parameter,out int value,uint flags);
+
     public readonly CompassDelay Delay=new CompassDelay();
-    public readonly List<Point> Points=new List<Point>();
+    readonly List<Point> points=new List<Point>();
     public Profile Profile;
     public Command Selection;
-    public bool Ring;
+    public bool CancelOnRelease;
     public Point Center;
     public float Zoom;
+    public static bool WindowsAnimationsEnabled()
+    {
+        int enabled;
+        return SystemParametersInfo(GetClientAreaAnimation,0,out enabled,0) && enabled!=0;
+    }
+    public void StartTrail(Point start,bool enabled)
+    {
+        points.Clear();
+        if(enabled)points.Add(start);
+    }
+    public bool Track(Point pointer)
+    {
+        if(points.Count==0 || points[points.Count-1]==pointer)return false;
+        points.Add(pointer);
+        if(points.Count>14)points.RemoveAt(0);
+        return true;
+    }
+    public void Clear()
+    {
+        Hide();
+        points.Clear();
+    }
     protected override void PaintLayer(Graphics g)
     {
         g.SmoothingMode=SmoothingMode.AntiAlias;
-        for(int i=1;i<Points.Count;i++){
-            using(var p=new Pen(Color.FromArgb(35+172*i/Points.Count,146,196,255),Zoom*(1+2f*i/Points.Count))){
-                p.StartCap=p.EndCap=LineCap.Round;g.DrawLine(p,Points[i-1],Points[i]);
+        for(int i=1;i<points.Count;i++){
+            using(var p=new Pen(Color.FromArgb(35+172*i/points.Count,146,196,255),Zoom*(1+2f*i/points.Count))){
+                p.StartCap=p.EndCap=LineCap.Round;g.DrawLine(p,points[i-1],points[i]);
             }
         }
-        if(Ring)Glass.Draw(g,Center,Zoom,Profile,Selection);
+        Glass.Draw(g,Center,Zoom,Profile,Selection,CancelOnRelease);
     }
 }
 sealed class Preview : Overlay

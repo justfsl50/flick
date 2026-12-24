@@ -88,23 +88,40 @@ sealed class Pad : Panel {
 sealed class Row : Panel
 {
     public readonly TextBox Input=new ShortcutBox();
+    readonly Chip edit=new Chip{Chosen=true};
+    readonly Label editorHint=new Label();
+    const string shortcutHint="Press a shortcut or right-click for actions. Delete clears.";
+    const string windowsHint="Choose a Windows action from the menu.";
     public Command Action;
     public string Caption;
     string description;
     public void Describe(string value){
         description=value;
         AccessibleName=Caption+", "+value;
+        edit.Text=Input.Text.Length==0?"Assign":"Edit";
+        edit.AccessibleDescription=Input.Text.Length==0?"Unassigned":Input.Text;
         Invalidate();
+    }
+    public void SetEditing(bool editing)
+    {
+        Input.Visible=editorHint.Visible=editing;
+        edit.Visible=!editing;
+        editorHint.Text=Input.AccessibleDescription=Input.ReadOnly?windowsHint:shortcutHint;
     }
     public Row(int id,string caption){
         Action=(Command)id;Caption=caption;DoubleBuffered=true;
         Input.BorderStyle=BorderStyle.None;Input.Font=Style.Font(15,true);Input.TextAlign=HorizontalAlignment.Center;
-        Input.ForeColor=Style.Ink;Input.AccessibleName=caption;Input.BackColor=Style.Paper;
-        Input.Bounds=new Rectangle(348,20,178,24);Input.MaxLength=38;
+        Input.ForeColor=Style.Ink;Input.AccessibleName=caption+" shortcut";Input.BackColor=Style.Paper;
+        Input.Bounds=new Rectangle(348,7,178,22);Input.MaxLength=38;
         Input.GotFocus+=delegate{Input.SelectAll();Invalidate();};Input.LostFocus+=delegate{Invalidate();};
-        Controls.Add(Input);TabStop=true;SetStyle(ControlStyles.Selectable,true);
+        edit.AccessibleName="Edit "+caption+" shortcut";
+        edit.BackColor=Style.Paper;edit.Bounds=new Rectangle(463,13,70,34);
+        edit.Click+=delegate{OnClick(EventArgs.Empty);};
+        editorHint.Font=Style.Font(12,false);editorHint.ForeColor=Style.Ink;
+        editorHint.BackColor=Style.Surface;editorHint.Bounds=new Rectangle(341,31,197,29);
+        Controls.Add(Input);Controls.Add(editorHint);Controls.Add(edit);
         MouseEnter+=delegate{hover=true;Invalidate();};MouseLeave+=delegate{hover=false;Invalidate();};
-        KeyDown+=delegate(object sender,KeyEventArgs e){if(e.KeyCode==Keys.Enter || e.KeyCode==Keys.Space){e.SuppressKeyPress=true;OnClick(EventArgs.Empty);}};
+        SetEditing(false);
     }
     bool hover;
     protected override void OnPaint(PaintEventArgs e){
@@ -120,18 +137,15 @@ sealed class Row : Panel
         }
         g.Restore(t);
         Style.Label(g,Caption,new Rectangle(45,0,120,60),16,Style.Muted);
-        Style.Label(g,description=="Off"?"Unassigned":description,new Rectangle(171,0,Input.Visible?162:211,60),17,description=="Off"?Style.Muted:Style.Ink,true);
+        Style.Label(g,description=="Off"?"Unassigned":description,new Rectangle(171,0,162,60),17,description=="Off"?Style.Muted:Style.Ink,true);
         if(Input.Visible){
-            Style.Fill(g,new Rectangle(339,11,196,38),13,Style.Paper);
-            if(Input.Focused)using(var pen=new Pen(Style.Blue,1.5f))using(var p=Art.Round(new Rectangle(339,11,196,38),13))g.DrawPath(pen,p);
+            var field=new Rectangle(339,3,196,27);
+            Style.Fill(g,field,8,Style.Paper);
+            if(Input.Focused)using(var pen=new Pen(Style.Blue,1.5f))using(var p=Art.Round(field,8))g.DrawPath(pen,p);
         }else{
             string key=Input.Text;
             if(Profile.SystemAction(key) || key=="Duplicate URL")key="System";
-            if(key=="")key="Assign";
-            int w=Math.Min(151,22+key.Length*8);
-            var rect=new Rectangle(533-w,15,w,30);
-            Style.Fill(g,rect,11,Style.Gray);
-            Style.Label(g,key,rect,14,Style.Ink,true,true);
+            Style.Label(g,key,new Rectangle(335,0,119,60),14,Style.Ink,true,true);
         }
         using(var p=new Pen(Style.Gray))g.DrawLine(p,10,60,535,60);
     }
