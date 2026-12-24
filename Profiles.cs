@@ -286,11 +286,16 @@ public sealed class Settings
                     break;
             }
             string current=String.Join("|",old.Map);
+            bool isLegacySystemFallback=!old.App.StartsWith("@") &&
+                (current=="||Left desktop||||||Right desktop|Pocket|Clipboard history" ||
+                 current=="||Left desktop||||||Screenshot|Pocket|Clipboard history" ||
+                 current=="|||||||Screenshot|Pocket|Clipboard history");
             if((Profile.Editor(old.App) && current=="|Ctrl+N|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown|Ctrl+Shift+P|Ctrl+P|F11") ||
                (Profile.Editor(old.App) && current=="|Ctrl+N|Ctrl+Shift+T|Ctrl+W|Alt+Left|Alt+Right|Ctrl+PageUp|Ctrl+PageDown||Ctrl+P|F11") ||
                (old.App=="Taskmgr" && current=="||||||||||") ||
                (old.App=="explorer" && current=="|Ctrl+T||Ctrl+W|Alt+Left|Alt+Right|Ctrl+Shift+Tab|Ctrl+Tab|||F11") ||
                (old.App=="@all" && current=="||||||||||") ||
+               isLegacySystemFallback ||
                current==previous || current=="|Task view|Left desktop|Desktop|Volume down|Volume up|||Right desktop|Mute|Screenshot")
                 old.Map=old.Template().Map;
         }

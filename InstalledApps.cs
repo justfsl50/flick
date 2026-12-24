@@ -56,6 +56,8 @@ static class InstalledApps
         string p = (processName ?? "").ToLowerInvariant();
         string d = (displayName ?? "").ToLowerInvariant();
         if (Profile.IsBrowser(processName)) return "Browser";
+        if (p.IndexOf("antigravity ide", StringComparison.Ordinal) >= 0 || d.IndexOf("antigravity ide", StringComparison.Ordinal) >= 0) return "IDE / Code";
+        if (p.IndexOf("antigravity", StringComparison.Ordinal) >= 0 || d.IndexOf("antigravity", StringComparison.Ordinal) >= 0) return "AI / Agent";
         if (ContainsAny(p, d, AiTokens)) return "AI / Agent";
         if (ContainsAny(p, d, TermTokens)) return "Terminal";
         if (ContainsAny(p, d, IdeTokens) || Profile.Editor(processName)) return "IDE / Code";

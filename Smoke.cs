@@ -172,8 +172,19 @@ class Smoke {
             pageImage.Save("bin/Page"+n+".png");
         }
     }
+    editor.Follow("Antigravity");
+    editor.Page(0,1);
+    editor.Size=new System.Drawing.Size(1440,900);
+    Application.DoEvents();
+    using(var maxImg=new System.Drawing.Bitmap(editor.Width,editor.Height)){
+        editor.DrawToBitmap(maxImg,new System.Drawing.Rectangle(0,0,maxImg.Width,maxImg.Height));
+        maxImg.Save("bin/StudioMax.png");
+    }
+    editor.Size=new System.Drawing.Size(1056,739);
+    editor.Follow("explorer");
     editor.Page(0);
  }
+ if(!editor.MaximizeBox || editor.FormBorderStyle!=FormBorderStyle.Sizable)throw new Exception("Studio must be resizable and maximizable");
  using(var img=new System.Drawing.Bitmap(editor.Width,editor.Height)){
  editor.DrawToBitmap(img,new System.Drawing.Rectangle(0,0,img.Width,img.Height));
  if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1")img.Save("bin/Studio.png");
@@ -305,11 +316,18 @@ class Smoke {
     if(KeymapSync.HasCached("Code"))throw new Exception("KeymapSync.InvalidateCache failed");
     if(InstalledApps.Categorize("dia","Dia")!="Browser" ||
        InstalledApps.Categorize("Claude","Claude")!="AI / Agent" ||
+       InstalledApps.Categorize("Antigravity","Antigravity")!="AI / Agent" ||
+       InstalledApps.Categorize("Antigravity IDE","Antigravity IDE")!="IDE / Code" ||
        InstalledApps.Categorize("wezterm-gui","WezTerm")!="Terminal" ||
        InstalledApps.Categorize("Cursor","Cursor")!="IDE / Code" ||
        InstalledApps.Categorize("VideoEditor","Video Editor")=="IDE / Code" ||
        InstalledApps.Categorize("MyRandomApp","My Random App")!="Installed")
         throw new Exception("InstalledApps.Categorize failed");
+    var legAnti=new Settings();
+    legAnti.Find("Antigravity").Map="||Left desktop||||||Screenshot|Pocket|Clipboard history".Split('|');
+    legAnti.Upgrade();
+    if(legAnti.Find("Antigravity").Map[8]!="Ctrl+Shift+P" || legAnti.Find("Antigravity").Map[10]!="Ctrl+L")
+        throw new Exception("Legacy Antigravity fallback upgrade failed");
     var aiSeed=InstalledApps.SuggestTemplate("UnknownAI","Unknown AI Chat");
     if(aiSeed.Map[3]!="" || Array.Exists(aiSeed.Map,k=>k.EndsWith("Enter",StringComparison.OrdinalIgnoreCase)) || aiSeed.Label(Command.Open)!="New chat")
         throw new Exception("InstalledApps.SuggestTemplate AI failed");

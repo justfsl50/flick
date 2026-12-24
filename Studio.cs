@@ -7,13 +7,9 @@ using System.Windows.Forms;
 
 sealed class Studio : Form
 {
-    const int SidebarW = 208;
-    const int ContentX = 236;
-    const int ContentW = 576;
-
     readonly Settings options;
     readonly Switch enabled = new Switch();
-    readonly ComboBox appPicker = new ComboBox();
+    readonly PickerButton appButton = new PickerButton();
     readonly Chip[] nav = new Chip[5], tabs = new Chip[3], modes = new Chip[3];
     readonly Chip[] dragChips = new Chip[3], delayChips = new Chip[3];
     readonly CheckBox updates = new CheckBox();
@@ -33,7 +29,11 @@ sealed class Studio : Form
     readonly Row[] rows = new Row[11];
     readonly Pad pad = new Pad();
     readonly Chip reset = new Chip();
+    readonly Chip cancelBtn = new Chip();
+    readonly Chip saveBtn = new Chip { Primary = true };
+    readonly List<PickerItem> pickerItems = new List<PickerItem>();
     List<InstalledApp> installedApps = new List<InstalledApp>();
+    AppPickerPopup pickerPopup;
 
     static readonly int[][] groups = { new[] { 1, 3, 4, 5 }, new[] { 2, 8, 9, 10 }, new[] { 6, 7 } };
     static readonly int[] dragValues = { 40, 56, 76 };
@@ -42,11 +42,12 @@ sealed class Studio : Form
     static readonly string[] modeHints = {
         "Pause while holding right click to reveal the radial dial.",
         "Dock a subtle handle along any edge of the active window.",
-        "Run gestures completely invisibly with all overlays off."
+        "Run gestures invisibly with all overlays hidden."
     };
 
+    float ui = 1f;
+    int sidebarW, contentX, contentW;
     int page, section, previous = -1;
-    bool syncingPicker;
     Profile inherited, current;
     Chord demo;
     Point start, pointer;
@@ -54,6 +55,131 @@ sealed class Studio : Form
     string message = "Hold right click and drag to test";
     public bool Saved;
     public Action OpenPocket;
+
+    int S(float px) { return (int)Math.Round(px * ui); }
+
+    void ComputeMetrics()
+    {
+        sidebarW = S(234);
+        int padX = S(34);
+        int avail = Math.Max(S(580), ClientSize.Width - sidebarW - padX * 2);
+        contentW = Math.Min(avail, S(940));
+        contentX = sidebarW + (ClientSize.Width - sidebarW - contentW) / 2;
+    }
+
+    void LayoutContent()
+    {
+        ComputeMetrics();
+        int cw = contentW;
+        int cx = contentX;
+
+        // Sidebar navigation
+        for (int j = 0; j < 5; j++) {
+            int y = j < 3 ? S(84 + j * 48) : S(288 + (j - 3) * 48);
+            nav[j].Bounds = new Rectangle(S(16), y, sidebarW - S(32), S(42));
+            nav[j].Invalidate();
+        }
+
+        // Page 0: header controls
+        int switchW = S(116), switchH = S(32);
+        enabled.UiScale = ui;
+        enabled.Bounds = new Rectangle(cx + cw - switchW, S(34), switchW, switchH);
+
+        int pickerLabelW = S(68);
+        int scanW = S(106);
+        int pickerW = Math.Max(S(260), Math.Min(S(380), cw - pickerLabelW - scanW - S(16)));
+        appButton.UiScale = ui;
+        appButton.Bounds = new Rectangle(cx + pickerLabelW, S(102), pickerW, S(36));
+        scanBtn.Bounds = new Rectangle(appButton.Right + S(12), S(102), scanW, S(36));
+
+        // Segmented tabs
+        int tabTrackH = S(44);
+        int tabPad = S(4);
+        int tabW = (cw - tabPad * 2) / 3;
+        for (int i = 0; i < 3; i++) {
+            tabs[i].Bounds = new Rectangle(cx + tabPad + i * tabW, S(156) + tabPad, i == 2 ? cw - tabPad * 2 - tabW * 2 : tabW, tabTrackH - tabPad * 2);
+        }
+
+        // Binding rows
+        int rowH = Math.Max(S(60), Math.Min(S(74), (ClientSize.Height - S(356)) / 4));
+        int rowTop = S(234);
+        for (int i = 1; i <= 10; i++) {
+            int rank = Array.IndexOf(groups[section], i);
+            var r = rows[i];
+            r.UiScale = ui;
+            r.Width = cw;
+            r.Height = rowH;
+            r.Left = cx;
+            if (rank >= 0) r.Top = rowTop + rank * (rowH + S(4));
+            r.LayoutRow();
+            r.Invalidate();
+        }
+
+        // Page 1: Practice pad
+        int padTop = S(106);
+        int footerTop = ClientSize.Height - S(72);
+        int tipH = S(50);
+        int padH = Math.Max(S(300), footerTop - padTop - tipH - S(28));
+        pad.Bounds = new Rectangle(cx, padTop, cw, padH);
+
+        // Page 2: Preferences cards
+        int cardPad = S(18);
+        int innerW = cw - cardPad * 2;
+        int c1Top = S(106), c1H = S(130);
+        int segW = (innerW - S(8)) / 3;
+        for (int i = 0; i < 3; i++) {
+            modes[i].Bounds = new Rectangle(cx + cardPad + S(4) + i * segW, c1Top + S(42), i == 2 ? innerW - S(8) - segW * 2 : segW, S(34));
+        }
+        trail.Font = Style.Font(13f * ui, false);
+        trail.Bounds = new Rectangle(cx + cardPad, c1Top + S(96), innerW, S(24));
+
+        int c2Top = c1Top + c1H + S(14), c2H = S(132);
+        scrollOrder.Bounds = new Rectangle(cx + cardPad, c2Top + S(38), innerW, S(34));
+        for (int i = 0; i < scrollOrder.Controls.Count; i++) {
+            var rb = scrollOrder.Controls[i] as RadioButton;
+            if (rb != null) {
+                rb.Font = Style.Font(13.5f * ui, true);
+                rb.Bounds = new Rectangle(i * S(190), S(2), S(180), S(30));
+            }
+        }
+        plainScroll.Font = tappedScroll.Font = Style.Font(12.5f * ui, false);
+        plainScroll.Bounds = new Rectangle(cx + cardPad, c2Top + S(76), innerW, S(24));
+        tappedScroll.Bounds = new Rectangle(cx + cardPad, c2Top + S(100), innerW, S(24));
+
+        int c3Top = c2Top + c2H + S(14), c3H = S(98);
+        int halfW = (innerW - S(20)) / 2;
+        int dSegW = (halfW - S(8)) / 3;
+        for (int i = 0; i < 3; i++) {
+            dragChips[i].Bounds = new Rectangle(cx + cardPad + S(4) + i * dSegW, c3Top + S(44), i == 2 ? halfW - S(8) - dSegW * 2 : dSegW, S(34));
+            delayChips[i].Bounds = new Rectangle(cx + cardPad + halfW + S(20) + S(4) + i * dSegW, c3Top + S(44), i == 2 ? halfW - S(8) - dSegW * 2 : dSegW, S(34));
+        }
+
+        int c4Top = c3Top + c3H + S(14);
+        int col2 = cx + cardPad + Math.Max(S(210), cw / 3);
+        int chkH = S(26);
+        int chkFont = (int)Math.Round(12.5f * ui);
+        var checkFont = Style.Font(chkFont, false);
+        previewBox.Font = undoBox.Font = closeBox.Font = wheelBox.Font = startupBox.Font = updates.Font = checkFont;
+        previewBox.Bounds = new Rectangle(cx + cardPad, c4Top + S(14), S(190), chkH);
+        undoBox.Bounds = new Rectangle(cx + cardPad, c4Top + S(42), S(190), chkH);
+        startupBox.Bounds = new Rectangle(cx + cardPad, c4Top + S(70), S(200), chkH);
+        closeBox.Bounds = new Rectangle(col2, c4Top + S(14), S(220), chkH);
+        wheelBox.Bounds = new Rectangle(col2, c4Top + S(42), S(220), chkH);
+        updates.Bounds = new Rectangle(col2, c4Top + S(70), Math.Max(S(240), cw - (col2 - cx) - S(168)), chkH);
+        storeStartupNote.Font = Style.Font(12f * ui, false);
+        storeStartupNote.Bounds = new Rectangle(cx + cardPad, c4Top + S(70), Math.Max(S(300), innerW - S(170)), chkH);
+
+        exportBtn.Bounds = new Rectangle(cx + cw - cardPad - S(162), c4Top + S(34), S(76), S(34));
+        importBtn.Bounds = new Rectangle(cx + cw - cardPad - S(76), c4Top + S(34), S(76), S(34));
+
+        // Footer buttons
+        int btnY = ClientSize.Height - S(52);
+        reset.Bounds = new Rectangle(cx, btnY, S(142), S(38));
+        saveBtn.Bounds = new Rectangle(cx + cw - S(146), btnY, S(146), S(38));
+        cancelBtn.Bounds = new Rectangle(saveBtn.Left - S(106), btnY, S(94), S(38));
+
+        Invalidate();
+    }
 
     internal void Page(int value, int group = 0, int active = 0)
     {
@@ -63,6 +189,7 @@ sealed class Studio : Form
         pad.Capture = false;
         highlight = Command.None;
         message = "Hold right click and drag to test";
+        ClosePicker();
 
         for (int i = 0; i < 3; i++) {
             nav[i].Chosen = i == page;
@@ -78,7 +205,6 @@ sealed class Studio : Form
             int rank = Array.IndexOf(groups[section], i);
             var r = rows[i];
             r.Visible = page == 0 && rank >= 0;
-            if (rank >= 0) r.Top = 194 + rank * 56;
             r.SetEditing(i == active);
             r.Invalidate();
         }
@@ -87,8 +213,9 @@ sealed class Studio : Form
         startupBox.Visible = updates.Visible = page == 2 && !Settings.IsStoreBuild;
         storeStartupNote.Visible = page == 2 && Settings.IsStoreBuild;
         exportBtn.Visible = importBtn.Visible = page == 2;
-        enabled.Visible = reset.Visible = appPicker.Visible = scanBtn.Visible = page == 0;
+        enabled.Visible = reset.Visible = appButton.Visible = scanBtn.Visible = page == 0;
         pad.Visible = page == 1;
+        LayoutContent();
         pad.Invalidate();
         Invalidate();
     }
@@ -123,30 +250,30 @@ sealed class Studio : Form
         return best;
     }
 
-    void Place(Control c, int x, int y, int w, int h, string label)
+    void Place(Control c, string label)
     {
-        c.Bounds = new Rectangle(x, y, w, h);
         c.Text = label;
         c.BackColor = Style.Paper;
         Controls.Add(c);
     }
 
-    void StyleCheck(CheckBox box, int x, int y, int w, int h, string text, bool initial)
+    void StyleCheck(CheckBox box, string text, bool initial)
     {
         box.AutoSize = false;
         box.Checked = initial;
         box.ForeColor = Style.Ink;
-        box.Font = Style.Font(12f, false);
+        box.Font = Style.Font(12.5f * ui, false);
         box.Cursor = Cursors.Hand;
-        Place(box, x, y, w, h, text);
+        Place(box, text);
+        box.BackColor = Style.Surface;
     }
 
-    void Group(Chip[] chips, int left, int top, int width, int height, string[] labels, Color bg, Action<int> action)
+    void Group(Chip[] chips, string[] labels, Color bg, Action<int> action)
     {
         for (int i = 0; i < 3; i++) {
             int index = i;
             var b = chips[i] = new Chip { Segment = true };
-            Place(b, left + width * i, top, width, height, labels[i]);
+            Place(b, labels[i]);
             b.BackColor = bg;
             b.Click += delegate { action(index); };
         }
@@ -162,36 +289,56 @@ sealed class Studio : Form
 
     void PopulatePicker()
     {
-        syncingPicker = true;
-        appPicker.BeginUpdate();
-        appPicker.Items.Clear();
+        pickerItems.Clear();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var items = new List<PickerItem>();
+        var builtIn = new List<PickerItem>();
         foreach (var p in options.Profiles) {
             if (p == null || String.IsNullOrEmpty(p.App) || !seen.Add(p.App)) continue;
             string badge = p.App.StartsWith("@") ? "System" : InstalledApps.Categorize(p.App, p.Title);
             if (badge == "Installed" || badge == "Preset") badge = "Built-in";
-            items.Add(new PickerItem(p.App, p.Title, badge, null));
+            builtIn.Add(new PickerItem(p.App, p.Title, badge, null));
         }
-        items.Sort(delegate(PickerItem a, PickerItem b) {
+        builtIn.Sort(delegate(PickerItem a, PickerItem b) {
             int ra = a.App == "@shell" ? 0 : a.App == "@browsers" ? 1 : a.App == "@all" ? 2 : 3;
             int rb = b.App == "@shell" ? 0 : b.App == "@browsers" ? 1 : b.App == "@all" ? 2 : 3;
             if (ra != rb) return ra.CompareTo(rb);
             return String.Compare(a.Label, b.Label, StringComparison.OrdinalIgnoreCase);
         });
-        foreach (var item in items) appPicker.Items.Add(item);
+        pickerItems.AddRange(builtIn);
 
-        // Append apps discovered on this PC that aren't already in the built-in profile list.
-        var deviceItems = new List<PickerItem>();
         foreach (var app in installedApps) {
             if (app == null || !seen.Add(app.ProcessName)) continue;
-            deviceItems.Add(new PickerItem(app.ProcessName, app.DisplayName, app.Category, InstalledApps.SuggestTemplate(app.ProcessName, app.DisplayName)));
+            pickerItems.Add(new PickerItem(app.ProcessName, app.DisplayName, app.Category, InstalledApps.SuggestTemplate(app.ProcessName, app.DisplayName)));
         }
-        foreach (var item in deviceItems) appPicker.Items.Add(item);
-
         SyncPickerSelection();
-        appPicker.EndUpdate();
-        syncingPicker = false;
+    }
+
+    void OpenPicker()
+    {
+        ClosePicker();
+        Point screenPt = appButton.PointToScreen(new Point(0, appButton.Height + S(6)));
+        int popupW = Math.Max(appButton.Width, S(390));
+        int popupH = S(390);
+        var work = Screen.FromControl(this).WorkingArea;
+        int px = Math.Max(work.Left + 8, Math.Min(work.Right - popupW - 8, screenPt.X));
+        int py = screenPt.Y + popupH > work.Bottom - 8 ? Math.Max(work.Top + 8, appButton.PointToScreen(Point.Empty).Y - popupH - S(6)) : screenPt.Y;
+
+        pickerPopup = new AppPickerPopup(pickerItems, current != null ? current.App : null, ui, delegate(PickerItem picked) {
+            ClosePicker();
+            if (picked != null) Follow(picked.App, picked.Suggested);
+        });
+        pickerPopup.Bounds = new Rectangle(px, py, popupW, popupH);
+        pickerPopup.FormClosed += delegate { pickerPopup = null; };
+        pickerPopup.Show(this);
+    }
+
+    void ClosePicker()
+    {
+        if (pickerPopup != null && !pickerPopup.IsDisposed) {
+            var p = pickerPopup;
+            pickerPopup = null;
+            p.Close();
+        }
     }
 
     void ScanInstalled()
@@ -199,9 +346,8 @@ sealed class Studio : Form
         installedApps = InstalledApps.Scan();
         PopulatePicker();
         int extra = 0;
-        for (int i = 0; i < appPicker.Items.Count; i++) {
-            var it = appPicker.Items[i] as PickerItem;
-            if (it != null && it.Suggested != null) extra++;
+        for (int i = 0; i < pickerItems.Count; i++) {
+            if (pickerItems[i].Suggested != null) extra++;
         }
         if (current != null && !current.App.StartsWith("@") && current.IsDefaultMap()) {
             var synced = current.Snapshot();
@@ -215,22 +361,9 @@ sealed class Studio : Form
     void SyncPickerSelection()
     {
         if (current == null) return;
-        bool was = syncingPicker;
-        syncingPicker = true;
-        int found = -1;
-        for (int i = 0; i < appPicker.Items.Count; i++) {
-            var it = appPicker.Items[i] as PickerItem;
-            if (it != null && String.Equals(it.App, current.App, StringComparison.OrdinalIgnoreCase)) {
-                found = i;
-                break;
-            }
-        }
-        if (found < 0) {
-            appPicker.Items.Insert(0, new PickerItem(current.App, current.Title, InstalledApps.Categorize(current.App, current.Title), null));
-            found = 0;
-        }
-        if (appPicker.SelectedIndex != found) appPicker.SelectedIndex = found;
-        syncingPicker = was;
+        string cat = current.App.StartsWith("@") ? "System" : InstalledApps.Categorize(current.App, current.Title);
+        if (cat == "Installed" || cat == "Preset") cat = "Built-in";
+        appButton.SetItem(current.Title, cat);
     }
 
     int CountBound(Profile p)
@@ -250,41 +383,43 @@ sealed class Studio : Form
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
-        // Matte sidebar rail
+        // Elevated sidebar rail
         using (var brush = new SolidBrush(Style.Rail))
-            g.FillRectangle(brush, 0, 0, SidebarW, Height);
+            g.FillRectangle(brush, 0, 0, sidebarW, Height);
         using (var pen = new Pen(Style.Gray)) {
-            g.DrawLine(pen, SidebarW, 0, SidebarW, Height);
-            g.DrawLine(pen, ContentX, 532, ContentX + ContentW, 532);
-            g.DrawLine(pen, 20, 224, SidebarW - 20, 224);
+            g.DrawLine(pen, sidebarW, 0, sidebarW, ClientSize.Height);
+            g.DrawLine(pen, contentX, ClientSize.Height - S(68), contentX + contentW, ClientSize.Height - S(68));
+            g.DrawLine(pen, S(22), S(246), sidebarW - S(22), S(246));
         }
 
         // Brand mark in sidebar
-        Style.DrawAppBadge(g, 20, 22, 28);
-        Style.Label(g, "Flick", new Rectangle(56, 17, 80, 36), 19f, Style.Ink, true);
-        var verBadge = new Rectangle(136, 26, 48, 20);
-        Style.FillAndStroke(g, verBadge, 5, Style.Surface, Style.Gray, 1f);
-        Style.Label(g, Settings.AppVersion, verBadge, 10.5f, Style.Muted, true, true);
+        Style.DrawAppBadge(g, S(22), S(24), S(32));
+        Style.Label(g, "Flick", new Rectangle(S(64), S(19), S(88), S(40)), 21f * ui, Style.Ink, true);
+        var verBadge = new Rectangle(sidebarW - S(72), S(30), S(54), S(22));
+        Style.FillAndStroke(g, verBadge, S(6), Style.Surface, Style.Edge, 1f);
+        Style.Label(g, Settings.AppVersion, verBadge, 11f * ui, Style.Muted, true, true);
 
         // Sidebar utility section caption
-        Style.Label(g, "UTILITIES", new Rectangle(22, 236, 160, 18), 10f, Style.Subtle, true);
+        Style.Label(g, "UTILITIES", new Rectangle(S(24), S(260), S(160), S(20)), 11f * ui, Style.Subtle, true);
 
         // Sidebar active profile summary card
         if (current != null) {
-            var card = new Rectangle(16, 514, SidebarW - 32, 62);
-            Style.GlassCard(g, card, 8, false);
+            int cardH = S(72);
+            var card = new Rectangle(S(16), ClientSize.Height - cardH - S(18), sidebarW - S(32), cardH);
+            Style.GlassCard(g, card, S(10), false);
+            int dotSize = Math.Max(7, S(8));
             using (var dot = new SolidBrush(enabled.Checked ? Style.Success : Style.Subtle))
-                g.FillEllipse(dot, card.X + 12, card.Y + 15, 7, 7);
-            Style.Label(g, current.Title, new Rectangle(card.X + 25, card.Y + 7, card.Width - 34, 22), 12f, Style.Ink, true);
+                g.FillEllipse(dot, card.X + S(14), card.Y + S(18), dotSize, dotSize);
+            Style.Label(g, current.Title, new Rectangle(card.X + S(30), card.Y + S(10), card.Width - S(40), S(24)), 13.5f * ui, Style.Ink, true);
             int totalBound = CountBound(current);
             string summary = enabled.Checked ? totalBound + " of 10 bindings active" : "Paused for this app";
-            Style.Label(g, summary, new Rectangle(card.X + 12, card.Y + 32, card.Width - 20, 20), 11f, Style.Muted, false);
+            Style.Label(g, summary, new Rectangle(card.X + S(14), card.Y + S(38), card.Width - S(24), S(22)), 12f * ui, Style.Muted, false);
         }
 
         if (current == null) return;
 
         string title = page == 0 ? current.Title : page == 1 ? "Practice" : "Preferences";
-        Style.Label(g, title, new Rectangle(ContentX, 20, page == 0 ? 310 : ContentW, 38), 25f, Style.Ink, true);
+        Style.Label(g, title, new Rectangle(contentX, S(22), page == 0 ? contentW - S(130) : contentW, S(44)), 28f * ui, Style.Ink, true);
 
         string source = "Built-in profile";
         if (previous >= 0 && !Settings.IsBuiltIn(current.App)) source = "Custom app override";
@@ -298,61 +433,69 @@ sealed class Studio : Form
         string subtitle = page == 0 ? source
             : page == 1 ? "Rehearse gestures for " + current.Title + " — no shortcuts fire."
             : "Global timing, scroll order, overlay behavior and backup.";
-        Style.Label(g, subtitle, new Rectangle(ContentX + 1, 60, page == 0 ? 330 : ContentW, 22), 12.5f, Style.Muted, false);
+        Style.Label(g, subtitle, new Rectangle(contentX + 2, S(68), page == 0 ? contentW - S(130) : contentW, S(24)), 13.5f * ui, Style.Muted, false);
 
         if (page == 0) {
+            Style.Label(g, "PROFILE", new Rectangle(contentX + 2, S(102), S(64), S(36)), 11f * ui, Style.Subtle, true);
+
             // Segmented tab track
-            Style.GlassCard(g, new Rectangle(ContentX, 134, ContentW, 40), 8, false);
+            Style.GlassCard(g, new Rectangle(contentX, S(156), contentW, S(44)), S(10), false);
 
-            // Column headers
-            Style.Label(g, "GESTURE", new Rectangle(ContentX + 50, 177, 108, 16), 9.5f, Style.Subtle, true);
-            Style.Label(g, "ACTION", new Rectangle(ContentX + 162, 177, 160, 16), 9.5f, Style.Subtle, true);
-            Style.Label(g, "BINDING", new Rectangle(ContentX + 390, 177, 104, 16), 9.5f, Style.Subtle, true, true);
+            // Pixel-aligned column headers matching Row internals directly.
+            int hdrY = S(210);
+            int hdrH = S(20);
+            var refRow = rows[1];
+            Style.Label(g, "GESTURE", new Rectangle(contentX + refRow.GestureX, hdrY, S(120), hdrH), 10.5f * ui, Style.Subtle, true);
+            Style.Label(g, "ACTION", new Rectangle(contentX + refRow.ActionX, hdrY, S(160), hdrH), 10.5f * ui, Style.Subtle, true);
+            Style.Label(g, "BINDING", new Rectangle(contentX + refRow.BindingRight - S(120), hdrY, S(112), hdrH), 10.5f * ui, Style.Subtle, true, true);
 
+            int rowH = refRow.Height;
+            int rowTop = S(234);
             string help = section == 0 ? "Hold right click and drag in a cardinal direction. Release inside the center ring to cancel."
                 : section == 1 ? "Hold right click and drag toward a corner. Click any row or Edit to rebind."
                 : options.WindowsFirst ? "Hold right click, tap left once, then scroll to cycle app items." : "Hold right click and scroll to cycle app items.";
             if (section != 2 && Array.TrueForAll(groups[section], i => String.IsNullOrEmpty(current.Map[i])))
                 help = options.WindowsFirst ? "No drag bindings here. Hold right click and scroll to switch windows." : "No drag bindings here. Hold right, tap left, then scroll to switch windows.";
-            Style.Label(g, help, new Rectangle(ContentX + 2, 434, ContentW, 26), 11.5f, Style.Subtle, false);
 
             if (section == 2) {
-                var info = new Rectangle(ContentX, 326, ContentW, 74);
-                Style.GlassCard(g, info, 8, false);
-                Style.Label(g, "Window switching", new Rectangle(info.X + 16, info.Y + 13, 300, 22), 13.5f, Style.Ink, true);
+                var info = new Rectangle(contentX, rowTop + 2 * (rowH + S(4)) + S(16), contentW, S(86));
+                Style.GlassCard(g, info, S(10), false);
+                Style.Label(g, "Window switching", new Rectangle(info.X + S(18), info.Y + S(14), S(320), S(26)), 14.5f * ui, Style.Ink, true);
                 Style.Label(g, options.WindowsFirst ? "Hold right click and scroll up or down to switch between open windows."
                     : "Hold right click, tap left once, then scroll to switch between open windows.",
-                    new Rectangle(info.X + 16, info.Y + 38, info.Width - 32, 22), 12f, Style.Muted, false);
+                    new Rectangle(info.X + S(18), info.Y + S(44), info.Width - S(36), S(26)), 13f * ui, Style.Muted, false);
+                Style.Label(g, help, new Rectangle(contentX + 2, info.Bottom + S(16), contentW, S(26)), 12.5f * ui, Style.Subtle, false);
+            } else {
+                Style.Label(g, help, new Rectangle(contentX + 2, rowTop + 4 * (rowH + S(4)) + S(14), contentW, S(26)), 12.5f * ui, Style.Subtle, false);
             }
-
-            // Subtle app picker label
-            Style.Label(g, "PROFILE", new Rectangle(ContentX + 1, 90, 56, 28), 9.5f, Style.Subtle, true);
         } else if (page == 2) {
-            // Card 1: Display
-            Style.GlassCard(g, new Rectangle(ContentX, 94, ContentW, 114), 8, false);
-            Style.Label(g, "Overlay display", new Rectangle(ContentX + 14, 102, 240, 20), 12.5f, Style.Ink, true);
-            Style.FillAndStroke(g, new Rectangle(ContentX + 14, 126, ContentW - 28, 36), 7, Style.Paper, Style.Gray, 1f);
-            Style.Label(g, modeHints[(int)options.Display], new Rectangle(ContentX + 16, 165, ContentW - 32, 18), 11f, Style.Subtle, false);
+            int cardPad = S(18);
+            int innerW = contentW - cardPad * 2;
+            int c1Top = S(106), c1H = S(130);
+            Style.GlassCard(g, new Rectangle(contentX, c1Top, contentW, c1H), S(10), false);
+            Style.Label(g, "Overlay display", new Rectangle(contentX + cardPad, c1Top + S(12), S(260), S(24)), 14f * ui, Style.Ink, true);
+            Style.FillAndStroke(g, new Rectangle(contentX + cardPad, c1Top + S(38), innerW, S(42)), S(8), Style.Paper, Style.Gray, 1f);
+            Style.Label(g, modeHints[(int)options.Display], new Rectangle(contentX + cardPad + S(2), c1Top + S(81), innerW, S(18)), 11.5f * ui, Style.Subtle, false);
 
-            // Card 2: Scroll order
-            Style.GlassCard(g, new Rectangle(ContentX, 218, ContentW, 118), 8, false);
-            Style.Label(g, "Scroll order", new Rectangle(ContentX + 14, 226, 240, 20), 12.5f, Style.Ink, true);
+            int c2Top = c1Top + c1H + S(14), c2H = S(132);
+            Style.GlassCard(g, new Rectangle(contentX, c2Top, contentW, c2H), S(10), false);
+            Style.Label(g, "Scroll order", new Rectangle(contentX + cardPad, c2Top + S(12), S(260), S(24)), 14f * ui, Style.Ink, true);
 
-            // Card 3: Sensitivity & timing
-            Style.GlassCard(g, new Rectangle(ContentX, 346, ContentW, 86), 8, false);
-            Style.Label(g, "Drag distance", new Rectangle(ContentX + 14, 355, 220, 18), 12f, Style.Ink, true);
-            Style.Label(g, "Dial pause delay", new Rectangle(ContentX + 300, 355, 220, 18), 12f, Style.Ink, true);
-            Style.FillAndStroke(g, new Rectangle(ContentX + 14, 378, 264, 36), 7, Style.Paper, Style.Gray, 1f);
-            Style.FillAndStroke(g, new Rectangle(ContentX + 298, 378, 264, 36), 7, Style.Paper, Style.Gray, 1f);
+            int c3Top = c2Top + c2H + S(14), c3H = S(98);
+            int halfW = (innerW - S(20)) / 2;
+            Style.GlassCard(g, new Rectangle(contentX, c3Top, contentW, c3H), S(10), false);
+            Style.Label(g, "Drag distance", new Rectangle(contentX + cardPad, c3Top + S(12), S(220), S(24)), 14f * ui, Style.Ink, true);
+            Style.Label(g, "Dial pause delay", new Rectangle(contentX + cardPad + halfW + S(20), c3Top + S(12), S(240), S(24)), 14f * ui, Style.Ink, true);
+            Style.FillAndStroke(g, new Rectangle(contentX + cardPad, c3Top + S(40), halfW, S(42)), S(8), Style.Paper, Style.Gray, 1f);
+            Style.FillAndStroke(g, new Rectangle(contentX + cardPad + halfW + S(20), c3Top + S(40), halfW, S(42)), S(8), Style.Paper, Style.Gray, 1f);
 
-            // Card 4: Utility options & backup
-            Style.GlassCard(g, new Rectangle(ContentX, 442, ContentW, 80), 8, false);
+            int c4Top = c3Top + c3H + S(14), c4H = S(108);
+            Style.GlassCard(g, new Rectangle(contentX, c4Top, contentW, c4H), S(10), false);
         } else {
-            // Practice page helper footer
-            var strip = new Rectangle(ContentX, 470, ContentW, 46);
-            Style.GlassCard(g, strip, 8, false);
+            var strip = new Rectangle(contentX, pad.Bottom + S(14), contentW, S(50));
+            Style.GlassCard(g, strip, S(10), false);
             Style.Label(g, "Tip:  Hold right and tap left twice for Up  ·  three times for Down  ·  scroll to test wheel switching.",
-                new Rectangle(strip.X + 14, strip.Y, strip.Width - 28, strip.Height), 11.5f, Style.Muted, false, true);
+                new Rectangle(strip.X + S(16), strip.Y, strip.Width - S(32), strip.Height), 12.5f * ui, Style.Muted, false, true);
         }
     }
 
@@ -360,23 +503,26 @@ sealed class Studio : Form
     {
         Style.Dark(this);
         options = settings;
-        Text = "Flick " + Settings.AppVersion + " — Settings";
+        ui = Style.DpiScale(this);
+        Text = "Flick — Settings";
         BackColor = Style.Paper;
-        Font = Style.Font(13f, false);
+        Font = Style.Font(13.5f * ui, false);
         DoubleBuffered = true;
         Icon = Style.AppIcon;
         AutoScaleMode = AutoScaleMode.None;
-        ClientSize = new Size(840, 594);
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MaximizeBox = true;
+        MinimizeBox = true;
+        MinimumSize = new Size(S(900), S(640));
+        ClientSize = new Size(S(1040), S(700));
         StartPosition = FormStartPosition.CenterScreen;
-        FormBorderStyle = FormBorderStyle.FixedSingle;
-        MaximizeBox = false;
 
         // Sidebar navigation
         string[] links = { "Gestures", "Practice", "Preferences", "Pocket", "Quick start" };
         for (int j = 0; j < 5; j++) {
             int n = j;
             var button = nav[n] = new Chip { Nav = n };
-            Place(button, 14, n < 3 ? 74 + n * 44 : 260 + (n - 3) * 44, SidebarW - 28, 38, links[n]);
+            Place(button, links[n]);
             button.BackColor = Style.Rail;
             button.Click += delegate {
                 if (n < 3) Page(n);
@@ -385,47 +531,22 @@ sealed class Studio : Form
             };
         }
 
-        // App profile picker
-        appPicker.DropDownStyle = ComboBoxStyle.DropDownList;
-        appPicker.DrawMode = DrawMode.OwnerDrawFixed;
-        appPicker.ItemHeight = 24;
-        appPicker.FlatStyle = FlatStyle.Flat;
-        appPicker.BackColor = Style.Surface;
-        appPicker.ForeColor = Style.Ink;
-        appPicker.Font = Style.Font(12.5f, true);
-        appPicker.AccessibleName = "App profile";
-        appPicker.Bounds = new Rectangle(ContentX + 58, 90, 260, 30);
-        appPicker.DrawItem += delegate(object sender, DrawItemEventArgs e) {
-            if (e.Index < 0) return;
-            bool selected = (e.State & DrawItemState.Selected) != 0;
-            using (var bg = new SolidBrush(selected ? Style.Accent : Style.Surface))
-                e.Graphics.FillRectangle(bg, e.Bounds);
-            var item = appPicker.Items[e.Index] as PickerItem;
-            string label = item != null ? item.Label : appPicker.Items[e.Index].ToString();
-            Style.Label(e.Graphics, label, new Rectangle(e.Bounds.X + 8, e.Bounds.Y, e.Bounds.Width - 88, e.Bounds.Height),
-                12f, selected ? Color.White : Style.Ink, selected);
-            if (item != null && !String.IsNullOrEmpty(item.Category)) {
-                Style.Label(e.Graphics, item.Category, new Rectangle(e.Bounds.Right - 80, e.Bounds.Y, 72, e.Bounds.Height),
-                    10f, selected ? Color.FromArgb(220, 255, 255, 255) : Style.Subtle, false, true);
-            }
-        };
-        appPicker.SelectedIndexChanged += delegate {
-            if (syncingPicker) return;
-            var item = appPicker.SelectedItem as PickerItem;
-            if (item != null) Follow(item.App, item.Suggested);
-        };
-        Controls.Add(appPicker);
+        // Sleek Apple-style rounded app picker button (opens searchable Spotlight popover)
+        appButton.AccessibleName = "App profile";
+        appButton.BackColor = Style.Paper;
+        appButton.Click += delegate { OpenPicker(); };
+        Controls.Add(appButton);
 
         // Scan installed apps button
         scanBtn.AccessibleName = "Scan installed apps on this device";
-        Place(scanBtn, ContentX + 328, 89, 88, 30, "Scan apps");
+        Place(scanBtn, "Scan apps");
         scanBtn.Click += delegate { ScanInstalled(); };
 
         // Enabled switch
-        Place(enabled, ContentX + ContentW - 102, 28, 102, 28, "Enable gestures");
+        Place(enabled, "Enable gestures");
 
         // Gesture section tabs
-        Group(tabs, ContentX + 4, 138, 189, 32, new[] { "Directions", "Diagonals", "Scroll" }, Style.Surface, delegate(int n) { Page(0, n); });
+        Group(tabs, new[] { "Directions", "Diagonals", "Scroll" }, Style.Surface, delegate(int n) { Page(0, n); });
 
         // Gesture binding rows
         int[] ids = { 1, 3, 5, 4, 2, 8, 9, 10, 6, 7 };
@@ -433,7 +554,7 @@ sealed class Studio : Form
             int i = ids[k];
             var row = rows[i] = new Row(i, names[i]);
             boxes[i] = row.Input;
-            Place(row, ContentX, 194, ContentW, 54, "");
+            Place(row, "");
             row.Cursor = Cursors.Hand;
             row.Click += delegate { Edit(i); };
 
@@ -470,29 +591,26 @@ sealed class Studio : Form
         }
 
         // Preferences: Display mode
-        Group(modes, ContentX + 18, 130, 180, 28, Enum.GetNames(typeof(Mode)), Style.Paper, delegate(int i) {
+        Group(modes, Enum.GetNames(typeof(Mode)), Style.Paper, delegate(int i) {
             options.Display = (Mode)i;
             SelectGroup(modes, i);
             Invalidate();
         });
         SelectGroup(modes, (int)options.Display);
 
-        StyleCheck(trail, ContentX + 16, 184, 520, 20, "Show gesture trail when Windows animations are enabled", options.Trails);
-        trail.BackColor = Style.Surface;
+        StyleCheck(trail, "Show gesture trail when Windows animations are enabled", options.Trails);
         trail.AccessibleDescription = "Follow the pointer while dragging when Windows animations are enabled.";
         trail.CheckedChanged += delegate { options.Trails = trail.Checked; };
 
         // Preferences: Scroll order (preserving Smoke.cs AccessibleName & label prefixes)
-        Place(scrollOrder, ContentX + 14, 248, ContentW - 28, 30, "");
+        Place(scrollOrder, "");
         scrollOrder.BackColor = Style.Surface;
         scrollOrder.AccessibleName = "Scroll order";
         for (int i = 0; i < 2; i++) {
             bool windowsFirst = i == 0;
             var choice = new RadioButton {
-                Bounds = new Rectangle(2 + i * 164, 2, 156, 26),
                 ForeColor = Style.Ink,
                 BackColor = Style.Surface,
-                Font = Style.Font(12.5f, true),
                 Cursor = Cursors.Hand,
                 Text = windowsFirst ? "Windows first" : "App first",
                 Checked = options.WindowsFirst == windowsFirst
@@ -505,39 +623,36 @@ sealed class Studio : Form
             };
         }
         plainScroll.ForeColor = tappedScroll.ForeColor = Style.Muted;
-        plainScroll.Font = tappedScroll.Font = Style.Font(11.5f, false);
         plainScroll.TextAlign = tappedScroll.TextAlign = ContentAlignment.MiddleLeft;
-        Place(plainScroll, ContentX + 16, 282, ContentW - 32, 22, "");
-        Place(tappedScroll, ContentX + 16, 306, ContentW - 32, 22, "");
+        Place(plainScroll, "");
+        Place(tappedScroll, "");
         plainScroll.BackColor = tappedScroll.BackColor = Style.Surface;
         RefreshWheel();
 
         // Preferences: Sensitivity & timing
-        Group(dragChips, ContentX + 18, 382, 85, 28, new[] { "Compact", "Standard", "Wide" }, Style.Paper, delegate(int i) {
+        Group(dragChips, new[] { "Compact", "Standard", "Wide" }, Style.Paper, delegate(int i) {
             options.DragThreshold = dragValues[i];
             SelectGroup(dragChips, i);
             pad.Invalidate();
         });
         SelectGroup(dragChips, NearestIndex(dragValues, options.DragThreshold));
 
-        Group(delayChips, ContentX + 302, 382, 85, 28, new[] { "120 ms", "300 ms", "500 ms" }, Style.Paper, delegate(int i) {
+        Group(delayChips, new[] { "120 ms", "300 ms", "500 ms" }, Style.Paper, delegate(int i) {
             options.CompassDelayMs = delayValues[i];
             SelectGroup(delayChips, i);
         });
         SelectGroup(delayChips, NearestIndex(delayValues, options.CompassDelayMs));
 
         // Preferences: Utility toggles & import/export
-        StyleCheck(previewBox, ContentX + 16, 452, 160, 22, "Live tab preview", options.Preview);
-        StyleCheck(undoBox, ContentX + 16, 476, 160, 22, "Undo toast", options.Undo);
-        StyleCheck(closeBox, ContentX + 190, 452, 190, 22, "Allow down / triple-click", options.Close);
-        StyleCheck(wheelBox, ContentX + 190, 476, 190, 22, "Wheel gestures", options.Wheel);
-        StyleCheck(startupBox, ContentX + 16, 498, 170, 20, "Start with Windows", Settings.StartWithWindows());
-        StyleCheck(updates, ContentX + 190, 498, 230, 20, "Check GitHub for updates on launch", options.CheckUpdates);
-        previewBox.BackColor = undoBox.BackColor = closeBox.BackColor = wheelBox.BackColor = startupBox.BackColor = updates.BackColor = Style.Surface;
+        StyleCheck(previewBox, "Live tab preview", options.Preview);
+        StyleCheck(undoBox, "Undo toast", options.Undo);
+        StyleCheck(closeBox, "Allow down / triple-click", options.Close);
+        StyleCheck(wheelBox, "Wheel gestures", options.Wheel);
+        StyleCheck(startupBox, "Start with Windows", Settings.StartWithWindows());
+        StyleCheck(updates, "Check GitHub for updates on launch", options.CheckUpdates);
         storeStartupNote.ForeColor = Style.Subtle;
-        storeStartupNote.Font = Style.Font(11f, false);
         storeStartupNote.TextAlign = ContentAlignment.MiddleLeft;
-        Place(storeStartupNote, ContentX + 16, 498, 390, 20, "Startup & updates are managed in Windows Settings and Microsoft Store.");
+        Place(storeStartupNote, "Startup & updates are managed in Windows Settings and Microsoft Store.");
         storeStartupNote.BackColor = Style.Surface;
 
         previewBox.CheckedChanged += delegate { options.Preview = previewBox.Checked; };
@@ -550,14 +665,14 @@ sealed class Studio : Form
             catch (Exception ex) { MessageBox.Show(this, ex.Message, "Start with Windows"); }
         };
 
-        Place(exportBtn, ContentX + ContentW - 142, 466, 62, 30, "Export");
-        Place(importBtn, ContentX + ContentW - 74, 466, 62, 30, "Import");
+        Place(exportBtn, "Export");
+        Place(importBtn, "Import");
         exportBtn.BackColor = importBtn.BackColor = Style.Surface;
         exportBtn.Click += delegate { ExportSettings(); };
         importBtn.Click += delegate { ImportSettings(); };
 
         // Interactive practice pad
-        Place(pad, ContentX, 94, ContentW, 362, "");
+        Place(pad, "");
         pad.TabStop = true;
         pad.AccessibleName = "Gesture playground";
         pad.Paint += DrawPad;
@@ -605,26 +720,35 @@ sealed class Studio : Form
             pad.Invalidate();
         };
         Deactivate += delegate { demo = null; pad.Capture = false; };
+        Resize += delegate { ClosePicker(); LayoutContent(); };
+        LocationChanged += delegate { ClosePicker(); };
 
         // Footer actions
-        Place(reset, ContentX, 546, 126, 34, "Reset gestures");
+        Place(reset, "Reset gestures");
         reset.Click += delegate { ResetProfile(); };
-        var cancel = new Chip();
-        Place(cancel, ContentX + ContentW - 226, 546, 86, 34, "Cancel");
-        cancel.Click += delegate { Close(); };
-        var save = new Chip { Primary = true };
-        Place(save, ContentX + ContentW - 130, 546, 130, 34, "Save & close");
-        save.UseMnemonic = false;
+        Place(cancelBtn, "Cancel");
+        cancelBtn.Click += delegate { Close(); };
+        Place(saveBtn, "Save & close");
+        saveBtn.UseMnemonic = false;
 
-        CancelButton = cancel;
+        CancelButton = cancelBtn;
         PopulatePicker();
         Follow("@shell");
         Page(0);
 #if !FLICK_SMOKE
-        Shown += delegate { BeginInvoke((Action)ScanInstalled); };
+        Shown += delegate {
+            float real = Style.DpiScale(this);
+            if (Math.Abs(real - ui) > 0.05f) {
+                ui = real;
+                MinimumSize = new Size(S(900), S(640));
+                ClientSize = new Size(Math.Max(ClientSize.Width, S(1040)), Math.Max(ClientSize.Height, S(700)));
+                LayoutContent();
+            }
+            BeginInvoke((Action)ScanInstalled);
+        };
 #endif
 
-        save.Click += delegate {
+        saveBtn.Click += delegate {
             Store();
             for (int index = 0; index < options.Profiles.Length; index++) {
                 for (int i = 1; i <= 10; i++) {
@@ -647,41 +771,52 @@ sealed class Studio : Form
         };
     }
 
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) ClosePicker();
+        base.Dispose(disposing);
+    }
+
     void DrawPad(object sender, PaintEventArgs e)
     {
         var g = e.Graphics;
         g.Clear(Style.Paper);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-        Style.FillAndStroke(g, new Rectangle(0, 0, pad.Width - 1, pad.Height - 1), 10, Style.Surface, Style.Gray, 1f);
+        Style.FillAndStroke(g, new Rectangle(0, 0, pad.Width - 1, pad.Height - 1), S(12), Style.Surface, Style.Edge, 1f);
 
         // Faint engineering grid lines
-        using (var grid = new Pen(Color.FromArgb(14, 255, 255, 255), 1f)) {
-            for (int x = 32; x < pad.Width; x += 32) g.DrawLine(grid, x, 12, x, pad.Height - 12);
-            for (int y = 32; y < pad.Height; y += 32) g.DrawLine(grid, 12, y, pad.Width - 12, y);
+        int gridStep = S(36);
+        using (var grid = new Pen(Color.FromArgb(18, 255, 255, 255), 1f)) {
+            for (int x = gridStep; x < pad.Width; x += gridStep) g.DrawLine(grid, x, 12, x, pad.Height - 12);
+            for (int y = gridStep; y < pad.Height; y += gridStep) g.DrawLine(grid, 12, y, pad.Width - 12, y);
         }
 
-        Point dialCenter = new Point(pad.Width / 2, 160);
+        int pillH = S(36);
+        int pillBottom = pad.Height - pillH - S(16);
+        float dialScale = Math.Max(1.35f * ui, Math.Min(2.3f * ui, Math.Min(pad.Width, pillBottom) / 195f));
+        Point dialCenter = new Point(pad.Width / 2, pillBottom / 2);
         if (current != null) {
             bool cancelling = demo != null && demo.ReturnedToOrigin(pointer.X - start.X, pointer.Y - start.Y, options.DragThreshold);
-            Glass.Draw(g, dialCenter, 1.48f, current, highlight, cancelling);
+            Glass.Draw(g, dialCenter, dialScale, current, highlight, cancelling);
         }
 
         // Live drag vector + threshold ring
         if (demo != null) {
-            int r = options.DragThreshold;
-            using (var ring = new Pen(Color.FromArgb(95, 64, 156, 255), 1f) { DashStyle = DashStyle.Dash })
+            int r = (int)(options.DragThreshold * ui);
+            using (var ring = new Pen(Color.FromArgb(115, 64, 156, 255), 1.2f) { DashStyle = DashStyle.Dash })
                 g.DrawEllipse(ring, start.X - r, start.Y - r, r * 2, r * 2);
-            using (var trailPen = new Pen(Style.Accent, 2.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            using (var trailPen = new Pen(Style.Accent, 2.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                 g.DrawLine(trailPen, start, pointer);
             using (var dot = new SolidBrush(Style.Ink))
-                g.FillEllipse(dot, pointer.X - 4, pointer.Y - 4, 8, 8);
+                g.FillEllipse(dot, pointer.X - 5, pointer.Y - 5, 10, 10);
         }
 
         // Bottom live status readout pill
-        var pill = new Rectangle(pad.Width / 2 - 190, pad.Height - 48, 380, 32);
-        Style.FillAndStroke(g, pill, 16, Style.Paper, Style.Gray, 1f);
-        Style.Label(g, message, pill, 12f, highlight == Command.None ? Style.Muted : Style.AccentHover, true, true);
+        int pillW = Math.Min(pad.Width - S(40), S(420));
+        var pill = new Rectangle((pad.Width - pillW) / 2, pillBottom, pillW, pillH);
+        Style.FillAndStroke(g, pill, pillH, Style.Paper, Style.Edge, 1f);
+        Style.Label(g, message, pill, 13f * ui, highlight == Command.None ? Style.Muted : Style.Blue, true, true);
     }
 
     void ExportSettings()
@@ -821,6 +956,219 @@ sealed class Studio : Form
         message = "Hold right click and drag to test";
         pad.Invalidate();
         Invalidate();
+    }
+
+    sealed class PickerButton : Button
+    {
+        public float UiScale = 1f;
+        string title = "";
+        string category = "";
+        bool hovered;
+
+        public PickerButton()
+        {
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderSize = 0;
+            Cursor = Cursors.Hand;
+            DoubleBuffered = true;
+        }
+
+        public void SetItem(string label, string cat)
+        {
+            title = label ?? "";
+            category = cat ?? "";
+            Text = title;
+            Invalidate();
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovered = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = false; Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(BackColor);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            float s = Math.Max(1f, UiScale);
+            var rect = new Rectangle(1, 1, Width - 3, Height - 3);
+            Style.FillAndStroke(g, rect, (int)(9 * s), hovered ? Style.Elevated : Style.Surface, hovered ? Style.AccentBorder : Style.Edge, 1f);
+
+            int chevArea = (int)(30 * s);
+            int badgeW = String.IsNullOrEmpty(category) ? 0 : (int)(78 * s);
+            int titleW = Math.Max(40, Width - chevArea - badgeW - (int)(20 * s));
+            Style.Label(g, title, new Rectangle((int)(14 * s), 0, titleW, Height), 13.5f * s, Style.Ink, true);
+
+            if (badgeW > 0) {
+                var pill = new Rectangle(Width - chevArea - badgeW, (Height - (int)(22 * s)) / 2, badgeW - (int)(4 * s), (int)(22 * s));
+                Style.FillAndStroke(g, pill, (int)(6 * s), Color.FromArgb(44, 44, 54), Style.Gray, 1f);
+                Style.Label(g, category, pill, 10.5f * s, Style.Muted, true, true);
+            }
+
+            // Crisp vector downward chevron (zero white Windows arrow!).
+            int cx = Width - chevArea / 2 - 2;
+            int cy = Height / 2;
+            using (var pen = new Pen(hovered ? Style.Ink : Style.Muted, 1.7f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round }) {
+                g.DrawLine(pen, cx - 4 * s, cy - 2 * s, cx, cy + 2.5f * s);
+                g.DrawLine(pen, cx, cy + 2.5f * s, cx + 4 * s, cy - 2 * s);
+            }
+        }
+    }
+
+    sealed class AppPickerPopup : Form
+    {
+        readonly List<PickerItem> all;
+        readonly List<PickerItem> filtered = new List<PickerItem>();
+        readonly Action<PickerItem> onPick;
+        readonly TextBox search = new TextBox();
+        readonly ListBox list = new ListBox();
+        readonly float ui;
+        readonly string activeApp;
+
+        public AppPickerPopup(List<PickerItem> items, string currentApp, float scale, Action<PickerItem> callback)
+        {
+            all = items;
+            activeApp = currentApp;
+            ui = Math.Max(1f, scale);
+            onPick = callback;
+            Style.Dark(this);
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            StartPosition = FormStartPosition.Manual;
+            BackColor = Style.Surface;
+            DoubleBuffered = true;
+            Padding = new Padding(1);
+
+            int pad = (int)(12 * ui);
+            search.BorderStyle = BorderStyle.None;
+            search.BackColor = Style.Paper;
+            search.ForeColor = Style.Ink;
+            search.Font = Style.Font(13.5f * ui, false);
+            search.Bounds = new Rectangle(pad + (int)(26 * ui), pad + (int)(8 * ui), 300, (int)(22 * ui));
+            search.TextChanged += delegate { ApplyFilter(); };
+            search.KeyDown += HandleKey;
+
+            list.BorderStyle = BorderStyle.None;
+            list.BackColor = Style.Surface;
+            list.ForeColor = Style.Ink;
+            list.DrawMode = DrawMode.OwnerDrawFixed;
+            list.ItemHeight = (int)(36 * ui);
+            list.IntegralHeight = false;
+            list.DrawItem += DrawRow;
+            list.Click += delegate { Commit(); };
+            list.KeyDown += HandleKey;
+
+            Controls.Add(search);
+            Controls.Add(list);
+            ApplyFilter();
+
+            Shown += delegate { search.Focus(); };
+            Deactivate += delegate { Close(); };
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            int pad = (int)(12 * ui);
+            search.Bounds = new Rectangle(pad + (int)(28 * ui), pad + (int)(9 * ui), Math.Max(60, Width - pad * 2 - (int)(38 * ui)), (int)(22 * ui));
+            int listTop = pad + (int)(44 * ui);
+            list.Bounds = new Rectangle(pad / 2, listTop, Math.Max(80, Width - pad), Math.Max(60, Height - listTop - pad / 2));
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Style.Surface);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            using (var border = new Pen(Style.Edge, 1.2f))
+                g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+
+            int pad = (int)(12 * ui);
+            var searchBox = new Rectangle(pad, pad, Width - pad * 2, (int)(36 * ui));
+            Style.FillAndStroke(g, searchBox, (int)(8 * ui), Style.Paper, Style.AccentBorder, 1f);
+
+            // Search loupe icon
+            int lx = searchBox.X + (int)(14 * ui);
+            int ly = searchBox.Y + searchBox.Height / 2 - 1;
+            using (var pen = new Pen(Style.Muted, 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) {
+                g.DrawEllipse(pen, lx - 5 * ui, ly - 5 * ui, 9 * ui, 9 * ui);
+                g.DrawLine(pen, lx + 2.5f * ui, ly + 2.5f * ui, lx + 6.5f * ui, ly + 6.5f * ui);
+            }
+            if (search.Text.Length == 0) {
+                Style.Label(g, "Search " + all.Count + " apps…", new Rectangle(search.Left + 2, searchBox.Y, search.Width - 4, searchBox.Height), 13f * ui, Style.Subtle, false);
+            }
+        }
+
+        void ApplyFilter()
+        {
+            string q = (search.Text ?? "").Trim();
+            filtered.Clear();
+            list.BeginUpdate();
+            list.Items.Clear();
+            for (int i = 0; i < all.Count; i++) {
+                var item = all[i];
+                if (q.Length == 0 ||
+                    item.Label.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    item.App.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    item.Category.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0) {
+                    filtered.Add(item);
+                    list.Items.Add(item);
+                }
+            }
+            if (list.Items.Count > 0) {
+                int sel = 0;
+                if (q.Length == 0 && !String.IsNullOrEmpty(activeApp)) {
+                    for (int i = 0; i < filtered.Count; i++) {
+                        if (String.Equals(filtered[i].App, activeApp, StringComparison.OrdinalIgnoreCase)) { sel = i; break; }
+                    }
+                }
+                list.SelectedIndex = sel;
+            }
+            list.EndUpdate();
+            Invalidate();
+        }
+
+        void HandleKey(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Escape) { e.Handled = true; Close(); }
+            else if (e.KeyCode == Keys.Enter) { e.Handled = true; Commit(); }
+            else if (sender == search && e.KeyCode == Keys.Down && list.Items.Count > 0) {
+                e.Handled = true;
+                list.SelectedIndex = Math.Min(list.Items.Count - 1, list.SelectedIndex + 1);
+            } else if (sender == search && e.KeyCode == Keys.Up && list.Items.Count > 0) {
+                e.Handled = true;
+                list.SelectedIndex = Math.Max(0, list.SelectedIndex - 1);
+            }
+        }
+
+        void Commit()
+        {
+            var picked = list.SelectedItem as PickerItem;
+            if (picked != null && onPick != null) onPick(picked);
+        }
+
+        void DrawRow(object sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0 || e.Index >= filtered.Count) return;
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            bool selected = (e.State & DrawItemState.Selected) != 0;
+            using (var bg = new SolidBrush(Style.Surface))
+                g.FillRectangle(bg, e.Bounds);
+            if (selected) {
+                var r = new Rectangle(e.Bounds.X + 4, e.Bounds.Y + 2, e.Bounds.Width - 8, e.Bounds.Height - 4);
+                Style.Fill(g, r, (int)(7 * ui), Style.Accent);
+            }
+            var item = filtered[e.Index];
+            int badgeW = (int)(84 * ui);
+            Style.Label(g, item.Label, new Rectangle(e.Bounds.X + (int)(12 * ui), e.Bounds.Y, Math.Max(40, e.Bounds.Width - badgeW - (int)(22 * ui)), e.Bounds.Height),
+                13f * ui, selected ? Color.White : Style.Ink, selected);
+            var pill = new Rectangle(e.Bounds.Right - badgeW - (int)(10 * ui), e.Bounds.Y + (e.Bounds.Height - (int)(22 * ui)) / 2, badgeW, (int)(22 * ui));
+            Style.Fill(g, pill, (int)(6 * ui), selected ? Color.FromArgb(48, 255, 255, 255) : Color.FromArgb(42, 42, 52));
+            Style.Label(g, item.Category, pill, 10.5f * ui, selected ? Color.White : Style.Muted, true, true);
+        }
     }
 
     sealed class PickerItem
