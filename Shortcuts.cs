@@ -86,7 +86,8 @@ static class Shortcuts {
         string key=pair[1].Replace(" ","").ToUpperInvariant().Replace("CONTROL+","CTRL+").Replace("PGUP","PAGEUP").Replace("PGDN","PAGEDOWN");
         foreach(string spec in rules){
             var fields=spec.Split('|');int i=int.Parse(fields[0]);
-            if(p.Map[i]!="" || Array.IndexOf(fields[1].Split(','),name)<0)continue;
+            bool occupied=p.Map[i]!="" && (p.App.StartsWith("@") || !Profile.SystemAction(p.Map[i]));
+            if(occupied || Array.IndexOf(fields[1].Split(','),name)<0)continue;
             // Permit a modified app-specific accelerator on a small set of intents.
             // Never accept close, quit, deletion, clipboard or unmodified text keys here.
             if((i==1 || i==6 || i==7 || i==9) && key.StartsWith("CTRL+SHIFT+") &&
