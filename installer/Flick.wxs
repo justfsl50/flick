@@ -1,0 +1,148 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package
+    Name="Flick"
+    Manufacturer="Flick contributors"
+    Version="$(var.Version).0"
+    UpgradeCode="A8D771E5-36AA-4F0F-9C81-49DB8433F0F8"
+    Scope="perUser"
+    Compressed="yes"
+    InstallerVersion="500"
+    Language="1033">
+
+    <SummaryInformation
+      Description="Flick — lightweight mouse gesture utility for Windows"
+      Manufacturer="Flick contributors" />
+
+    <MajorUpgrade
+      DowngradeErrorMessage="A newer version of Flick is already installed."
+      AllowSameVersionUpgrades="yes" />
+
+    <Media Id="1" Cabinet="Flick.cab" EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="FlickIcon" SourceFile="..\flick.ico" />
+    <Property Id="ARPPRODUCTICON" Value="FlickIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/justfsl50/flick" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/justfsl50/flick/blob/main/docs/guide.md" />
+    <Property Id="ARPNOMODIFY" Value="0" />
+
+    <!-- Full branded Windows Installer wizard: Welcome -> License Agreement -> Customize/Location -> Install -> Finish -->
+    <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
+    <WixVariable Id="WixUIDialogBmp" Value="dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="banner.bmp" />
+
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="Flick has been installed. You can manage gestures anytime from the Flick tray icon." />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Flick now" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="[#FlickExe]" />
+
+    <CustomAction
+      Id="LaunchFlick"
+      BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)"
+      DllEntry="WixShellExec"
+      Execute="immediate"
+      Return="ignore"
+      Impersonate="yes" />
+
+    <UI>
+      <ui:WixUI Id="WixUI_FeatureTree" />
+      <Publish
+        Dialog="ExitDialog"
+        Control="Finish"
+        Event="DoAction"
+        Value="LaunchFlick"
+        Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed"
+        Order="1" />
+    </UI>
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Flick" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+
+    <ComponentGroup Id="CoreFiles" Directory="INSTALLFOLDER">
+      <Component Id="FlickApp" Guid="053ECC08-B965-4EDB-AE0E-C34BB29077A8">
+        <File Id="FlickExe" Name="Flick.exe" Source="..\bin\Flick.exe" />
+        <RegistryValue Root="HKCU" Key="Software\Flick" Name="InstalledVersion" Type="string" Value="$(var.Version)" KeyPath="yes" />
+        <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+      </Component>
+      <Component Id="FlickGuide" Guid="E1B8E231-98E0-4DA3-B8CE-6D93D65AC412">
+        <File Id="GuideMd" Name="Guide.md" Source="..\Guide12.md" />
+        <RegistryValue Root="HKCU" Key="Software\Flick" Name="GuideInstalled" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="FlickLicense" Guid="B7F2B47A-67AC-4738-8854-7D83B2A7B5F9">
+        <File Id="LicenseTxt" Name="License.txt" Source="..\LICENSE" />
+        <RegistryValue Root="HKCU" Key="Software\Flick" Name="LicenseInstalled" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="StartMenuShortcutGroup" Directory="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="2F8B41AA-1D57-46CE-A3DC-E0D898920F7A">
+        <Shortcut
+          Id="StartFlickShortcut"
+          Name="Flick"
+          Description="Flick mouse gestures"
+          Target="[#FlickExe]"
+          WorkingDirectory="INSTALLFOLDER"
+          Icon="FlickIcon" />
+        <RegistryValue Root="HKCU" Key="Software\Flick" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="DesktopShortcutGroup" Directory="DesktopFolder">
+      <Component Id="DesktopShortcut" Guid="7C5A86E8-027D-41B5-9C64-4821632F12A6">
+        <Shortcut
+          Id="DesktopFlickShortcut"
+          Name="Flick"
+          Description="Flick mouse gestures"
+          Target="[#FlickExe]"
+          WorkingDirectory="INSTALLFOLDER"
+          Icon="FlickIcon" />
+        <RegistryValue Root="HKCU" Key="Software\Flick" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="StartupGroup" Directory="INSTALLFOLDER">
+      <Component Id="StartWithWindowsEntry" Guid="63E4B522-511B-4239-99C4-21B3A4BC6F6C">
+        <RegistryValue
+          Root="HKCU"
+          Key="Software\Microsoft\Windows\CurrentVersion\Run"
+          Name="Flick"
+          Type="string"
+          Value="&quot;[INSTALLFOLDER]Flick.exe&quot;"
+          KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature
+      Id="MainFeature"
+      Title="Flick"
+      Description="Core Flick mouse gesture utility, Start Menu shortcut, guide, and MIT license."
+      Level="1"
+      Absent="disallow"
+      ConfigurableDirectory="INSTALLFOLDER">
+      <ComponentGroupRef Id="CoreFiles" />
+      <ComponentGroupRef Id="StartMenuShortcutGroup" />
+    </Feature>
+
+    <Feature
+      Id="DesktopShortcutFeature"
+      Title="Desktop shortcut"
+      Description="Place a Flick shortcut on your Desktop."
+      Level="1">
+      <ComponentGroupRef Id="DesktopShortcutGroup" />
+    </Feature>
+
+    <Feature
+      Id="StartupFeature"
+      Title="Start with Windows"
+      Description="Automatically launch Flick when you sign in to Windows."
+      Level="1000">
+      <ComponentGroupRef Id="StartupGroup" />
+    </Feature>
+  </Package>
+</Wix>

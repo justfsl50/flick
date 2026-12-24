@@ -61,9 +61,29 @@ jobs:
             bin/shortcuts.md
       - if: runner.os == 'Windows'
         run: |
-          python package.py
-          if ($LASTEXITCODE) {exit 1}
+          $ver = (Get-Content -Raw VERSION).Trim()
+          $msiOut = Join-Path (Resolve-Path bin) "Flick-$ver-x64.msi"
+          dotnet build installer\Flick.wixproj -c Release "-p:Version=$ver"
+          if ($LASTEXITCODE) { exit 1 }
+          if (-not (Test-Path $msiOut)) {
+            $found = Get-ChildItem -Path bin -Filter "Flick-$ver-x64.msi" -Recurse | Select-Object -First 1
+            if (-not $found) { throw "Built MSI not found under bin/" }
+            Copy-Item $found.FullName $msiOut -Force
+          }
           python verify.py
+          if ($LASTEXITCODE) { exit 1 }
+          python installer/verify-ui.py
+          if ($LASTEXITCODE) { exit 1 }
+          $installDir = Join-Path $env:LOCALAPPDATA "Programs\Flick"
+          $p = Start-Process msiexec.exe -ArgumentList "/i `"$msiOut`" /qn /l*v bin\msi-install.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content bin\msi-install.log -Tail 60; throw "Silent install failed: $($p.ExitCode)" }
+          foreach ($f in @("Flick.exe", "Guide.md", "License.txt")) {
+            if (-not (Test-Path (Join-Path $installDir $f))) { throw "Missing installed file: $f" }
+          }
+          $u = Start-Process msiexec.exe -ArgumentList "/x `"$msiOut`" /qn /l*v bin\msi-uninstall.log" -Wait -PassThru
+          if ($u.ExitCode -ne 0) { Get-Content bin\msi-uninstall.log -Tail 60; throw "Silent uninstall failed: $($u.ExitCode)" }
+          if (Test-Path (Join-Path $installDir "Flick.exe")) { throw "Flick.exe remained after uninstall" }
+          Write-Host "Silent install and uninstall verified cleanly."
       - if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
