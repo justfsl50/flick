@@ -148,7 +148,8 @@ sealed class Radar : Layer
         float animZoom = Zoom * (0.90f + 0.10f * r);
         Color accent = CancelOnRelease ? Color.FromArgb(255, 69, 58) : Color.FromArgb(64, 156, 255);
 
-        // Live 1:1 elastic magnetic tether from dial pivot toward pointer.
+        // Live 1:1 elastic magnetic tether and anchor bead drawn BEHIND the glass
+        // so sector labels and hub text are never obstructed.
         if (ShowPointer && points.Count > 1) {
             for (int i = 1; i < points.Count; i++) {
                 int alpha = (int)((28 + 190 * i / points.Count) * r);
@@ -159,17 +160,15 @@ sealed class Radar : Layer
                 }
             }
         }
-
-        Glass.Draw(g, Center, animZoom, Profile, Selection, CancelOnRelease);
-
-        // Crisp 1:1 pointer anchor bead tracking exact finger/mouse position.
         if (ShowPointer) {
             float br = 3.8f * Zoom;
             using (var halo = new SolidBrush(Color.FromArgb((int)(96 * r), accent.R, accent.G, accent.B)))
                 g.FillEllipse(halo, Pointer.X - br * 1.9f, Pointer.Y - br * 1.9f, br * 3.8f, br * 3.8f);
-            using (var bead = new SolidBrush(Color.FromArgb((int)(242 * r), 255, 255, 255)))
+            using (var bead = new SolidBrush(Color.FromArgb((int)(235 * r), 255, 255, 255)))
                 g.FillEllipse(bead, Pointer.X - br, Pointer.Y - br, br * 2f, br * 2f);
         }
+
+        Glass.Draw(g, Center, animZoom, Profile, Selection, CancelOnRelease);
 
         if (!String.IsNullOrEmpty(HintText) && !CancelOnRelease && r > 0.35f) {
             float pillTop = Center.Y + 86f * Zoom;

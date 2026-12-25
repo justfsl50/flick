@@ -401,19 +401,19 @@ class Smoke {
  using(var gInk=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(65,255,255,255)))
      for(int y=24;y<300;y+=22)g.FillRectangle(gInk,620,y,240,7);
  g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
- // Panel 1: Dark IDE + live upward tether pulling into "New file"
+ // Panel 1: Dark IDE + live upward tether behind glass pulling into "New file"
+ using(var t1=new System.Drawing.Pen(System.Drawing.Color.FromArgb(185,64,156,255),2.8f){StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round})
+     g.DrawLine(t1,150,140,150,70);
+ using(var h1=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(100,64,156,255)))g.FillEllipse(h1,142,62,16,16);
+ g.FillEllipse(System.Drawing.Brushes.White,146,66,8,8);
  Glass.Draw(g,new System.Drawing.Point(150,140),1,Profile.Defaults("Code"),Command.Open,false);
- using(var t1=new System.Drawing.Pen(System.Drawing.Color.FromArgb(170,64,156,255),2.4f){StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round})
-     g.DrawLine(t1,150,140,150,86);
- using(var h1=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(95,64,156,255)))g.FillEllipse(h1,142,78,16,16);
- g.FillEllipse(System.Drawing.Brushes.White,146,82,8,8);
  Glass.DrawHintPill(g,150,228,1,"VS Code  \u00B7  E assign");
- // Panel 2: Light page + live downward tether pulling into "Close"
+ // Panel 2: Light page + live downward tether behind glass pulling into "Close"
+ using(var t2=new System.Drawing.Pen(System.Drawing.Color.FromArgb(185,64,156,255),2.8f){StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round})
+     g.DrawLine(t2,450,140,450,210);
+ using(var h2=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(100,64,156,255)))g.FillEllipse(h2,442,202,16,16);
+ g.FillEllipse(System.Drawing.Brushes.White,446,206,8,8);
  Glass.Draw(g,new System.Drawing.Point(450,140),1,Profile.Defaults("brave"),Command.Close,false);
- using(var t2=new System.Drawing.Pen(System.Drawing.Color.FromArgb(175,64,156,255),2.4f){StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round})
-     g.DrawLine(t2,450,140,450,196);
- using(var h2=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(95,64,156,255)))g.FillEllipse(h2,442,188,16,16);
- g.FillEllipse(System.Drawing.Brushes.White,446,192,8,8);
  Glass.DrawHintPill(g,450,228,1,"Brave  \u00B7  E assign");
  // Panel 3: Sparse app + unassigned Left slot showing "+ Assign / press E"
  var sparse=new Profile("MyApp",true,"|Ctrl+T||Ctrl+W|||||||");
