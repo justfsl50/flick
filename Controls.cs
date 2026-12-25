@@ -125,6 +125,7 @@ static class Style
         FormatFlags = StringFormatFlags.NoWrap
     };
 
+    static Icon cachedPausedIcon;
     public static Icon AppIcon {
         get {
             if (cachedAppIcon == null) {
@@ -132,6 +133,43 @@ static class Style
                 catch (Exception) { }
             }
             return cachedAppIcon;
+        }
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    static extern bool DestroyIcon(IntPtr hIcon);
+
+    public static Icon AppIconPaused {
+        get {
+            if (cachedPausedIcon != null) return cachedPausedIcon;
+            try {
+                using (var bmp = new Bitmap(32, 32)) {
+                    using (var g = Graphics.FromImage(bmp)) {
+                        g.SmoothingMode = SmoothingMode.AntiAlias;
+                        g.Clear(Color.Transparent);
+                        // Dimmed slate compass badge so paused state is unmistakable at 16px in the tray.
+                        using (var bg = new SolidBrush(Color.FromArgb(235, 36, 36, 44)))
+                            g.FillEllipse(bg, 1, 1, 30, 30);
+                        using (var rim = new Pen(Color.FromArgb(180, 146, 146, 162), 2.2f))
+                            g.DrawEllipse(rim, 3, 3, 26, 26);
+                        // Crisp amber pause bars centered.
+                        using (var bar = new SolidBrush(Color.FromArgb(255, 196, 61))) {
+                            g.FillRectangle(bar, 10, 9, 4.5f, 14);
+                            g.FillRectangle(bar, 17.5f, 9, 4.5f, 14);
+                        }
+                    }
+                    IntPtr hIcon = bmp.GetHicon();
+                    try {
+                        using (var temp = Icon.FromHandle(hIcon))
+                            cachedPausedIcon = (Icon)temp.Clone();
+                    } finally {
+                        DestroyIcon(hIcon);
+                    }
+                }
+            } catch (Exception) {
+                return AppIcon;
+            }
+            return cachedPausedIcon;
         }
     }
 
@@ -367,6 +405,12 @@ sealed class Chip : Button
                     // Quick start: question circle
                     g.DrawEllipse(p, -7, -7, 14, 14);
                     Style.Label(g, "?", new Rectangle(-7, -8, 14, 16), 11, iconInk, true, true);
+                } else if (Nav == 5) {
+                    // About: info circle
+                    g.DrawEllipse(p, -7, -7, 14, 14);
+                    g.DrawLine(p, 0, -1, 0, 4);
+                    using (var dot = new SolidBrush(iconInk))
+                        g.FillEllipse(dot, -1.2f, -4.6f, 2.4f, 2.4f);
                 }
             }
             g.Restore(state);

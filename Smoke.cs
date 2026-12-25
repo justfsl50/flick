@@ -172,6 +172,12 @@ class Smoke {
             pageImage.Save("bin/Page"+n+".png");
         }
     }
+    editor.Page(3);
+    Application.DoEvents();
+    using(var aboutImg=new System.Drawing.Bitmap(editor.Width,editor.Height)){
+        editor.DrawToBitmap(aboutImg,new System.Drawing.Rectangle(0,0,aboutImg.Width,aboutImg.Height));
+        aboutImg.Save("bin/About.png");
+    }
     editor.Follow("Antigravity");
     editor.Page(0,1);
     editor.Size=new System.Drawing.Size(1440,900);
@@ -480,11 +486,111 @@ class Smoke {
      Glass.Draw(g,new System.Drawing.Point(dpiBmp.Width/2,dpiBmp.Height/2),z,Profile.Defaults("t3code"),Command.Open,false);
      Glass.Draw(g,new System.Drawing.Point(dpiBmp.Width/2,dpiBmp.Height/2),z,Profile.Defaults("brave"),Command.None,true);
  }
+ // v1.10.0 regression checks: exclusions, timed pause, hotkey config, backup retention, strict validation.
+ {
+     var exCfg=new Settings();
+     if(!exCfg.AddExcluded("blender.exe") || !exCfg.IsExcluded("BLENDER") || exCfg.Context("blender","GHOST_WindowClass")!=null)
+         throw new Exception("Per-app exclusion failed");
+     if(exCfg.AddExcluded("keepass") || exCfg.RemoveExcluded("keepass") || !exCfg.IsExcluded("keepass"))
+         throw new Exception("Built-in safety exclusion was weakened");
+     if(!exCfg.RemoveExcluded("blender") || exCfg.IsExcluded("blender"))
+         throw new Exception("Removing user exclusion failed");
+
+     uint hkM, hkVk;
+     if(!Settings.ParseHotKey("Ctrl+Alt+F",out hkM,out hkVk) || hkM!=3 || hkVk!=(uint)'F')
+         throw new Exception("ParseHotKey failed for Ctrl+Alt+F");
+     if(!Settings.ParseHotKey("Ctrl+Shift+F12",out hkM,out hkVk) || hkM!=6 || hkVk!=123)
+         throw new Exception("ParseHotKey failed for Ctrl+Shift+F12");
+     foreach(string bad in new[]{"","F","Ctrl+","Ctrl+Ctrl+F","Win+F","Ctrl+Space"})
+         if(Settings.ParseHotKey(bad,out hkM,out hkVk))throw new Exception("ParseHotKey accepted invalid: "+bad);
+
+     if(Flick.FormatRemaining(TimeSpan.FromSeconds(30))!="<1m" ||
+        Flick.FormatRemaining(TimeSpan.FromMinutes(15))!="15m" ||
+        Flick.FormatRemaining(TimeSpan.FromMinutes(60))!="1h" ||
+        Flick.FormatRemaining(TimeSpan.FromMinutes(75))!="1h 15m")
+         throw new Exception("FormatRemaining formatting mismatch");
+
+     if(Style.AppIconPaused==null)throw new Exception("AppIconPaused was null");
+
+     Flick.TestV110();
+
+     string tmpDir=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"flick-v110-test-"+Guid.NewGuid().ToString("N"));
+     System.IO.Directory.CreateDirectory(tmpDir);
+     try{
+         string mainXml=System.IO.Path.Combine(tmpDir,"settings.xml");
+         var cfg=new Settings{GuideSeen=true,ShowSetupAtLaunch=true,QuickAssignHotkey="Ctrl+Shift+Q"};
+         cfg.AddExcluded("godot");
+         cfg.SaveTo(mainXml);
+         var loaded=Settings.LoadFrom(mainXml);
+         if(loaded.QuickAssignHotkey!="Ctrl+Shift+Q" || !loaded.IsUserExcluded("godot"))
+             throw new Exception("v1.10.0 XML roundtrip failed");
+
+         // Backup retention capped at 5 files.
+         for(int i=0;i<7;i++){
+             Settings.CreateBackup(mainXml);
+             System.Threading.Thread.Sleep(5);
+         }
+         int backupCount=System.IO.Directory.GetFiles(tmpDir,"settings.backup-*.xml").Length;
+         if(backupCount!=5)throw new Exception("Expected 5 retained backups, got "+backupCount);
+
+         // Strict import validation rejects invalid @shell/scroll/browser/hotkey entries.
+         var badShell=new Settings();
+         badShell.Find("@shell").Map[1]="Ctrl+T";
+         string badShellPath=System.IO.Path.Combine(tmpDir,"bad-shell.xml");
+         badShell.SaveTo(badShellPath);
+         bool rejected=false;try{Settings.LoadFrom(badShellPath);}catch(System.IO.InvalidDataException){rejected=true;}
+         if(!rejected)throw new Exception("LoadFrom accepted non-system @shell action");
+
+         var badScroll=new Settings();
+         badScroll.Find("brave").Map[6]="Next window";
+         string badScrollPath=System.IO.Path.Combine(tmpDir,"bad-scroll.xml");
+         badScroll.SaveTo(badScrollPath);
+         rejected=false;try{Settings.LoadFrom(badScrollPath);}catch(System.IO.InvalidDataException){rejected=true;}
+         if(!rejected)throw new Exception("LoadFrom accepted window action in scroll slot");
+
+         var badHk=new Settings{QuickAssignHotkey="InvalidOnly"};
+         string badHkPath=System.IO.Path.Combine(tmpDir,"bad-hk.xml");
+         badHk.SaveTo(badHkPath);
+         rejected=false;try{Settings.LoadFrom(badHkPath);}catch(System.IO.InvalidDataException){rejected=true;}
+         if(!rejected)throw new Exception("LoadFrom accepted invalid QuickAssignHotkey");
+
+         // Backward compatibility: older XML without ExcludedApps/QuickAssignHotkey loads cleanly.
+         string legacyXml=System.IO.File.ReadAllText(mainXml);
+         legacyXml=System.Text.RegularExpressions.Regex.Replace(legacyXml,@"<QuickAssignHotkey>.*?</QuickAssignHotkey>","");
+         legacyXml=System.Text.RegularExpressions.Regex.Replace(legacyXml,@"<ExcludedApps>.*?</ExcludedApps>","",System.Text.RegularExpressions.RegexOptions.Singleline);
+         string legacyPath=System.IO.Path.Combine(tmpDir,"legacy.xml");
+         System.IO.File.WriteAllText(legacyPath,legacyXml);
+         var legacyLoaded=Settings.LoadFrom(legacyPath);
+         if(legacyLoaded.QuickAssignHotkey!=Settings.DefaultQuickAssignHotkey || legacyLoaded.ExcludedApps==null || legacyLoaded.ExcludedApps.Length!=0)
+             throw new Exception("Legacy XML backward compatibility failed");
+     }finally{
+         if(System.IO.Directory.Exists(tmpDir))System.IO.Directory.Delete(tmpDir,true);
+     }
+     Console.WriteLine("v1.10.0 exclusions, timed pause, hotkey, backup, and validation checks passed");
+ }
  Console.WriteLine("Tray, QuickSetup, QuickAssign, and form lifecycle OK");
  }
 }
 
 sealed partial class Flick {
+    internal static void TestV110(){
+        using(var f=(Flick)Activator.CreateInstance(typeof(Flick),true)){
+            f.clock.Stop();f.tray.Visible=false;
+            f.SetTimedPause(15);
+            if(!f.pause.Checked || !f.pausedUntilUtc.HasValue || f.tray.Text.Length>63 || !f.tray.Text.Contains("Paused"))
+                throw new Exception("Timed pause state or tooltip failed");
+            f.pausedUntilUtc=DateTime.UtcNow.AddSeconds(-5);
+            f.CheckTimedPause();
+            if(f.pause.Checked || f.pausedUntilUtc.HasValue)
+                throw new Exception("Timed pause failed to expire on wake");
+            f.ApplyQuickAssignHotkey("BadKey");
+            if(String.IsNullOrEmpty(f.quickHotkeyError))throw new Exception("Expected hotkey validation error");
+            f.ApplyQuickAssignHotkey("");
+            if(!String.IsNullOrEmpty(f.quickHotkeyError))throw new Exception("Disabling hotkey left error");
+            f.ApplyQuickAssignHotkey("Ctrl+Alt+F");
+            if(!String.IsNullOrEmpty(f.quickHotkeyError))throw new Exception("Restoring default hotkey left error");
+        }
+    }
     static readonly System.Collections.Generic.List<ushort> capturedTabs=new System.Collections.Generic.List<ushort>();
     internal static void TestHeldTabs(){
         var size=Marshal.SizeOf(typeof(TabInput));

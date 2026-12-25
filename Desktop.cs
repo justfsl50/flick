@@ -95,7 +95,9 @@ sealed partial class Flick
             DragThreshold=options.DragThreshold,
             CompassDelayMs=options.CompassDelayMs,
             GuideSeen=options.GuideSeen,
-            ShowSetupAtLaunch=options.ShowSetupAtLaunch
+            ShowSetupAtLaunch=options.ShowSetupAtLaunch,
+            QuickAssignHotkey=options.QuickAssignHotkey,
+            ExcludedApps=options.ExcludedApps==null?new string[0]:(string[])options.ExcludedApps.Clone()
         };
         copy.Profiles=new Profile[options.Profiles.Length];
         for(int i=0;i<options.Profiles.Length;i++){
@@ -105,6 +107,9 @@ sealed partial class Flick
         var form=studio=new Studio(copy);
         form.Follow(String.IsNullOrEmpty(initialApp)?lastApp:initialApp,suggested);
         form.OpenPocket=OpenPocket;
+        form.CheckForUpdates=delegate{CheckUpdates(true);};
+        form.ActiveAppName=lastApp;
+        form.QuickAssignHotkeyError=quickHotkeyError;
         form.FormClosed+=delegate{
             if(form.Saved){
                 options.Profiles=copy.Profiles;
@@ -118,6 +123,10 @@ sealed partial class Flick
                 options.CompassDelayMs=copy.CompassDelayMs;
                 options.Welcomed=true;
                 options.CheckUpdates=copy.CheckUpdates;
+                options.ShowSetupAtLaunch=copy.ShowSetupAtLaunch;
+                options.ExcludedApps=copy.ExcludedApps==null?new string[0]:(string[])copy.ExcludedApps.Clone();
+                options.QuickAssignHotkey=copy.QuickAssignHotkey;
+                ApplyQuickAssignHotkey(options.QuickAssignHotkey);
                 SelectMode(copy.Display);
             }
             studio=null;checkedWindow=observed=IntPtr.Zero;focusEpoch++;

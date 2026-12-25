@@ -180,6 +180,72 @@ public sealed class Settings
     public Mode Display=Mode.Dynamic;
     public bool WindowsFirst=true;
     public bool CheckUpdates=false, Welcomed=false, GuideSeen=false, ShowSetupAtLaunch=false;
+    public string QuickAssignHotkey="Ctrl+Alt+F";
+    public string[] ExcludedApps=new string[0];
+    public const string DefaultQuickAssignHotkey="Ctrl+Alt+F";
+    public static string NormalizeAppName(string app){
+        if(String.IsNullOrWhiteSpace(app))return "";
+        string cleaned=app.Trim();
+        if(cleaned.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))
+            cleaned=cleaned.Substring(0,cleaned.Length-4).Trim();
+        return cleaned;
+    }
+    public static bool ParseHotKey(string chord,out uint modifiers,out uint vk){
+        modifiers=0;vk=0;
+        if(String.IsNullOrWhiteSpace(chord))return false;
+        string[] parts=chord.ToUpperInvariant().Replace(" ","").Split('+');
+        if(parts.Length<2)return false;
+        for(int i=0;i<parts.Length-1;i++){
+            string p=parts[i];
+            if(p=="CTRL" || p=="CONTROL"){if((modifiers&2)!=0)return false;modifiers|=2;}
+            else if(p=="ALT"){if((modifiers&1)!=0)return false;modifiers|=1;}
+            else if(p=="SHIFT"){if((modifiers&4)!=0)return false;modifiers|=4;}
+            else return false;
+        }
+        if(modifiers==0)return false;
+        string k=parts[parts.Length-1];
+        if(k.Length==1){
+            char ch=k[0];
+            if((ch>='A' && ch<='Z') || (ch>='0' && ch<='9')){vk=(uint)ch;return true;}
+            return false;
+        }
+        int f;
+        if(k.StartsWith("F") && Int32.TryParse(k.Substring(1),out f) && f>=1 && f<=16 && k=="F"+f){
+            vk=(uint)(111+f);return true;
+        }
+        return false;
+    }
+    public bool IsUserExcluded(string app){
+        string norm=NormalizeAppName(app);
+        if(norm.Length==0 || ExcludedApps==null)return false;
+        for(int i=0;i<ExcludedApps.Length;i++)
+            if(String.Equals(NormalizeAppName(ExcludedApps[i]),norm,StringComparison.OrdinalIgnoreCase))return true;
+        return false;
+    }
+    public bool IsExcluded(string app){
+        return Blocked(app) || IsUserExcluded(app);
+    }
+    public bool AddExcluded(string app){
+        string norm=NormalizeAppName(app);
+        if(norm.Length==0 || norm.StartsWith("@") || Blocked(norm) || IsUserExcluded(norm))return false;
+        var list=new List<string>(ExcludedApps ?? new string[0]);
+        list.Add(norm);
+        list.Sort(StringComparer.OrdinalIgnoreCase);
+        ExcludedApps=list.ToArray();
+        return true;
+    }
+    public bool RemoveExcluded(string app){
+        string norm=NormalizeAppName(app);
+        if(norm.Length==0 || ExcludedApps==null || ExcludedApps.Length==0)return false;
+        var list=new List<string>(ExcludedApps.Length);
+        bool removed=false;
+        for(int i=0;i<ExcludedApps.Length;i++){
+            if(String.Equals(NormalizeAppName(ExcludedApps[i]),norm,StringComparison.OrdinalIgnoreCase))removed=true;
+            else if(!String.IsNullOrWhiteSpace(ExcludedApps[i]))list.Add(ExcludedApps[i]);
+        }
+        if(removed)ExcludedApps=list.ToArray();
+        return removed;
+    }
     public static bool ConsumeInstallerSetupFlag(){
 #if FLICK_SMOKE || FLICK_STORE
         return false;
@@ -209,7 +275,7 @@ public sealed class Settings
             string raw=Application.ProductVersion;
             if(!String.IsNullOrEmpty(raw))return raw.Split('+')[0];
         } catch(Exception) {}
-        return "1.9.2";
+        return "1.10.0";
     }
     [DllImport("kernel32.dll", CharSet=CharSet.Unicode)]
     static extern int GetCurrentPackageFullName(ref int length, System.Text.StringBuilder fullName);
@@ -278,7 +344,7 @@ public sealed class Settings
         return p!=null && p.Enabled?p:null;
     }
     public Profile Context(string app,string cls){
-        if(Blocked(app) || String.IsNullOrEmpty(cls))return null;
+        if(IsExcluded(app) || String.IsNullOrEmpty(cls))return null;
         if(String.Equals(app,"explorer",StringComparison.OrdinalIgnoreCase) && IsShell(cls)){
             return Find("@shell");
         }
@@ -333,8 +399,43 @@ public sealed class Settings
                     p.Map[i]="";
             }
         }
+        // Normalize ExcludedApps cleanly (backward compatible with older XML files).
+        var ex=new List<string>();
+        var exSeen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if(ExcludedApps!=null){
+            foreach(string raw in ExcludedApps){
+                string n=NormalizeAppName(raw);
+                if(n.Length>0 && !n.StartsWith("@") && !Blocked(n) && exSeen.Add(n))ex.Add(n);
+            }
+        }
+        ex.Sort(StringComparer.OrdinalIgnoreCase);
+        ExcludedApps=ex.ToArray();
+        if(QuickAssignHotkey==null)QuickAssignHotkey=DefaultQuickAssignHotkey;
+        else QuickAssignHotkey=QuickAssignHotkey.Trim();
     }
-    static string PathName { get {return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Flick","settings.xml");} }
+    public static string DataFolder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Flick"); } }
+    public static string FilePath { get { return Path.Combine(DataFolder,"settings.xml"); } }
+    static string PathName { get { return FilePath; } }
+    public static string CreateBackup(string path){
+        if(String.IsNullOrEmpty(path) || !File.Exists(path))return null;
+        string dir=Path.GetDirectoryName(path);
+        if(!String.IsNullOrEmpty(dir))Directory.CreateDirectory(dir);
+        string stamp=DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
+        string backup=Path.Combine(dir ?? "","settings.backup-"+stamp+".xml");
+        File.Copy(path,backup,true);
+        // Keep only the 5 most recent backups so disk usage stays bounded.
+        try {
+            var files=new List<FileInfo>(new DirectoryInfo(dir ?? ".").GetFiles("settings.backup-*.xml"));
+            files.Sort(delegate(FileInfo a,FileInfo b){return b.Name.CompareTo(a.Name);});
+            for(int i=5;i<files.Count;i++){
+                try{files[i].Delete();}catch(Exception){}
+            }
+        } catch(Exception){}
+        return backup;
+    }
+    public static Settings CreateDefaults(bool preserveGuideSeen){
+        return new Settings{GuideSeen=preserveGuideSeen};
+    }
     public static Settings LoadFrom(string path)
     {
         using(var file=File.OpenRead(path)){
@@ -342,12 +443,28 @@ public sealed class Settings
             if(s.Profiles==null || s.Profiles.Length<3 || s.Edge<0 || s.Edge>3 || s.Offset<0 || s.Offset>1000) throw new InvalidDataException("Invalid settings file.");
             s.DragThreshold=Math.Max(32,Math.Min(110,s.DragThreshold<=0?56:s.DragThreshold));
             s.CompassDelayMs=Math.Max(0,Math.Min(1000,s.CompassDelayMs<0?300:s.CompassDelayMs));
+            if(s.QuickAssignHotkey==null)s.QuickAssignHotkey=DefaultQuickAssignHotkey;
+            s.QuickAssignHotkey=s.QuickAssignHotkey.Trim();
+            if(s.QuickAssignHotkey.Length>0){
+                uint m,v;
+                if(!ParseHotKey(s.QuickAssignHotkey,out m,out v))
+                    throw new InvalidDataException("Invalid QuickAssign shortcut: "+s.QuickAssignHotkey);
+            }
             var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for(int i=0;i<s.Profiles.Length;i++){
                 var p=s.Profiles[i];
                 if(p==null || String.IsNullOrWhiteSpace(p.App) || !seen.Add(p.App) || p.Map==null || p.Map.Length!=Profile.Labels.Length)
                     throw new InvalidDataException("Invalid profile entry.");
-                foreach(string v in p.Map) Profile.KeysFor(v);
+                for(int slot=0;slot<p.Map.Length;slot++){
+                    string v=p.Map[slot];
+                    Profile.KeysFor(v);
+                    if(p.App=="@shell" && !String.IsNullOrWhiteSpace(v) && !Profile.SystemAction(v))
+                        throw new InvalidDataException("Invalid system action in @shell: "+v);
+                    if((slot==6 || slot==7) && WindowAction(v))
+                        throw new InvalidDataException("Window switching is not allowed in scroll slots.");
+                    if(v=="Duplicate URL" && !p.UsesBrowser)
+                        throw new InvalidDataException("Duplicate URL is only valid in browser profiles.");
+                }
             }
             s.Upgrade();return s;
         }

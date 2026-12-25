@@ -10,7 +10,7 @@ sealed class Studio : Form
     readonly Settings options;
     readonly Switch enabled = new Switch();
     readonly PickerButton appButton = new PickerButton();
-    readonly Chip[] nav = new Chip[5], tabs = new Chip[3], modes = new Chip[3];
+    readonly Chip[] nav = new Chip[6], tabs = new Chip[3], modes = new Chip[3];
     readonly Chip[] dragChips = new Chip[3], delayChips = new Chip[3];
     readonly CheckBox updates = new DarkCheck();
     readonly CheckBox trail = new DarkCheck();
@@ -19,10 +19,23 @@ sealed class Studio : Form
     readonly CheckBox closeBox = new DarkCheck();
     readonly CheckBox wheelBox = new DarkCheck();
     readonly CheckBox startupBox = new DarkCheck();
+    readonly CheckBox showSetupBox = new DarkCheck();
     readonly Label storeStartupNote = new Label();
     readonly Chip exportBtn = new Chip { Compact = true };
     readonly Chip importBtn = new Chip { Compact = true };
     readonly Chip scanBtn = new Chip { Compact = true };
+    readonly Chip aboutUpdateBtn = new Chip { Compact = true, Primary = true };
+    readonly Chip startupAppsBtn = new Chip { Compact = true };
+    readonly Chip storeUpdatesBtn = new Chip { Compact = true, Primary = true };
+    readonly Chip excludedBtn = new Chip { Compact = true };
+    readonly Chip hkChangeBtn = new Chip { Compact = true };
+    readonly Chip hkDisableBtn = new Chip { Compact = true };
+    readonly Chip hkDefaultBtn = new Chip { Compact = true };
+    readonly Chip openFolderBtn = new Chip { Compact = true };
+    readonly Chip resetAllBtn = new Chip { Compact = true, Danger = true };
+    readonly Chip guideLinkBtn = new Chip { Compact = true };
+    readonly Chip privacyLinkBtn = new Chip { Compact = true };
+    readonly Chip issueLinkBtn = new Chip { Compact = true };
     readonly Panel scrollOrder = new Panel();
     readonly Label plainScroll = new Label(), tappedScroll = new Label();
     readonly TextBox[] boxes = new TextBox[11];
@@ -60,6 +73,9 @@ sealed class Studio : Form
     string message = "Hold right click and drag to test";
     public bool Saved;
     public Action OpenPocket;
+    public Action CheckForUpdates;
+    public string ActiveAppName;
+    public string QuickAssignHotkeyError;
 
     int S(float px) { return (int)Math.Round(px * ui); }
 
@@ -81,10 +97,10 @@ sealed class Studio : Form
         int cw = contentW;
         int cx = contentX;
 
-        // Sidebar navigation
-        for (int j = 0; j < 5; j++) {
-            int y = j < 3 ? S(84 + j * 48) : S(288 + (j - 3) * 48);
-            nav[j].Bounds = new Rectangle(S(14), y, sidebarW - S(28), S(42));
+        // Sidebar navigation (0..3 are pages; 4..5 are utility launchers)
+        for (int j = 0; j < 6; j++) {
+            int y = j < 4 ? S(82 + j * 46) : S(324 + (j - 4) * 46);
+            nav[j].Bounds = new Rectangle(S(14), y, sidebarW - S(28), S(40));
             nav[j].Invalidate();
         }
 
@@ -195,6 +211,29 @@ sealed class Studio : Form
         exportBtn.Bounds = new Rectangle(cx + cw - cardPad - S(162), c4Top + S(34), S(76), S(34));
         importBtn.Bounds = new Rectangle(cx + cw - cardPad - S(76), c4Top + S(34), S(76), S(34));
 
+        // Page 3: About & Utilities cards (fits comfortably at 1024x768)
+        int a1Top = S(106), a1H = S(104);
+        aboutUpdateBtn.Bounds = new Rectangle(cx + cw - cardPad - S(148), a1Top + S(35), S(148), S(34));
+        storeUpdatesBtn.Bounds = new Rectangle(cx + cw - cardPad - S(142), a1Top + S(35), S(142), S(34));
+        startupAppsBtn.Bounds = new Rectangle(storeUpdatesBtn.Left - S(128), a1Top + S(35), S(118), S(34));
+
+        int a2Top = a1Top + a1H + S(14), a2H = S(132);
+        excludedBtn.Bounds = new Rectangle(cx + cw - cardPad - S(112), a2Top + S(20), S(112), S(32));
+        hkDefaultBtn.Bounds = new Rectangle(cx + cw - cardPad - S(74), a2Top + S(78), S(74), S(32));
+        hkDisableBtn.Bounds = new Rectangle(hkDefaultBtn.Left - S(82), a2Top + S(78), S(74), S(32));
+        hkChangeBtn.Bounds = new Rectangle(hkDisableBtn.Left - S(82), a2Top + S(78), S(74), S(32));
+
+        int a3Top = a2Top + a2H + S(14), a3H = S(104);
+        showSetupBox.Font = checkFont;
+        showSetupBox.Bounds = new Rectangle(cx + cardPad, a3Top + S(16), Math.Max(S(260), innerW - S(300)), S(26));
+        openFolderBtn.Bounds = new Rectangle(cx + cardPad, a3Top + S(56), S(168), S(32));
+        resetAllBtn.Bounds = new Rectangle(cx + cw - cardPad - S(156), a3Top + S(56), S(156), S(32));
+
+        int a4Top = a3Top + a3H + S(14);
+        guideLinkBtn.Bounds = new Rectangle(cx + cardPad, a4Top + S(16), S(112), S(32));
+        privacyLinkBtn.Bounds = new Rectangle(guideLinkBtn.Right + S(10), a4Top + S(16), S(126), S(32));
+        issueLinkBtn.Bounds = new Rectangle(privacyLinkBtn.Right + S(10), a4Top + S(16), S(132), S(32));
+
         // Footer buttons
         int btnY = ClientSize.Height - S(52);
         reset.Bounds = new Rectangle(cx, btnY, S(142), S(38));
@@ -216,9 +255,11 @@ sealed class Studio : Form
         message = "Hold right click and drag to test";
         ClosePicker();
 
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             nav[i].Chosen = i == page;
             nav[i].Invalidate();
+        }
+        for (int i = 0; i < 3; i++) {
             tabs[i].Visible = page == 0;
             tabs[i].Chosen = i == section;
             tabs[i].Invalidate();
@@ -239,6 +280,15 @@ sealed class Studio : Form
         startupBox.Visible = updates.Visible = page == 2 && !Settings.IsStoreBuild;
         storeStartupNote.Visible = page == 2 && Settings.IsStoreBuild;
         exportBtn.Visible = importBtn.Visible = page == 2;
+
+        aboutUpdateBtn.Visible = page == 3 && !Settings.IsStoreBuild;
+        startupAppsBtn.Visible = storeUpdatesBtn.Visible = page == 3 && Settings.IsStoreBuild;
+        excludedBtn.Visible = hkChangeBtn.Visible = hkDisableBtn.Visible = hkDefaultBtn.Visible = page == 3;
+        showSetupBox.Visible = openFolderBtn.Visible = resetAllBtn.Visible = page == 3;
+        guideLinkBtn.Visible = privacyLinkBtn.Visible = issueLinkBtn.Visible = page == 3;
+        hkDisableBtn.Enabled = !String.IsNullOrWhiteSpace(options.QuickAssignHotkey);
+        hkDefaultBtn.Enabled = !String.Equals(options.QuickAssignHotkey, Settings.DefaultQuickAssignHotkey, StringComparison.OrdinalIgnoreCase);
+
         enabled.Visible = reset.Visible = appButton.Visible = scanBtn.Visible = dialPanel.Visible = page == 0;
         pad.Visible = page == 1;
         LayoutContent();
@@ -416,7 +466,7 @@ sealed class Studio : Form
         using (var pen = new Pen(Style.Gray)) {
             g.DrawLine(pen, sidebarW, 0, sidebarW, ClientSize.Height);
             g.DrawLine(pen, contentX, ClientSize.Height - S(68), contentX + contentW, ClientSize.Height - S(68));
-            g.DrawLine(pen, S(22), S(246), sidebarW - S(22), S(246));
+            g.DrawLine(pen, S(20), S(284), sidebarW - S(20), S(284));
         }
 
         // Brand mark in sidebar
@@ -427,7 +477,7 @@ sealed class Studio : Form
         Style.Label(g, Settings.AppVersion, verBadge, 11f * ui, Style.Muted, true, true);
 
         // Sidebar utility section caption
-        Style.Label(g, "UTILITIES", new Rectangle(S(24), S(260), S(160), S(20)), 11f * ui, Style.Subtle, true);
+        Style.Label(g, "UTILITIES", new Rectangle(S(22), S(298), S(160), S(20)), 11f * ui, Style.Subtle, true);
 
         // Sidebar active profile summary card
         if (current != null) {
@@ -445,7 +495,7 @@ sealed class Studio : Form
 
         if (current == null) return;
 
-        string title = page == 0 ? current.Title : page == 1 ? "Practice" : "Preferences";
+        string title = page == 0 ? current.Title : page == 1 ? "Practice" : page == 2 ? "Preferences" : "About & Utilities";
         Style.Label(g, title, new Rectangle(contentX, S(22), page == 0 ? contentW - S(130) : contentW, S(44)), 28f * ui, Style.Ink, true);
 
         string source = "Built-in profile";
@@ -459,7 +509,8 @@ sealed class Studio : Form
 
         string subtitle = page == 0 ? source
             : page == 1 ? "Rehearse gestures for " + current.Title + " — no shortcuts fire."
-            : "Global timing, scroll order, overlay behavior and backup.";
+            : page == 2 ? "Global timing, scroll order, overlay behavior and backup."
+            : "Version, exclusions, global shortcut, recovery and documentation.";
         Style.Label(g, subtitle, new Rectangle(contentX + 2, S(68), page == 0 ? contentW - S(130) : contentW, S(24)), 13.5f * ui, Style.Muted, false);
 
         if (page == 0) {
@@ -518,6 +569,39 @@ sealed class Studio : Form
 
             int c4Top = c3Top + c3H + S(14), c4H = S(108);
             Style.GlassCard(g, new Rectangle(contentX, c4Top, contentW, c4H), S(10), false);
+        } else if (page == 3) {
+            int cardPad = S(18);
+            int a1Top = S(106), a1H = S(104);
+            Style.GlassCard(g, new Rectangle(contentX, a1Top, contentW, a1H), S(10), false);
+            Style.DrawAppBadge(g, contentX + cardPad, a1Top + S(30), S(42));
+            Style.Label(g, "Flick Gesture Control", new Rectangle(contentX + cardPad + S(56), a1Top + S(24), S(260), S(28)), 18f * ui, Style.Ink, true);
+            string channel = Settings.IsStoreBuild ? "Microsoft Store" : "Standalone GitHub";
+            Style.Label(g, "Version " + Settings.AppVersion + "  \u00B7  " + channel, new Rectangle(contentX + cardPad + S(56), a1Top + S(56), S(320), S(22)), 12f * ui, Style.Muted, false);
+
+            int a2Top = a1Top + a1H + S(14), a2H = S(132);
+            Style.GlassCard(g, new Rectangle(contentX, a2Top, contentW, a2H), S(10), false);
+            int exCount = options.ExcludedApps == null ? 0 : options.ExcludedApps.Length;
+            string exSummary = exCount == 0
+                ? "No custom exclusions. Password managers & security UIs are always blocked."
+                : exCount + (exCount == 1 ? " app excluded." : " apps excluded.") + " Safety exclusions remain active.";
+            Style.Label(g, "Excluded applications", new Rectangle(contentX + cardPad, a2Top + S(14), S(280), S(22)), 14f * ui, Style.Ink, true);
+            Style.Label(g, exSummary, new Rectangle(contentX + cardPad, a2Top + S(38), contentW - S(160), S(20)), 11.5f * ui, Style.Muted, false);
+
+            using (var div = new Pen(Color.FromArgb(40, 255, 255, 255), 1f))
+                g.DrawLine(div, contentX + cardPad, a2Top + S(66), contentX + contentW - cardPad, a2Top + S(66));
+
+            Style.Label(g, "QuickAssign global shortcut", new Rectangle(contentX + cardPad, a2Top + S(74), S(260), S(20)), 14f * ui, Style.Ink, true);
+            string hkText = String.IsNullOrWhiteSpace(options.QuickAssignHotkey) ? "Disabled (Hold right-click + E and tray menu still work)" : options.QuickAssignHotkey;
+            Color hkColor = !String.IsNullOrEmpty(QuickAssignHotkeyError) ? Style.Danger : String.IsNullOrWhiteSpace(options.QuickAssignHotkey) ? Style.Subtle : Style.Blue;
+            if (!String.IsNullOrEmpty(QuickAssignHotkeyError)) hkText = QuickAssignHotkeyError;
+            Style.Label(g, hkText, new Rectangle(contentX + cardPad, a2Top + S(98), Math.Max(S(180), hkChangeBtn.Left - (contentX + cardPad) - S(12)), S(20)), 11.5f * ui, hkColor, !String.IsNullOrWhiteSpace(options.QuickAssignHotkey));
+
+            int a3Top = a2Top + a2H + S(14), a3H = S(104);
+            Style.GlassCard(g, new Rectangle(contentX, a3Top, contentW, a3H), S(10), false);
+            Style.Label(g, "Backups are saved automatically before import or reset.", new Rectangle(contentX + cardPad + S(180), a3Top + S(56), Math.Max(S(120), resetAllBtn.Left - (contentX + cardPad + S(190))), S(32)), 11.5f * ui, Style.Subtle, false);
+
+            int a4Top = a3Top + a3H + S(14), a4H = S(64);
+            Style.GlassCard(g, new Rectangle(contentX, a4Top, contentW, a4H), S(10), false);
         } else {
             var strip = new Rectangle(contentX, pad.Bottom + S(14), contentW, S(50));
             Style.GlassCard(g, strip, S(10), false);
@@ -561,15 +645,16 @@ sealed class Studio : Form
         Controls.Add(dialPanel);
 
         // Sidebar navigation
-        string[] links = { "Gestures", "Practice", "Preferences", "Pocket", "Quick start" };
-        for (int j = 0; j < 5; j++) {
+        string[] links = { "Gestures", "Practice", "Preferences", "About", "Pocket", "Quick start" };
+        int[] navIcons = { 0, 1, 2, 5, 3, 4 };
+        for (int j = 0; j < 6; j++) {
             int n = j;
-            var button = nav[n] = new Chip { Nav = n };
+            var button = nav[n] = new Chip { Nav = navIcons[n] };
             Place(button, links[n]);
             button.BackColor = Style.Rail;
             button.Click += delegate {
-                if (n < 3) Page(n);
-                else if (n == 3) { if (OpenPocket != null) OpenPocket(); }
+                if (n < 4) Page(n);
+                else if (n == 4) { if (OpenPocket != null) OpenPocket(); }
                 else ShowGuide();
             };
         }
@@ -722,6 +807,74 @@ sealed class Studio : Form
         exportBtn.BackColor = importBtn.BackColor = Style.Surface;
         exportBtn.Click += delegate { ExportSettings(); };
         importBtn.Click += delegate { ImportSettings(); };
+
+        // About & Utilities controls (Page 3)
+        Place(aboutUpdateBtn, "Check for updates");
+        Place(startupAppsBtn, "Startup Apps");
+        Place(storeUpdatesBtn, "Microsoft Store");
+        Place(excludedBtn, "Manage\u2026");
+        Place(hkChangeBtn, "Change");
+        Place(hkDisableBtn, "Disable");
+        Place(hkDefaultBtn, "Default");
+        Place(openFolderBtn, "Open settings folder");
+        Place(resetAllBtn, "Reset all settings");
+        Place(guideLinkBtn, "User guide");
+        Place(privacyLinkBtn, "Privacy policy");
+        Place(issueLinkBtn, "Report an issue");
+        aboutUpdateBtn.BackColor = startupAppsBtn.BackColor = storeUpdatesBtn.BackColor =
+            excludedBtn.BackColor = hkChangeBtn.BackColor = hkDisableBtn.BackColor = hkDefaultBtn.BackColor =
+            openFolderBtn.BackColor = resetAllBtn.BackColor =
+            guideLinkBtn.BackColor = privacyLinkBtn.BackColor = issueLinkBtn.BackColor = Style.Surface;
+
+        StyleCheck(showSetupBox, "Show Quick setup at launch", options.ShowSetupAtLaunch);
+        showSetupBox.CheckedChanged += delegate { options.ShowSetupAtLaunch = showSetupBox.Checked; };
+
+        aboutUpdateBtn.Click += delegate { if (CheckForUpdates != null) CheckForUpdates(); };
+        startupAppsBtn.Click += delegate { OpenExternal("ms-settings:startupapps"); };
+        storeUpdatesBtn.Click += delegate { OpenExternal("ms-windows-store://downloadsandupdates"); };
+        excludedBtn.Click += delegate {
+            using (var dlg = new ExcludedAppsDialog(options, ActiveAppName)) {
+                dlg.ShowDialog(this);
+                Invalidate();
+            }
+        };
+        hkChangeBtn.Click += delegate {
+            using (var dlg = new HotkeyDialog(options.QuickAssignHotkey)) {
+                if (dlg.ShowDialog(this) == DialogResult.OK) {
+                    options.QuickAssignHotkey = dlg.SelectedHotkey;
+                    QuickAssignHotkeyError = null;
+                    hkDisableBtn.Enabled = !String.IsNullOrWhiteSpace(options.QuickAssignHotkey);
+                    hkDefaultBtn.Enabled = !String.Equals(options.QuickAssignHotkey, Settings.DefaultQuickAssignHotkey, StringComparison.OrdinalIgnoreCase);
+                    Invalidate();
+                }
+            }
+        };
+        hkDisableBtn.Click += delegate {
+            options.QuickAssignHotkey = "";
+            QuickAssignHotkeyError = null;
+            hkDisableBtn.Enabled = false;
+            hkDefaultBtn.Enabled = true;
+            Invalidate();
+        };
+        hkDefaultBtn.Click += delegate {
+            options.QuickAssignHotkey = Settings.DefaultQuickAssignHotkey;
+            QuickAssignHotkeyError = null;
+            hkDisableBtn.Enabled = true;
+            hkDefaultBtn.Enabled = false;
+            Invalidate();
+        };
+        openFolderBtn.Click += delegate {
+            try {
+                System.IO.Directory.CreateDirectory(Settings.DataFolder);
+                System.Diagnostics.Process.Start("explorer.exe", "\"" + Settings.DataFolder + "\"");
+            } catch (Exception ex) {
+                MessageBox.Show(this, ex.Message, "Could not open settings folder");
+            }
+        };
+        resetAllBtn.Click += delegate { ResetAllSettings(); };
+        guideLinkBtn.Click += delegate { OpenExternal("https://github.com/justfsl50/flick/blob/main/docs/guide.md"); };
+        privacyLinkBtn.Click += delegate { OpenExternal("https://github.com/justfsl50/flick/blob/main/docs/privacy.md"); };
+        issueLinkBtn.Click += delegate { OpenExternal("https://github.com/justfsl50/flick/issues"); };
 
         // Interactive practice pad
         Place(pad, "");
@@ -1009,6 +1162,47 @@ sealed class Studio : Form
         }
     }
 
+    void ApplySettingsSnapshot(Settings loaded)
+    {
+        options.Profiles = loaded.Profiles;
+        options.Display = loaded.Display;
+        options.WindowsFirst = loaded.WindowsFirst;
+        options.Trails = loaded.Trails;
+        options.Preview = loaded.Preview;
+        options.Undo = loaded.Undo;
+        options.Close = loaded.Close;
+        options.Wheel = loaded.Wheel;
+        options.DragThreshold = loaded.DragThreshold;
+        options.CompassDelayMs = loaded.CompassDelayMs;
+        options.CheckUpdates = loaded.CheckUpdates;
+        options.ShowSetupAtLaunch = loaded.ShowSetupAtLaunch;
+        options.QuickAssignHotkey = loaded.QuickAssignHotkey;
+        options.ExcludedApps = loaded.ExcludedApps == null ? new string[0] : (string[])loaded.ExcludedApps.Clone();
+        QuickAssignHotkeyError = null;
+
+        trail.Checked = options.Trails;
+        previewBox.Checked = options.Preview;
+        undoBox.Checked = options.Undo;
+        closeBox.Checked = options.Close;
+        wheelBox.Checked = options.Wheel;
+        updates.Checked = options.CheckUpdates;
+        showSetupBox.Checked = options.ShowSetupAtLaunch;
+        hkDisableBtn.Enabled = !String.IsNullOrWhiteSpace(options.QuickAssignHotkey);
+        hkDefaultBtn.Enabled = !String.Equals(options.QuickAssignHotkey, Settings.DefaultQuickAssignHotkey, StringComparison.OrdinalIgnoreCase);
+        SelectGroup(modes, (int)options.Display);
+        SelectGroup(dragChips, NearestIndex(dragValues, options.DragThreshold));
+        SelectGroup(delayChips, NearestIndex(delayValues, options.CompassDelayMs));
+        foreach (Control c in scrollOrder.Controls) {
+            var rb = c as RadioButton;
+            if (rb != null) rb.Checked = (rb.Text == "Windows first") == options.WindowsFirst;
+        }
+        RefreshWheel();
+        PopulatePicker();
+        string app = current != null ? current.App : "@shell";
+        current = null;
+        Follow(app);
+    }
+
     void ImportSettings()
     {
         using (var dialog = new OpenFileDialog {
@@ -1016,42 +1210,36 @@ sealed class Studio : Form
             Filter = "XML settings (*.xml)|*.xml"
         }) {
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            Settings loaded;
             try {
-                var loaded = Settings.LoadFrom(dialog.FileName);
-                options.Profiles = loaded.Profiles;
-                options.Display = loaded.Display;
-                options.WindowsFirst = loaded.WindowsFirst;
-                options.Trails = loaded.Trails;
-                options.Preview = loaded.Preview;
-                options.Undo = loaded.Undo;
-                options.Close = loaded.Close;
-                options.Wheel = loaded.Wheel;
-                options.DragThreshold = loaded.DragThreshold;
-                options.CompassDelayMs = loaded.CompassDelayMs;
-                options.CheckUpdates = loaded.CheckUpdates;
-
-                trail.Checked = options.Trails;
-                previewBox.Checked = options.Preview;
-                undoBox.Checked = options.Undo;
-                closeBox.Checked = options.Close;
-                wheelBox.Checked = options.Wheel;
-                updates.Checked = options.CheckUpdates;
-                SelectGroup(modes, (int)options.Display);
-                SelectGroup(dragChips, NearestIndex(dragValues, options.DragThreshold));
-                SelectGroup(delayChips, NearestIndex(delayValues, options.CompassDelayMs));
-                foreach (Control c in scrollOrder.Controls) {
-                    var rb = c as RadioButton;
-                    if (rb != null) rb.Checked = (rb.Text == "Windows first") == options.WindowsFirst;
-                }
-                RefreshWheel();
-                PopulatePicker();
-                string app = current != null ? current.App : "@shell";
-                current = null;
-                Follow(app);
+                // Validate completely BEFORE touching active settings or creating a backup.
+                loaded = Settings.LoadFrom(dialog.FileName);
             } catch (Exception ex) {
-                MessageBox.Show(this, "Could not import settings: " + ex.Message, "Import failed");
+                MessageBox.Show(this, "Could not import settings: " + ex.Message, "Import failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
             }
+            try { Settings.CreateBackup(Settings.FilePath); } catch (Exception) { }
+            ApplySettingsSnapshot(loaded);
         }
+    }
+
+    void ResetAllSettings()
+    {
+        if (MessageBox.Show(this,
+            "Reset all Flick profiles, preferences, exclusions, and shortcut settings back to defaults?\n\nA backup of your current settings will be saved first.",
+            "Reset all settings",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        try { Settings.CreateBackup(Settings.FilePath); } catch (Exception) { }
+        ApplySettingsSnapshot(Settings.CreateDefaults(true));
+        Invalidate();
+    }
+
+    void OpenExternal(string url)
+    {
+        try { System.Diagnostics.Process.Start(url); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Could not open link"); }
     }
 
     public void ShowGuide()
@@ -1362,5 +1550,201 @@ sealed class Studio : Form
             Suggested = suggested;
         }
         public override string ToString() { return Label; }
+    }
+
+    sealed class ExcludedAppsDialog : Form
+    {
+        readonly Settings options;
+        readonly ListBox list = new ListBox();
+        readonly TextBox input = new TextBox();
+        readonly Label note = new Label();
+
+        public ExcludedAppsDialog(Settings settings, string activeApp)
+        {
+            options = settings;
+            Style.Dark(this);
+            Text = "Excluded applications";
+            ClientSize = new Size(420, 340);
+            BackColor = Style.Paper;
+            ForeColor = Style.Ink;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            StartPosition = FormStartPosition.CenterParent;
+            Icon = Style.AppIcon;
+
+            input.Bounds = new Rectangle(18, 18, 286, 26);
+            input.BackColor = Style.Surface;
+            input.ForeColor = Style.Ink;
+            input.BorderStyle = BorderStyle.FixedSingle;
+            input.Font = Style.Mono(12.5f, false);
+            input.AccessibleName = "Process name to exclude";
+            Controls.Add(input);
+
+            var addBtn = new Chip { Text = "Add", Primary = true, Compact = true, Bounds = new Rectangle(314, 16, 88, 30), BackColor = Style.Paper };
+            addBtn.Click += delegate { AddName(input.Text); };
+            Controls.Add(addBtn);
+
+            list.Bounds = new Rectangle(18, 56, 384, 188);
+            list.BackColor = Style.Surface;
+            list.ForeColor = Style.Ink;
+            list.BorderStyle = BorderStyle.FixedSingle;
+            list.Font = Style.Font(12.5f, false);
+            list.IntegralHeight = false;
+            list.AccessibleName = "User excluded applications";
+            Controls.Add(list);
+
+            note.Bounds = new Rectangle(18, 252, 384, 30);
+            note.ForeColor = Style.Subtle;
+            note.Font = Style.Font(11f, false);
+            note.Text = "Password managers, security prompts, and anti-cheat games are always excluded automatically.";
+            Controls.Add(note);
+
+            string normActive = Settings.NormalizeAppName(activeApp);
+            bool canAddActive = normActive.Length > 0 && !normActive.StartsWith("@") && !Settings.Blocked(normActive);
+            var addActive = new Chip { Text = "Exclude " + normActive, Compact = true, Bounds = new Rectangle(18, 294, 152, 32), BackColor = Style.Paper, Visible = canAddActive };
+            addActive.Click += delegate { AddName(normActive); };
+            Controls.Add(addActive);
+
+            var removeBtn = new Chip { Text = "Remove", Danger = true, Compact = true, Bounds = new Rectangle(228, 294, 82, 32), BackColor = Style.Paper };
+            removeBtn.Click += delegate {
+                string sel = list.SelectedItem as string;
+                if (sel != null && options.RemoveExcluded(sel)) RefreshList();
+            };
+            Controls.Add(removeBtn);
+
+            var doneBtn = new Chip { Text = "Done", Primary = true, Compact = true, Bounds = new Rectangle(320, 294, 82, 32), BackColor = Style.Paper };
+            doneBtn.Click += delegate { Close(); };
+            Controls.Add(doneBtn);
+            AcceptButton = addBtn;
+            CancelButton = doneBtn;
+            RefreshList();
+        }
+
+        void AddName(string raw)
+        {
+            string norm = Settings.NormalizeAppName(raw);
+            if (norm.Length == 0) return;
+            if (Settings.Blocked(norm)) {
+                note.Text = norm + " is already protected by built-in safety exclusions.";
+                return;
+            }
+            if (!options.AddExcluded(norm)) {
+                note.Text = norm + " is already in your excluded list.";
+                return;
+            }
+            input.Clear();
+            note.Text = "Excluded " + norm + ". Click Save & close in Settings to apply.";
+            RefreshList();
+        }
+
+        void RefreshList()
+        {
+            list.Items.Clear();
+            if (options.ExcludedApps != null) {
+                for (int i = 0; i < options.ExcludedApps.Length; i++)
+                    list.Items.Add(options.ExcludedApps[i]);
+            }
+        }
+    }
+
+    sealed class HotkeyDialog : Form
+    {
+        public string SelectedHotkey;
+        readonly Label readout = new Label();
+        readonly Label status = new Label();
+        readonly Chip saveBtn = new Chip { Text = "Save", Primary = true, Compact = true };
+
+        public HotkeyDialog(string current)
+        {
+            SelectedHotkey = current ?? "";
+            Style.Dark(this);
+            Text = "QuickAssign global shortcut";
+            ClientSize = new Size(380, 210);
+            BackColor = Style.Paper;
+            ForeColor = Style.Ink;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            StartPosition = FormStartPosition.CenterParent;
+            KeyPreview = true;
+            Icon = Style.AppIcon;
+
+            var title = new Label {
+                Text = "Press a modifier + key combination (e.g. Ctrl+Alt+F):",
+                Bounds = new Rectangle(20, 18, 340, 22),
+                ForeColor = Style.Muted,
+                Font = Style.Font(11.5f, false)
+            };
+            Controls.Add(title);
+
+            readout.Bounds = new Rectangle(20, 50, 340, 52);
+            readout.BackColor = Style.Surface;
+            readout.ForeColor = Style.Ink;
+            readout.Font = Style.Mono(17f, true);
+            readout.TextAlign = ContentAlignment.MiddleCenter;
+            readout.Text = String.IsNullOrWhiteSpace(SelectedHotkey) ? "Press shortcut..." : SelectedHotkey;
+            readout.Paint += delegate(object sender, PaintEventArgs e) {
+                Style.Stroke(e.Graphics, new Rectangle(0, 0, readout.Width - 1, readout.Height - 1), 8, Style.AccentBorder, 1.2f);
+            };
+            Controls.Add(readout);
+
+            status.Bounds = new Rectangle(20, 112, 340, 26);
+            status.ForeColor = Style.Subtle;
+            status.Font = Style.Font(11f, false);
+            status.Text = "Hold Ctrl, Alt, or Shift with A–Z, 0–9, or F1–F16.";
+            Controls.Add(status);
+
+            var defBtn = new Chip { Text = "Default", Compact = true, Bounds = new Rectangle(20, 156, 80, 34), BackColor = Style.Paper };
+            defBtn.Click += delegate {
+                SelectedHotkey = Settings.DefaultQuickAssignHotkey;
+                readout.Text = SelectedHotkey;
+                status.ForeColor = Style.Success;
+                status.Text = "Restored default: " + SelectedHotkey;
+                saveBtn.Enabled = true;
+            };
+            Controls.Add(defBtn);
+
+            var cancelBtn = new Chip { Text = "Cancel", Compact = true, Bounds = new Rectangle(190, 156, 80, 34), BackColor = Style.Paper };
+            cancelBtn.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
+            Controls.Add(cancelBtn);
+
+            saveBtn.Bounds = new Rectangle(280, 156, 80, 34);
+            saveBtn.BackColor = Style.Paper;
+            saveBtn.Click += delegate {
+                uint m, v;
+                if (!Settings.ParseHotKey(SelectedHotkey, out m, out v)) {
+                    status.ForeColor = Style.Danger;
+                    status.Text = "Press a modifier (Ctrl/Alt/Shift) + key first.";
+                    return;
+                }
+                DialogResult = DialogResult.OK;
+                Close();
+            };
+            Controls.Add(saveBtn);
+            CancelButton = cancelBtn;
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Escape) { DialogResult = DialogResult.Cancel; Close(); e.Handled = true; return; }
+            string formatted = QuickAssign.FormatKeyEvent(e);
+            if (!String.IsNullOrEmpty(formatted)) {
+                e.SuppressKeyPress = true;
+                e.Handled = true;
+                uint m, v;
+                if (Settings.ParseHotKey(formatted, out m, out v)) {
+                    SelectedHotkey = formatted;
+                    readout.Text = formatted;
+                    status.ForeColor = Style.Success;
+                    status.Text = "Ready — click Save & close in Settings to register.";
+                } else {
+                    status.ForeColor = Style.Danger;
+                    status.Text = "Include Ctrl, Alt, or Shift with A–Z, 0–9, or F1–F16.";
+                }
+                return;
+            }
+            base.OnKeyDown(e);
+        }
     }
 }
