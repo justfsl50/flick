@@ -577,11 +577,13 @@ sealed partial class Flick {
         using(var f=(Flick)Activator.CreateInstance(typeof(Flick),true)){
             f.clock.Stop();f.tray.Visible=false;
             f.SetTimedPause(15);
-            if(!f.pause.Checked || !f.pausedUntilUtc.HasValue || f.tray.Text.Length>63 || !f.tray.Text.Contains("Paused"))
+            DateTime? pauseUntil=f.pausedUntilUtc;
+            if(!f.pause.Checked || !pauseUntil.HasValue || f.tray.Text.Length>63 || !f.tray.Text.Contains("Paused"))
                 throw new Exception("Timed pause state or tooltip failed");
             f.pausedUntilUtc=DateTime.UtcNow.AddSeconds(-5);
             f.CheckTimedPause();
-            if(f.pause.Checked || f.pausedUntilUtc.HasValue)
+            pauseUntil=f.pausedUntilUtc;
+            if(f.pause.Checked || pauseUntil.HasValue)
                 throw new Exception("Timed pause failed to expire on wake");
             f.ApplyQuickAssignHotkey("BadKey");
             if(String.IsNullOrEmpty(f.quickHotkeyError))throw new Exception("Expected hotkey validation error");
