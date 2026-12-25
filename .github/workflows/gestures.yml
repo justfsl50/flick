@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -c "import pathlib, subprocess, sys; v=pathlib.Path('VERSION').read_text().strip(); sys.exit(subprocess.call([sys.executable,'verify_downloads.py']) if (pathlib.Path('dist')/('Flick-'+v+'-x64.msi')).exists() else 0)"
+      - run: python verify_downloads.py
       - run: dotnet run --project portable/checks
       - if: runner.os == 'Windows'
         run: .\build.cmd
