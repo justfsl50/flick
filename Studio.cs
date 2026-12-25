@@ -12,13 +12,13 @@ sealed class Studio : Form
     readonly PickerButton appButton = new PickerButton();
     readonly Chip[] nav = new Chip[5], tabs = new Chip[3], modes = new Chip[3];
     readonly Chip[] dragChips = new Chip[3], delayChips = new Chip[3];
-    readonly CheckBox updates = new CheckBox();
-    readonly CheckBox trail = new CheckBox();
-    readonly CheckBox previewBox = new CheckBox();
-    readonly CheckBox undoBox = new CheckBox();
-    readonly CheckBox closeBox = new CheckBox();
-    readonly CheckBox wheelBox = new CheckBox();
-    readonly CheckBox startupBox = new CheckBox();
+    readonly CheckBox updates = new DarkCheck();
+    readonly CheckBox trail = new DarkCheck();
+    readonly CheckBox previewBox = new DarkCheck();
+    readonly CheckBox undoBox = new DarkCheck();
+    readonly CheckBox closeBox = new DarkCheck();
+    readonly CheckBox wheelBox = new DarkCheck();
+    readonly CheckBox startupBox = new DarkCheck();
     readonly Label storeStartupNote = new Label();
     readonly Chip exportBtn = new Chip { Compact = true };
     readonly Chip importBtn = new Chip { Compact = true };
@@ -28,6 +28,7 @@ sealed class Studio : Form
     readonly TextBox[] boxes = new TextBox[11];
     readonly Row[] rows = new Row[11];
     readonly Pad pad = new Pad();
+    readonly Pad dialPanel = new Pad();
     readonly Chip reset = new Chip();
     readonly Chip cancelBtn = new Chip();
     readonly Chip saveBtn = new Chip { Primary = true };
@@ -46,12 +47,16 @@ sealed class Studio : Form
     };
 
     float ui = 1f;
-    int sidebarW, contentX, contentW;
+    int sidebarW, contentX, contentW, dialW, listX, listW;
     int page, section, previous = -1;
     Profile inherited, current;
     Chord demo;
     Point start, pointer;
-    Command highlight;
+    Command highlight, dialHover;
+    int dialScrollHover;
+    Point dialCenter;
+    float dialScale = 1.35f;
+    Rectangle scrollUpRect, scrollDnRect;
     string message = "Hold right click and drag to test";
     public bool Saved;
     public Action OpenPocket;
@@ -61,10 +66,13 @@ sealed class Studio : Form
     void ComputeMetrics()
     {
         sidebarW = S(234);
-        int padX = S(34);
-        int avail = Math.Max(S(580), ClientSize.Width - sidebarW - padX * 2);
-        contentW = Math.Min(avail, S(940));
+        int padX = S(30);
+        int avail = Math.Max(S(640), ClientSize.Width - sidebarW - padX * 2);
+        contentW = Math.Min(avail, S(1040));
         contentX = sidebarW + (ClientSize.Width - sidebarW - contentW) / 2;
+        dialW = Math.Max(S(254), Math.Min(S(310), (int)(contentW * 0.34f)));
+        listX = contentX + dialW + S(20);
+        listW = contentW - dialW - S(20);
     }
 
     void LayoutContent()
@@ -92,24 +100,39 @@ sealed class Studio : Form
         appButton.Bounds = new Rectangle(cx + pickerLabelW, S(102), pickerW, S(36));
         scanBtn.Bounds = new Rectangle(appButton.Right + S(12), S(102), scanW, S(36));
 
-        // Segmented tabs
+        // Page 0: left interactive spatial Compass card
+        int footerTop = ClientSize.Height - S(72);
+        int dialTop = S(156);
+        int dialH = Math.Max(S(340), footerTop - dialTop - S(20));
+        dialPanel.Bounds = new Rectangle(cx, dialTop, dialW, dialH);
+        int pillAreaH = S(94);
+        int availDial = Math.Min(dialW - S(26), dialH - S(58) - pillAreaH);
+        dialScale = Math.Max(1.05f * ui, Math.Min(1.75f * ui, availDial / 168f));
+        dialCenter = new Point(dialW / 2, S(48) + (dialH - S(58) - pillAreaH) / 2);
+        int spW = dialW - S(28);
+        int spH = S(34);
+        scrollUpRect = new Rectangle(S(14), dialH - pillAreaH + S(8), spW, spH);
+        scrollDnRect = new Rectangle(S(14), dialH - pillAreaH + S(48), spW, spH);
+        dialPanel.Invalidate();
+
+        // Segmented tabs (right column beside the Compass)
         int tabTrackH = S(44);
         int tabPad = S(4);
-        int tabW = (cw - tabPad * 2) / 3;
+        int tabW = (listW - tabPad * 2) / 3;
         for (int i = 0; i < 3; i++) {
-            tabs[i].Bounds = new Rectangle(cx + tabPad + i * tabW, S(156) + tabPad, i == 2 ? cw - tabPad * 2 - tabW * 2 : tabW, tabTrackH - tabPad * 2);
+            tabs[i].Bounds = new Rectangle(listX + tabPad + i * tabW, S(156) + tabPad, i == 2 ? listW - tabPad * 2 - tabW * 2 : tabW, tabTrackH - tabPad * 2);
         }
 
-        // Binding rows
+        // Binding rows (right column beside the Compass)
         int rowH = Math.Max(S(60), Math.Min(S(74), (ClientSize.Height - S(356)) / 4));
         int rowTop = S(234);
         for (int i = 1; i <= 10; i++) {
             int rank = Array.IndexOf(groups[section], i);
             var r = rows[i];
             r.UiScale = ui;
-            r.Width = cw;
+            r.Width = listW;
             r.Height = rowH;
-            r.Left = cx;
+            r.Left = listX;
             if (rank >= 0) r.Top = rowTop + rank * (rowH + S(4));
             r.LayoutRow();
             r.Invalidate();
@@ -117,7 +140,6 @@ sealed class Studio : Form
 
         // Page 1: Practice pad
         int padTop = S(106);
-        int footerTop = ClientSize.Height - S(72);
         int tipH = S(50);
         int padH = Math.Max(S(300), footerTop - padTop - tipH - S(28));
         pad.Bounds = new Rectangle(cx, padTop, cw, padH);
@@ -155,16 +177,17 @@ sealed class Studio : Form
         }
 
         int c4Top = c3Top + c3H + S(14);
-        int col2 = cx + cardPad + Math.Max(S(210), cw / 3);
+        int col2 = cx + cardPad + Math.Max(S(230), cw / 3);
+        int col1W = col2 - (cx + cardPad) - S(12);
         int chkH = S(26);
         int chkFont = (int)Math.Round(12.5f * ui);
         var checkFont = Style.Font(chkFont, false);
         previewBox.Font = undoBox.Font = closeBox.Font = wheelBox.Font = startupBox.Font = updates.Font = checkFont;
-        previewBox.Bounds = new Rectangle(cx + cardPad, c4Top + S(14), S(190), chkH);
-        undoBox.Bounds = new Rectangle(cx + cardPad, c4Top + S(42), S(190), chkH);
-        startupBox.Bounds = new Rectangle(cx + cardPad, c4Top + S(70), S(200), chkH);
-        closeBox.Bounds = new Rectangle(col2, c4Top + S(14), S(220), chkH);
-        wheelBox.Bounds = new Rectangle(col2, c4Top + S(42), S(220), chkH);
+        previewBox.Bounds = new Rectangle(cx + cardPad, c4Top + S(14), col1W, chkH);
+        undoBox.Bounds = new Rectangle(cx + cardPad, c4Top + S(42), col1W, chkH);
+        startupBox.Bounds = new Rectangle(cx + cardPad, c4Top + S(70), col1W, chkH);
+        closeBox.Bounds = new Rectangle(col2, c4Top + S(14), S(230), chkH);
+        wheelBox.Bounds = new Rectangle(col2, c4Top + S(42), S(230), chkH);
         updates.Bounds = new Rectangle(col2, c4Top + S(70), Math.Max(S(240), cw - (col2 - cx) - S(168)), chkH);
         storeStartupNote.Font = Style.Font(12f * ui, false);
         storeStartupNote.Bounds = new Rectangle(cx + cardPad, c4Top + S(70), Math.Max(S(300), innerW - S(170)), chkH);
@@ -188,6 +211,8 @@ sealed class Studio : Form
         demo = null;
         pad.Capture = false;
         highlight = Command.None;
+        dialHover = Command.None;
+        dialScrollHover = 0;
         message = "Hold right click and drag to test";
         ClosePicker();
 
@@ -204,6 +229,7 @@ sealed class Studio : Form
         for (int i = 1; i <= 10; i++) {
             int rank = Array.IndexOf(groups[section], i);
             var r = rows[i];
+            r.ExternalHighlight = false;
             r.Visible = page == 0 && rank >= 0;
             r.SetEditing(i == active);
             r.Invalidate();
@@ -213,10 +239,11 @@ sealed class Studio : Form
         startupBox.Visible = updates.Visible = page == 2 && !Settings.IsStoreBuild;
         storeStartupNote.Visible = page == 2 && Settings.IsStoreBuild;
         exportBtn.Visible = importBtn.Visible = page == 2;
-        enabled.Visible = reset.Visible = appButton.Visible = scanBtn.Visible = page == 0;
+        enabled.Visible = reset.Visible = appButton.Visible = scanBtn.Visible = dialPanel.Visible = page == 0;
         pad.Visible = page == 1;
         LayoutContent();
         pad.Invalidate();
+        dialPanel.Invalidate();
         Invalidate();
     }
 
@@ -438,35 +465,35 @@ sealed class Studio : Form
         if (page == 0) {
             Style.Label(g, "PROFILE", new Rectangle(contentX + 2, S(102), S(64), S(36)), 11f * ui, Style.Subtle, true);
 
-            // Segmented tab track
-            Style.GlassCard(g, new Rectangle(contentX, S(156), contentW, S(44)), S(10), false);
+            // Segmented tab track (right column beside the spatial Compass)
+            Style.GlassCard(g, new Rectangle(listX, S(156), listW, S(44)), S(10), false);
 
             // Pixel-aligned column headers matching Row internals directly.
             int hdrY = S(210);
             int hdrH = S(20);
             var refRow = rows[1];
-            Style.Label(g, "GESTURE", new Rectangle(contentX + refRow.GestureX, hdrY, S(120), hdrH), 10.5f * ui, Style.Subtle, true);
-            Style.Label(g, "ACTION", new Rectangle(contentX + refRow.ActionX, hdrY, S(160), hdrH), 10.5f * ui, Style.Subtle, true);
-            Style.Label(g, "BINDING", new Rectangle(contentX + refRow.BindingRight - S(120), hdrY, S(112), hdrH), 10.5f * ui, Style.Subtle, true, true);
+            Style.Label(g, "GESTURE", new Rectangle(listX + refRow.GestureX, hdrY, S(110), hdrH), 10.5f * ui, Style.Subtle, true);
+            Style.Label(g, "ACTION", new Rectangle(listX + refRow.ActionX, hdrY, S(120), hdrH), 10.5f * ui, Style.Subtle, true);
+            Style.Label(g, "BINDING", new Rectangle(listX + refRow.BindingRight - S(112), hdrY, S(104), hdrH), 10.5f * ui, Style.Subtle, true, true);
 
             int rowH = refRow.Height;
             int rowTop = S(234);
-            string help = section == 0 ? "Hold right click and drag in a cardinal direction. Release inside the center ring to cancel."
-                : section == 1 ? "Hold right click and drag toward a corner. Click any row or Edit to rebind."
+            string help = section == 0 ? "Click any slice on the dial or row on the right to rebind."
+                : section == 1 ? "Click any diagonal slice on the dial or row to rebind."
                 : options.WindowsFirst ? "Hold right click, tap left once, then scroll to cycle app items." : "Hold right click and scroll to cycle app items.";
             if (section != 2 && Array.TrueForAll(groups[section], i => String.IsNullOrEmpty(current.Map[i])))
-                help = options.WindowsFirst ? "No drag bindings here. Hold right click and scroll to switch windows." : "No drag bindings here. Hold right, tap left, then scroll to switch windows.";
+                help = "No drag bindings here. Click a slice on the dial to assign one.";
 
             if (section == 2) {
-                var info = new Rectangle(contentX, rowTop + 2 * (rowH + S(4)) + S(16), contentW, S(86));
+                var info = new Rectangle(listX, rowTop + 2 * (rowH + S(4)) + S(16), listW, S(86));
                 Style.GlassCard(g, info, S(10), false);
-                Style.Label(g, "Window switching", new Rectangle(info.X + S(18), info.Y + S(14), S(320), S(26)), 14.5f * ui, Style.Ink, true);
+                Style.Label(g, "Window switching", new Rectangle(info.X + S(18), info.Y + S(14), info.Width - S(36), S(26)), 14.5f * ui, Style.Ink, true);
                 Style.Label(g, options.WindowsFirst ? "Hold right click and scroll up or down to switch between open windows."
                     : "Hold right click, tap left once, then scroll to switch between open windows.",
-                    new Rectangle(info.X + S(18), info.Y + S(44), info.Width - S(36), S(26)), 13f * ui, Style.Muted, false);
-                Style.Label(g, help, new Rectangle(contentX + 2, info.Bottom + S(16), contentW, S(26)), 12.5f * ui, Style.Subtle, false);
+                    new Rectangle(info.X + S(18), info.Y + S(44), info.Width - S(36), S(26)), 12.5f * ui, Style.Muted, false);
+                Style.Label(g, help, new Rectangle(listX + 2, info.Bottom + S(16), listW, S(26)), 12f * ui, Style.Subtle, false);
             } else {
-                Style.Label(g, help, new Rectangle(contentX + 2, rowTop + 4 * (rowH + S(4)) + S(14), contentW, S(26)), 12.5f * ui, Style.Subtle, false);
+                Style.Label(g, help, new Rectangle(listX + 2, rowTop + 4 * (rowH + S(4)) + S(14), listW, S(26)), 12f * ui, Style.Subtle, false);
             }
         } else if (page == 2) {
             int cardPad = S(18);
@@ -513,9 +540,25 @@ sealed class Studio : Form
         FormBorderStyle = FormBorderStyle.Sizable;
         MaximizeBox = true;
         MinimizeBox = true;
-        MinimumSize = new Size(S(900), S(640));
-        ClientSize = new Size(S(1040), S(700));
+        MinimumSize = new Size(S(960), S(640));
+        ClientSize = new Size(S(1120), S(700));
         StartPosition = FormStartPosition.CenterScreen;
+
+        // Interactive spatial Compass card on Page 0
+        dialPanel.BackColor = Style.Paper;
+        dialPanel.Cursor = Cursors.Hand;
+        dialPanel.AccessibleName = "Interactive gesture compass";
+        dialPanel.AccessibleDescription = "Click any direction slice on the compass or scroll pill below to edit its shortcut.";
+        dialPanel.Paint += DrawSpatialDial;
+        dialPanel.MouseMove += delegate(object sender, MouseEventArgs e) { UpdateDialHover(e.Location); };
+        dialPanel.MouseLeave += delegate { SetDialHover(Command.None, 0); };
+        dialPanel.MouseDown += delegate(object sender, MouseEventArgs e) {
+            if (e.Button != MouseButtons.Left) return;
+            UpdateDialHover(e.Location);
+            if (dialScrollHover == 6 || dialScrollHover == 7) { Edit(dialScrollHover); return; }
+            if (dialHover != Command.None) Edit((int)dialHover);
+        };
+        Controls.Add(dialPanel);
 
         // Sidebar navigation
         string[] links = { "Gestures", "Practice", "Preferences", "Pocket", "Quick start" };
@@ -544,6 +587,7 @@ sealed class Studio : Form
 
         // Enabled switch
         Place(enabled, "Enable gestures");
+        enabled.CheckedChanged += delegate { dialPanel.Invalidate(); Invalidate(); };
 
         // Gesture section tabs
         Group(tabs, new[] { "Directions", "Diagonals", "Scroll" }, Style.Surface, delegate(int n) { Page(0, n); });
@@ -557,6 +601,13 @@ sealed class Studio : Form
             Place(row, "");
             row.Cursor = Cursors.Hand;
             row.Click += delegate { Edit(i); };
+            row.MouseEnter += delegate {
+                if (i == 6 || i == 7) SetDialHover(Command.None, i);
+                else SetDialHover((Command)i, 0);
+            };
+            row.MouseLeave += delegate {
+                if (dialHover == (Command)i || dialScrollHover == i) SetDialHover(Command.None, 0);
+            };
 
             var actions = new ContextMenuStrip { BackColor = Style.Surface, ForeColor = Style.Ink, ShowImageMargin = false, Renderer = new DarkMenu() };
             var commands = new ToolStripMenuItem("App shortcuts");
@@ -585,6 +636,7 @@ sealed class Studio : Form
                     current.Map[i] = boxes[i].Text.Trim();
                     row.Describe(current.Label((Command)i));
                     pad.Invalidate();
+                    dialPanel.Invalidate();
                     Invalidate();
                 }
             };
@@ -608,7 +660,7 @@ sealed class Studio : Form
         scrollOrder.AccessibleName = "Scroll order";
         for (int i = 0; i < 2; i++) {
             bool windowsFirst = i == 0;
-            var choice = new RadioButton {
+            var choice = new DarkRadio {
                 ForeColor = Style.Ink,
                 BackColor = Style.Surface,
                 Cursor = Cursors.Hand,
@@ -740,8 +792,8 @@ sealed class Studio : Form
             float real = Style.DpiScale(this);
             if (Math.Abs(real - ui) > 0.05f) {
                 ui = real;
-                MinimumSize = new Size(S(900), S(640));
-                ClientSize = new Size(Math.Max(ClientSize.Width, S(1040)), Math.Max(ClientSize.Height, S(700)));
+                MinimumSize = new Size(S(960), S(640));
+                ClientSize = new Size(Math.Max(ClientSize.Width, S(1120)), Math.Max(ClientSize.Height, S(700)));
                 LayoutContent();
             }
             BeginInvoke((Action)ScanInstalled);
@@ -817,6 +869,130 @@ sealed class Studio : Form
         var pill = new Rectangle((pad.Width - pillW) / 2, pillBottom, pillW, pillH);
         Style.FillAndStroke(g, pill, pillH, Style.Paper, Style.Edge, 1f);
         Style.Label(g, message, pill, 13f * ui, highlight == Command.None ? Style.Muted : Style.Blue, true, true);
+    }
+
+    void DrawSpatialDial(object sender, PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.Clear(Style.Paper);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+
+        Style.GlassCard(g, new Rectangle(0, 0, dialPanel.Width - 1, dialPanel.Height - 1), S(12), false);
+
+        // Subtle optical ambient backlight behind the translucent Liquid Glass compass.
+        int glowR = (int)(86f * dialScale);
+        var glowRect = new Rectangle(dialCenter.X - glowR, dialCenter.Y - glowR, glowR * 2, glowR * 2);
+        if (glowRect.Width > 0 && glowRect.Height > 0) {
+            using (var gp = new GraphicsPath()) {
+                gp.AddEllipse(glowRect);
+                using (var pgb = new PathGradientBrush(gp)) {
+                    pgb.CenterColor = enabled.Checked ? Color.FromArgb(26, 64, 156, 255) : Color.FromArgb(14, 180, 180, 196);
+                    pgb.SurroundColors = new[] { Color.FromArgb(0, 18, 18, 22) };
+                    g.FillEllipse(pgb, glowRect);
+                }
+            }
+        }
+
+        // Faint precision reticle ticks outside the glass ring.
+        using (var tick = new Pen(Color.FromArgb(30, 255, 255, 255), 1f)) {
+            float rIn = 83f * dialScale, rOut = 91f * dialScale;
+            for (int i = 0; i < 4; i++) {
+                double a = i * Math.PI / 2.0;
+                float cos = (float)Math.Cos(a), sin = (float)Math.Sin(a);
+                g.DrawLine(tick, dialCenter.X + cos * rIn, dialCenter.Y + sin * rIn, dialCenter.X + cos * rOut, dialCenter.Y + sin * rOut);
+            }
+        }
+
+        // Card header caption
+        Style.Label(g, "COMPASS MAP", new Rectangle(S(16), S(12), dialW - S(32), S(18)), 10.5f * ui, Style.Subtle, true);
+        string sub = !enabled.Checked ? "Paused for this app" : "Hover to inspect \u00B7 click to edit";
+        Style.Label(g, sub, new Rectangle(S(16), S(30), dialW - S(32), S(18)), 11.5f * ui, enabled.Checked ? Style.Muted : Style.Subtle, false);
+
+        // Highlight hovered slice, or gently keep the currently edited slice lit.
+        Command shown = dialHover;
+        if (shown == Command.None && current != null) {
+            for (int i = 1; i <= 10; i++) {
+                if (i != 6 && i != 7 && rows[i] != null && rows[i].Input.Visible) {
+                    shown = (Command)i;
+                    break;
+                }
+            }
+        }
+
+        if (current != null)
+            Glass.Draw(g, dialCenter, dialScale, current, shown, false);
+
+        // Hairline separator above scroll wheel pills
+        using (var sep = new Pen(Color.FromArgb(38, 255, 255, 255), 1f))
+            g.DrawLine(sep, S(16), scrollUpRect.Y - S(10), dialW - S(16), scrollUpRect.Y - S(10));
+
+        DrawScrollPill(g, scrollUpRect, 6, "Scroll up");
+        DrawScrollPill(g, scrollDnRect, 7, "Scroll down");
+    }
+
+    void DrawScrollPill(Graphics g, Rectangle rect, int id, string label)
+    {
+        bool assigned = current != null && !String.IsNullOrWhiteSpace(current.Map[id]);
+        bool editing = rows[id] != null && rows[id].Input.Visible;
+        bool on = dialScrollHover == id || editing;
+        Color fill = on ? Style.AccentTint : Color.FromArgb(20, 20, 26);
+        Color border = on ? Style.AccentBorder : Style.Edge;
+        Style.FillAndStroke(g, rect, S(8), fill, border, 1f);
+
+        Style.DrawDirectionIcon(g, id, rect.X + S(16), rect.Y + rect.Height / 2, 13f * ui,
+            assigned ? (on ? Style.AccentHover : Style.Muted) : Style.Subtle, 1.6f);
+
+        int labelW = S(82);
+        Style.Label(g, label, new Rectangle(rect.X + S(30), rect.Y, labelW, rect.Height), 11.5f * ui,
+            on ? Style.Ink : Style.Muted, on);
+
+        string action = current == null || !assigned ? "Unassigned" : current.Label((Command)id);
+        int rightX = rect.X + S(30) + labelW;
+        int rightW = Math.Max(20, rect.Right - S(12) - rightX);
+        using (var rightFmt = new StringFormat {
+            Alignment = StringAlignment.Far,
+            LineAlignment = StringAlignment.Center,
+            Trimming = StringTrimming.EllipsisCharacter,
+            FormatFlags = StringFormatFlags.NoWrap
+        })
+        using (var br = new SolidBrush(assigned ? (on ? Style.Blue : Style.Ink) : Style.Subtle))
+            g.DrawString(action, Style.Font(11.5f * ui, assigned), br, new RectangleF(rightX, rect.Y, rightW, rect.Height), rightFmt);
+    }
+
+    void UpdateDialHover(Point p)
+    {
+        if (scrollUpRect.Contains(p)) { SetDialHover(Command.None, 6); return; }
+        if (scrollDnRect.Contains(p)) { SetDialHover(Command.None, 7); return; }
+        double dx = p.X - dialCenter.X;
+        double dy = p.Y - dialCenter.Y;
+        double dist = Math.Sqrt(dx * dx + dy * dy);
+        if (dist >= 28.0 * dialScale && dist <= 84.0 * dialScale) {
+            double deg = Math.Atan2(dy, dx) * 180.0 / Math.PI;
+            if (deg < 0) deg += 360.0;
+            int sector = ((int)Math.Round(deg / 45.0)) % 8;
+            SetDialHover(Gestures.Compass[sector], 0);
+            return;
+        }
+        SetDialHover(Command.None, 0);
+    }
+
+    void SetDialHover(Command cmd, int scrollId)
+    {
+        if (cmd == dialHover && scrollId == dialScrollHover) return;
+        dialHover = cmd;
+        dialScrollHover = scrollId;
+        for (int i = 1; i <= 10; i++) {
+            var r = rows[i];
+            if (r == null) continue;
+            bool hl = (cmd != Command.None && i == (int)cmd) || (scrollId != 0 && i == scrollId);
+            if (r.ExternalHighlight != hl) {
+                r.ExternalHighlight = hl;
+                r.Invalidate();
+            }
+        }
+        dialPanel.Cursor = (cmd != Command.None || scrollId != 0) ? Cursors.Hand : Cursors.Default;
+        dialPanel.Invalidate();
     }
 
     void ExportSettings()
@@ -955,6 +1131,7 @@ sealed class Studio : Form
         highlight = Command.None;
         message = "Hold right click and drag to test";
         pad.Invalidate();
+        dialPanel.Invalidate();
         Invalidate();
     }
 

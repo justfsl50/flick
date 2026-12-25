@@ -508,9 +508,10 @@ sealed class Row : Panel
     string description;
     bool hover;
 
-    public int GestureX { get { return (int)(54 * UiScale); } }
-    public int ActionX { get { return Math.Max((int)(180 * UiScale), Math.Min((int)(220 * UiScale), Width / 4)); } }
-    public int BindingRight { get { return Width - (int)(84 * UiScale); } }
+    public bool ExternalHighlight;
+    public int GestureX { get { return (int)(52 * UiScale); } }
+    public int ActionX { get { return Math.Max((int)(134 * UiScale), Math.Min((int)(192 * UiScale), Width / 3)); } }
+    public int BindingRight { get { return Width - (int)(82 * UiScale); } }
 
     public void Describe(string value)
     {
@@ -533,9 +534,9 @@ sealed class Row : Panel
     public void LayoutRow()
     {
         float s = Math.Max(1f, UiScale);
-        int editW = (int)(68 * s), editH = (int)(30 * s);
+        int editW = (int)(66 * s), editH = (int)(30 * s);
         edit.Bounds = new Rectangle(Width - editW - (int)(10 * s), (Height - editH) / 2, editW, editH);
-        int fieldW = Math.Max((int)(220 * s), Math.Min((int)(280 * s), Width / 3));
+        int fieldW = Math.Max((int)(190 * s), Math.Min((int)(264 * s), Width / 2 - (int)(12 * s)));
         int fieldX = Width - fieldW - (int)(10 * s);
         int inputH = (int)(20 * s);
         Input.Font = Style.Mono(13f * s, true);
@@ -590,9 +591,10 @@ sealed class Row : Panel
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         float s = Math.Max(1f, UiScale);
-        bool active = hover || Input.Visible || Focused;
+        bool active = hover || ExternalHighlight || Input.Visible || Focused;
         if (active) {
-            Style.FillAndStroke(g, new Rectangle(0, 2, Width - 1, Height - 4), (int)(10 * s), Style.Surface, Input.Visible ? Style.AccentBorder : Style.Edge, 1f);
+            Color border = Input.Visible || ExternalHighlight ? Style.AccentBorder : Style.Edge;
+            Style.FillAndStroke(g, new Rectangle(0, 2, Width - 1, Height - 4), (int)(10 * s), Style.Surface, border, 1f);
         }
 
         // Direction badge keycap
@@ -604,20 +606,20 @@ sealed class Row : Panel
 
         int gx = GestureX;
         int ax = ActionX;
-        Style.Label(g, Caption, new Rectangle(gx, 0, Math.Max(80, ax - gx - 8), Height), 13.5f * s, Style.Muted, false);
+        Style.Label(g, Caption, new Rectangle(gx, 0, Math.Max(66, ax - gx - 6), Height), 13f * s, Style.Muted, false);
 
         int capRight = BindingRight;
-        int fieldW = Math.Max((int)(220 * s), Math.Min((int)(280 * s), Width / 3));
+        int fieldW = Math.Max((int)(190 * s), Math.Min((int)(264 * s), Width / 2 - (int)(12 * s)));
         int fieldX = Width - fieldW - (int)(10 * s);
-        int actionW = Math.Max(90, (Input.Visible ? fieldX : capRight - (int)(150 * s)) - ax - 10);
-        Style.Label(g, description == "Off" ? "Unassigned" : description, new Rectangle(ax, 0, actionW, Height), 14.5f * s, description == "Off" ? Style.Subtle : Style.Ink, true);
+        int capsLeft = Math.Max(ax + (int)(84 * s), capRight - (int)(180 * s));
+        int actionW = Math.Max(64, (Input.Visible ? fieldX : capsLeft) - ax - 8);
+        Style.Label(g, description == "Off" ? "Unassigned" : description, new Rectangle(ax, 0, actionW, Height), 14f * s, description == "Off" ? Style.Subtle : Style.Ink, true);
 
         if (Input.Visible) {
             var field = new Rectangle(fieldX, (int)(6 * s), fieldW, (int)(28 * s));
             Style.FillAndStroke(g, field, (int)(7 * s), Color.FromArgb(14, 14, 18), Input.Focused ? Style.Accent : Style.Edge, Input.Focused ? 1.8f : 1.1f);
         } else {
-            int capsLeft = Math.Max(ax + 100, capRight - (int)(210 * s));
-            Style.KeyCaps(g, Input.Text, new Rectangle(capsLeft, 0, Math.Max(60, capRight - capsLeft - (int)(10 * s)), Height), true, active);
+            Style.KeyCaps(g, Input.Text, new Rectangle(capsLeft, 0, Math.Max(56, capRight - capsLeft - (int)(10 * s)), Height), true, active);
         }
 
         if (!active) {
@@ -719,3 +721,80 @@ sealed class DarkMenu : ToolStripProfessionalRenderer
         public override Color MenuBorder { get { return Style.Edge; } }
     }
 }
+
+sealed class DarkCheck : CheckBox
+{
+    bool hovered, pressed;
+    public DarkCheck()
+    {
+        Cursor = Cursors.Hand;
+        DoubleBuffered = true;
+    }
+    protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovered = true; Invalidate(); }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = false; pressed = false; Invalidate(); }
+    protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button == MouseButtons.Left) { pressed = true; Invalidate(); } }
+    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); pressed = false; Invalidate(); }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.Clear(BackColor);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        int sz = Math.Max(15, Math.Min(18, Height - 6));
+        int by = (Height - sz) / 2;
+        var box = new Rectangle(1, by, sz, sz);
+        Color fill = Checked ? (pressed ? Color.FromArgb(0, 108, 222) : hovered ? Style.AccentHover : Style.Accent) : (hovered ? Style.Elevated : Style.Paper);
+        Color border = Checked ? fill : (hovered || Focused ? Style.AccentBorder : Style.Edge);
+        Style.FillAndStroke(g, box, 5, fill, border, 1.2f);
+        if (Checked) {
+            using (var pen = new Pen(Color.White, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round }) {
+                g.DrawLines(pen, new[] {
+                    new PointF(box.X + sz * 0.24f, box.Y + sz * 0.52f),
+                    new PointF(box.X + sz * 0.43f, box.Y + sz * 0.72f),
+                    new PointF(box.X + sz * 0.77f, box.Y + sz * 0.30f)
+                });
+            }
+        }
+        int tx = sz + 10;
+        using (var br = new SolidBrush(Enabled ? (hovered || Checked ? Style.Ink : ForeColor) : Style.Subtle))
+            g.DrawString(Text, Font, br, new RectangleF(tx, 0, Math.Max(10, Width - tx), Height), Style.LeftFormat);
+        if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, new Rectangle(0, 0, Width, Height));
+    }
+}
+
+sealed class DarkRadio : RadioButton
+{
+    bool hovered;
+    public DarkRadio()
+    {
+        Cursor = Cursors.Hand;
+        DoubleBuffered = true;
+    }
+    protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovered = true; Invalidate(); }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = false; Invalidate(); }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.Clear(BackColor);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        int sz = Math.Max(15, Math.Min(18, Height - 8));
+        int by = (Height - sz) / 2;
+        var ring = new Rectangle(1, by, sz, sz);
+        Color fill = Checked ? Style.Accent : (hovered ? Style.Elevated : Style.Paper);
+        Color border = Checked ? Style.Accent : (hovered || Focused ? Style.AccentBorder : Style.Edge);
+        Style.FillAndStroke(g, ring, sz, fill, border, 1.2f);
+        if (Checked) {
+            float dot = sz * 0.40f;
+            using (var b = new SolidBrush(Color.White))
+                g.FillEllipse(b, ring.X + (sz - dot) / 2f, ring.Y + (sz - dot) / 2f, dot, dot);
+        }
+        int tx = sz + 10;
+        using (var br = new SolidBrush(Enabled ? (Checked || hovered ? Style.Ink : Style.Muted) : Style.Subtle))
+            g.DrawString(Text, Font, br, new RectangleF(tx, 0, Math.Max(10, Width - tx), Height), Style.LeftFormat);
+        if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, new Rectangle(0, 0, Width, Height));
+    }
+}
+

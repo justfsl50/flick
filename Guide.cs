@@ -12,7 +12,7 @@ sealed class Guide : Form
     readonly Chip finish = new Chip { Text = "Done", Primary = true, Visible = false };
     readonly Chip skip = new Chip { Text = "Hide to tray" };
     readonly Chip openSettings = new Chip { Text = "Open settings" };
-    readonly CheckBox showOnLaunch = new CheckBox();
+    readonly CheckBox showOnLaunch = new DarkCheck();
     readonly Label feedback;
     Chord chord;
     Point start, pointer;

@@ -299,11 +299,21 @@ sealed class Pocket : Form
             }
 
             if (BackgroundImage != null) {
-                var imgBox = new Rectangle(8, 6, Width - 62, Height - 12);
-                float aspect = (float)BackgroundImage.Width / Math.Max(1, BackgroundImage.Height);
-                int w = imgBox.Width, h = (int)(w / aspect);
-                if (h > imgBox.Height) { h = imgBox.Height; w = (int)(h * aspect); }
-                g.DrawImage(BackgroundImage, imgBox.X, imgBox.Y + (imgBox.Height - h) / 2, w, h);
+                var frame = new Rectangle(8, 6, Width - 64, Height - 12);
+                using (var path = Art.Round(frame, 6)) {
+                    var state = g.Save();
+                    g.SetClip(path);
+                    using (var bg = new SolidBrush(Color.FromArgb(14, 14, 18)))
+                        g.FillRectangle(bg, frame);
+                    float aspect = (float)BackgroundImage.Width / Math.Max(1, BackgroundImage.Height);
+                    int w = frame.Width, h = (int)(w / aspect);
+                    if (h > frame.Height) { h = frame.Height; w = (int)(h * aspect); }
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.DrawImage(BackgroundImage, frame.X + (frame.Width - w) / 2, frame.Y + (frame.Height - h) / 2, w, h);
+                    g.Restore(state);
+                    using (var rim = new Pen(Color.FromArgb(42, 255, 255, 255), 1f))
+                        g.DrawPath(rim, path);
+                }
             } else {
                 int rightPad = Occupied ? 56 : 12;
                 Style.Label(g, Text, new Rectangle(12, 0, Width - 12 - rightPad, Height), Occupied ? 12.5f : 11.5f, Occupied ? Style.Ink : Style.Subtle, Occupied);
