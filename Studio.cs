@@ -65,14 +65,14 @@ sealed class Studio : Form
 
     void ComputeMetrics()
     {
-        sidebarW = S(234);
-        int padX = S(30);
+        sidebarW = S(212);
+        int padX = S(24);
         int avail = Math.Max(S(640), ClientSize.Width - sidebarW - padX * 2);
-        contentW = Math.Min(avail, S(1040));
+        contentW = Math.Min(avail, S(1160));
         contentX = sidebarW + (ClientSize.Width - sidebarW - contentW) / 2;
-        dialW = Math.Max(S(254), Math.Min(S(310), (int)(contentW * 0.34f)));
-        listX = contentX + dialW + S(20);
-        listW = contentW - dialW - S(20);
+        dialW = Math.Max(S(228), Math.Min(S(292), (int)(contentW * 0.305f)));
+        listX = contentX + dialW + S(16);
+        listW = contentW - dialW - S(16);
     }
 
     void LayoutContent()
@@ -84,7 +84,7 @@ sealed class Studio : Form
         // Sidebar navigation
         for (int j = 0; j < 5; j++) {
             int y = j < 3 ? S(84 + j * 48) : S(288 + (j - 3) * 48);
-            nav[j].Bounds = new Rectangle(S(16), y, sidebarW - S(32), S(42));
+            nav[j].Bounds = new Rectangle(S(14), y, sidebarW - S(28), S(42));
             nav[j].Invalidate();
         }
 
@@ -106,13 +106,13 @@ sealed class Studio : Form
         int dialH = Math.Max(S(340), footerTop - dialTop - S(20));
         dialPanel.Bounds = new Rectangle(cx, dialTop, dialW, dialH);
         int pillAreaH = S(94);
-        int availDial = Math.Min(dialW - S(26), dialH - S(58) - pillAreaH);
-        dialScale = Math.Max(1.05f * ui, Math.Min(1.75f * ui, availDial / 168f));
+        int availDial = Math.Min(dialW - S(22), dialH - S(58) - pillAreaH);
+        dialScale = Math.Max(1.02f * ui, Math.Min(1.68f * ui, availDial / 168f));
         dialCenter = new Point(dialW / 2, S(48) + (dialH - S(58) - pillAreaH) / 2);
-        int spW = dialW - S(28);
+        int spW = dialW - S(24);
         int spH = S(34);
-        scrollUpRect = new Rectangle(S(14), dialH - pillAreaH + S(8), spW, spH);
-        scrollDnRect = new Rectangle(S(14), dialH - pillAreaH + S(48), spW, spH);
+        scrollUpRect = new Rectangle(S(12), dialH - pillAreaH + S(8), spW, spH);
+        scrollDnRect = new Rectangle(S(12), dialH - pillAreaH + S(48), spW, spH);
         dialPanel.Invalidate();
 
         // Segmented tabs (right column beside the Compass)
@@ -420,9 +420,9 @@ sealed class Studio : Form
         }
 
         // Brand mark in sidebar
-        Style.DrawAppBadge(g, S(22), S(24), S(32));
-        Style.Label(g, "Flick", new Rectangle(S(64), S(19), S(88), S(40)), 21f * ui, Style.Ink, true);
-        var verBadge = new Rectangle(sidebarW - S(72), S(30), S(54), S(22));
+        Style.DrawAppBadge(g, S(18), S(24), S(30));
+        Style.Label(g, "Flick", new Rectangle(S(56), S(19), S(80), S(40)), 20f * ui, Style.Ink, true);
+        var verBadge = new Rectangle(sidebarW - S(66), S(30), S(52), S(22));
         Style.FillAndStroke(g, verBadge, S(6), Style.Surface, Style.Edge, 1f);
         Style.Label(g, Settings.AppVersion, verBadge, 11f * ui, Style.Muted, true, true);
 
@@ -540,7 +540,7 @@ sealed class Studio : Form
         FormBorderStyle = FormBorderStyle.Sizable;
         MaximizeBox = true;
         MinimizeBox = true;
-        MinimumSize = new Size(S(960), S(640));
+        MinimumSize = new Size(S(920), S(640));
         ClientSize = new Size(S(1120), S(700));
         StartPosition = FormStartPosition.CenterScreen;
 
@@ -792,7 +792,7 @@ sealed class Studio : Form
             float real = Style.DpiScale(this);
             if (Math.Abs(real - ui) > 0.05f) {
                 ui = real;
-                MinimumSize = new Size(S(960), S(640));
+                MinimumSize = new Size(S(920), S(640));
                 ClientSize = new Size(Math.Max(ClientSize.Width, S(1120)), Math.Max(ClientSize.Height, S(700)));
                 LayoutContent();
             }
@@ -943,13 +943,13 @@ sealed class Studio : Form
         Style.DrawDirectionIcon(g, id, rect.X + S(16), rect.Y + rect.Height / 2, 13f * ui,
             assigned ? (on ? Style.AccentHover : Style.Muted) : Style.Subtle, 1.6f);
 
-        int labelW = S(82);
-        Style.Label(g, label, new Rectangle(rect.X + S(30), rect.Y, labelW, rect.Height), 11.5f * ui,
+        int labelW = S(76);
+        Style.Label(g, label, new Rectangle(rect.X + S(28), rect.Y, labelW, rect.Height), 11.5f * ui,
             on ? Style.Ink : Style.Muted, on);
 
         string action = current == null || !assigned ? "Unassigned" : current.Label((Command)id);
-        int rightX = rect.X + S(30) + labelW;
-        int rightW = Math.Max(20, rect.Right - S(12) - rightX);
+        int rightX = rect.X + S(28) + labelW;
+        int rightW = Math.Max(20, rect.Right - S(10) - rightX);
         using (var rightFmt = new StringFormat {
             Alignment = StringAlignment.Far,
             LineAlignment = StringAlignment.Center,

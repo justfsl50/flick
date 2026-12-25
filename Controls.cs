@@ -216,24 +216,37 @@ static class Style
             return;
         }
         string[] parts = shortcut.Split('+');
-        var mf = Mono(12f * ks, true);
-        int gap = Math.Max(4, (int)(5 * ks));
+        int gap = Math.Max(3, (int)((parts.Length >= 3 ? 3.5f : 5f) * ks));
         int total = 0;
         int[] widths = new int[parts.Length];
-        for (int i = 0; i < parts.Length; i++) {
-            string token = parts[i].Trim();
-            int tw = Math.Max((int)(26 * ks), (int)Math.Ceiling(g.MeasureString(token, mf).Width) + (int)(14 * ks));
-            widths[i] = tw;
-            total += tw;
+        Font mf = Mono(12f * ks, true);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            float padX = (parts.Length >= 3 ? 10f : 14f) * ks;
+            float minW = (parts.Length >= 3 ? 21f : 26f) * ks;
+            mf = Mono(Math.Max(9.5f, 12f * ks), true);
+            gap = Math.Max(3, (int)((parts.Length >= 3 ? 3.5f : 5f) * ks));
+            total = 0;
+            for (int i = 0; i < parts.Length; i++) {
+                string token = parts[i].Trim();
+                int tw = Math.Max((int)minW, (int)Math.Ceiling(g.MeasureString(token, mf).Width + padX));
+                widths[i] = tw;
+                total += tw;
+            }
+            total += gap * (parts.Length - 1);
+            if (attempt == 0 && total > area.Width && total > 0) {
+                ks = Math.Max(0.76f, ks * ((float)area.Width / total) * 0.98f);
+                continue;
+            }
+            break;
         }
-        total += gap * (parts.Length - 1);
         int px = rightAlign ? Math.Max(area.X, area.Right - total) : area.X;
-        int ph = (int)(26 * ks);
+        int ph = (int)(26 * Math.Max(0.9f, ks));
         int py = area.Y + (area.Height - ph) / 2;
         using (var brush = new SolidBrush(active ? Ink : Color.FromArgb(236, 236, 242))) {
             for (int i = 0; i < parts.Length; i++) {
-                int w = Math.Min(widths[i], Math.Max((int)(20 * ks), area.Right - px));
-                if (w <= 0) break;
+                int avail = area.Right - px;
+                if (avail < 12) break;
+                int w = Math.Min(widths[i], avail);
                 var cap = new Rectangle(px, py, w, ph);
                 Fill(g, new Rectangle(px, py + 1, w, ph), (int)(6 * ks), Color.FromArgb(12, 12, 16));
                 FillAndStroke(g, cap, (int)(6 * ks), active ? Elevated : Surface, active ? AccentBorder : Edge, 1f);
@@ -509,9 +522,9 @@ sealed class Row : Panel
     bool hover;
 
     public bool ExternalHighlight;
-    public int GestureX { get { return (int)(52 * UiScale); } }
-    public int ActionX { get { return Math.Max((int)(134 * UiScale), Math.Min((int)(192 * UiScale), Width / 3)); } }
-    public int BindingRight { get { return Width - (int)(82 * UiScale); } }
+    public int GestureX { get { return (int)(48 * UiScale); } }
+    public int ActionX { get { return Math.Max((int)(122 * UiScale), Math.Min((int)(142 * UiScale), Width / 4)); } }
+    public int BindingRight { get { return Width - (int)(66 * UiScale); } }
 
     public void Describe(string value)
     {
@@ -534,10 +547,10 @@ sealed class Row : Panel
     public void LayoutRow()
     {
         float s = Math.Max(1f, UiScale);
-        int editW = (int)(66 * s), editH = (int)(30 * s);
-        edit.Bounds = new Rectangle(Width - editW - (int)(10 * s), (Height - editH) / 2, editW, editH);
+        int editW = (int)(54 * s), editH = (int)(30 * s);
+        edit.Bounds = new Rectangle(Width - editW - (int)(8 * s), (Height - editH) / 2, editW, editH);
         int fieldW = Math.Max((int)(190 * s), Math.Min((int)(264 * s), Width / 2 - (int)(12 * s)));
-        int fieldX = Width - fieldW - (int)(10 * s);
+        int fieldX = Width - fieldW - (int)(8 * s);
         int inputH = (int)(20 * s);
         Input.Font = Style.Mono(13f * s, true);
         Input.Bounds = new Rectangle(fieldX + (int)(10 * s), (int)(10 * s), fieldW - (int)(20 * s), inputH);
@@ -598,28 +611,28 @@ sealed class Row : Panel
         }
 
         // Direction badge keycap
-        int badgeSize = (int)(34 * s);
-        var badge = new Rectangle((int)(10 * s), (Height - badgeSize) / 2, badgeSize, badgeSize);
+        int badgeSize = (int)(32 * s);
+        var badge = new Rectangle((int)(8 * s), (Height - badgeSize) / 2, badgeSize, badgeSize);
         bool assigned = Input.Text.Length > 0;
         Style.FillAndStroke(g, badge, (int)(8 * s), active ? Style.Elevated : Style.Surface, assigned && active ? Style.AccentBorder : Style.Edge, 1f);
-        Style.DrawDirectionIcon(g, (int)Action, badge.X + badgeSize / 2, badge.Y + badgeSize / 2, 14f * s, assigned ? Style.AccentHover : Style.Subtle, 1.8f);
+        Style.DrawDirectionIcon(g, (int)Action, badge.X + badgeSize / 2, badge.Y + badgeSize / 2, 13.5f * s, assigned ? Style.AccentHover : Style.Subtle, 1.8f);
 
         int gx = GestureX;
         int ax = ActionX;
-        Style.Label(g, Caption, new Rectangle(gx, 0, Math.Max(66, ax - gx - 6), Height), 13f * s, Style.Muted, false);
+        Style.Label(g, Caption, new Rectangle(gx, 0, Math.Max(66, ax - gx - 4), Height), 12.5f * s, Style.Muted, false);
 
         int capRight = BindingRight;
         int fieldW = Math.Max((int)(190 * s), Math.Min((int)(264 * s), Width / 2 - (int)(12 * s)));
-        int fieldX = Width - fieldW - (int)(10 * s);
-        int capsLeft = Math.Max(ax + (int)(84 * s), capRight - (int)(180 * s));
-        int actionW = Math.Max(64, (Input.Visible ? fieldX : capsLeft) - ax - 8);
-        Style.Label(g, description == "Off" ? "Unassigned" : description, new Rectangle(ax, 0, actionW, Height), 14f * s, description == "Off" ? Style.Subtle : Style.Ink, true);
+        int fieldX = Width - fieldW - (int)(8 * s);
+        int capsLeft = Math.Max(ax + (int)(106 * s), capRight - (int)(178 * s));
+        int actionW = Math.Max(64, (Input.Visible ? fieldX : capsLeft) - ax - 6);
+        Style.Label(g, description == "Off" ? "Unassigned" : description, new Rectangle(ax, 0, actionW, Height), 13.5f * s, description == "Off" ? Style.Subtle : Style.Ink, true);
 
         if (Input.Visible) {
             var field = new Rectangle(fieldX, (int)(6 * s), fieldW, (int)(28 * s));
             Style.FillAndStroke(g, field, (int)(7 * s), Color.FromArgb(14, 14, 18), Input.Focused ? Style.Accent : Style.Edge, Input.Focused ? 1.8f : 1.1f);
         } else {
-            Style.KeyCaps(g, Input.Text, new Rectangle(capsLeft, 0, Math.Max(56, capRight - capsLeft - (int)(10 * s)), Height), true, active);
+            Style.KeyCaps(g, Input.Text, new Rectangle(capsLeft, 0, Math.Max(56, capRight - capsLeft - (int)(8 * s)), Height), true, active);
         }
 
         if (!active) {
