@@ -432,14 +432,15 @@ class Smoke {
  using(var qa=new QuickAssign(qaSettings,"MyQuickApp",qaSettings.Find("@all"),Command.Open,new System.Drawing.Point(500,400),new System.Drawing.Rectangle(0,0,1280,720))){
      qa.StartPosition=FormStartPosition.Manual;qa.Location=new System.Drawing.Point(-30000,-30000);
      qa.ShowInTaskbar=false;qa.Show();Application.DoEvents();
+     var kb=System.Linq.Enumerable.Single(System.Linq.Enumerable.OfType<TextBox>(qa.Controls));
+     kb.Text="Ctrl+Shift+K";
+     Application.DoEvents();
      if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1"){
          using(var qaBmp=new System.Drawing.Bitmap(qa.Width,qa.Height)){
              qa.DrawToBitmap(qaBmp,new System.Drawing.Rectangle(System.Drawing.Point.Empty,qaBmp.Size));
              qaBmp.Save("bin/QuickAssign.png");
          }
      }
-     var kb=System.Linq.Enumerable.Single(System.Linq.Enumerable.OfType<TextBox>(qa.Controls));
-     kb.Text="Ctrl+Shift+K";
      var saveChip=System.Linq.Enumerable.Single(System.Linq.Enumerable.Where(System.Linq.Enumerable.OfType<Chip>(qa.Controls),c=>c.Primary));
      typeof(Control).GetMethod("OnClick",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(saveChip,new object[]{EventArgs.Empty});
      if(!qa.Saved)throw new Exception("QuickAssign failed to save");

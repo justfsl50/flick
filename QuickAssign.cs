@@ -123,7 +123,7 @@ sealed class QuickAssign : Form
         ForeColor = Style.Ink;
         Opacity = 0.96;
 
-        int w = S(396), h = S(326);
+        int w = S(396), h = S(356);
         int x = Math.Max(screenArea.Left + 8, Math.Min(screenArea.Right - w - 8, anchor.X - w / 2));
         int y = Math.Max(screenArea.Top + 8, Math.Min(screenArea.Bottom - h - 8, anchor.Y - S(28)));
         StartPosition = FormStartPosition.Manual;
@@ -146,7 +146,7 @@ sealed class QuickAssign : Form
         int pad = S(18);
         int gap = S(5);
         int chipW = (w - pad * 2 - gap * 4) / 5;
-        int chipH = S(28);
+        int chipH = S(29);
         for (int i = 0; i < 10; i++) {
             int idx = i;
             var chip = new Chip {
@@ -166,7 +166,7 @@ sealed class QuickAssign : Form
         keyBox.ForeColor = Style.Ink;
         keyBox.Font = Style.Mono(13f * ui, true);
         keyBox.TextAlign = HorizontalAlignment.Center;
-        keyBox.Bounds = new Rectangle(pad + S(12), S(162), w - pad * 2 - S(24), S(24));
+        keyBox.Bounds = new Rectangle(pad + S(12), S(164), w - pad * 2 - S(24), S(22));
         keyBox.KeyDown += OnKeyCapture;
         keyBox.TextChanged += delegate { UpdateStatus(); };
         Controls.Add(keyBox);
@@ -175,18 +175,18 @@ sealed class QuickAssign : Form
         statusLabel.ForeColor = Style.Muted;
         statusLabel.BackColor = Color.Transparent;
         statusLabel.TextAlign = ContentAlignment.MiddleLeft;
-        statusLabel.Bounds = new Rectangle(pad, S(196), w - pad * 2, S(20));
+        statusLabel.Bounds = new Rectangle(pad, S(199), w - pad * 2, S(20));
         Controls.Add(statusLabel);
 
         // One-click presets (single compact wrapped row)
         presetChips = new Chip[Presets.Length];
         int px = pad;
-        int py = S(224);
+        int py = S(227);
         int ph = S(26);
         for (int i = 0; i < Presets.Length; i++) {
             string val = Presets[i];
             int pw = S(PresetNames[i].Length > 4 ? 58 : 48);
-            if (px + pw > w - pad) { px = pad; py += ph + S(5); }
+            if (px + pw > w - pad) { px = pad; py += ph + S(6); }
             var pc = new Chip {
                 Text = PresetNames[i],
                 Compact = true,
@@ -356,11 +356,13 @@ sealed class QuickAssign : Form
         Style.Label(g, "Quick assign  \u00B7  Pick a direction and press your shortcut",
             new Rectangle(pad, S(40), Width - pad * 2 - S(30), S(18)), 10.5f * ui, Style.Muted, false);
 
-        using (var line = new Pen(Color.FromArgb(30, 255, 255, 255), 1f))
+        using (var line = new Pen(Color.FromArgb(30, 255, 255, 255), 1f)) {
             g.DrawLine(line, pad, S(66), Width - pad, S(66));
+            g.DrawLine(line, pad, Height - S(58), Width - pad, Height - S(58));
+        }
 
         // Keycap input frame
-        var boxRect = new Rectangle(pad, S(153), Width - pad * 2, S(40));
+        var boxRect = new Rectangle(pad, S(155), Width - pad * 2, S(40));
         Style.FillAndStroke(g, boxRect, S(10), Style.Surface, Style.AccentBorder, 1.2f);
     }
 }

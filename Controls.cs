@@ -376,9 +376,9 @@ sealed class Chip : Button
             border = Chosen ? Style.Edge : Color.Transparent;
             textColor = Chosen ? Style.Ink : hovered ? Style.Ink : Style.Muted;
         } else if (Chosen) {
-            fill = hovered ? Style.Elevated : Style.Surface;
-            border = hovered ? Style.AccentBorder : Style.Edge;
-            textColor = Style.Ink;
+            fill = hovered ? Color.FromArgb(34, 66, 104) : Style.AccentTint;
+            border = hovered ? Style.AccentHover : Style.AccentBorder;
+            textColor = Color.White;
         } else {
             fill = hovered ? Style.Surface : Color.Transparent;
             border = hovered ? Style.Edge : Style.Gray;

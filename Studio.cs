@@ -128,10 +128,10 @@ sealed class Studio : Form
         int c1Top = S(106), c1H = S(130);
         int segW = (innerW - S(8)) / 3;
         for (int i = 0; i < 3; i++) {
-            modes[i].Bounds = new Rectangle(cx + cardPad + S(4) + i * segW, c1Top + S(42), i == 2 ? innerW - S(8) - segW * 2 : segW, S(34));
+            modes[i].Bounds = new Rectangle(cx + cardPad + S(4) + i * segW, c1Top + S(41), i == 2 ? innerW - S(8) - segW * 2 : segW, S(34));
         }
         trail.Font = Style.Font(13f * ui, false);
-        trail.Bounds = new Rectangle(cx + cardPad, c1Top + S(96), innerW, S(24));
+        trail.Bounds = new Rectangle(cx + cardPad, c1Top + S(101), innerW, S(24));
 
         int c2Top = c1Top + c1H + S(14), c2H = S(132);
         scrollOrder.Bounds = new Rectangle(cx + cardPad, c2Top + S(38), innerW, S(34));
@@ -474,8 +474,8 @@ sealed class Studio : Form
             int c1Top = S(106), c1H = S(130);
             Style.GlassCard(g, new Rectangle(contentX, c1Top, contentW, c1H), S(10), false);
             Style.Label(g, "Overlay display", new Rectangle(contentX + cardPad, c1Top + S(12), S(260), S(24)), 14f * ui, Style.Ink, true);
-            Style.FillAndStroke(g, new Rectangle(contentX + cardPad, c1Top + S(38), innerW, S(42)), S(8), Style.Paper, Style.Gray, 1f);
-            Style.Label(g, modeHints[(int)options.Display], new Rectangle(contentX + cardPad + S(2), c1Top + S(81), innerW, S(18)), 11.5f * ui, Style.Subtle, false);
+            Style.FillAndStroke(g, new Rectangle(contentX + cardPad, c1Top + S(38), innerW, S(40)), S(8), Style.Paper, Style.Gray, 1f);
+            Style.Label(g, modeHints[(int)options.Display], new Rectangle(contentX + cardPad + S(2), c1Top + S(82), innerW, S(18)), 11.5f * ui, Style.Subtle, false);
 
             int c2Top = c1Top + c1H + S(14), c2H = S(132);
             Style.GlassCard(g, new Rectangle(contentX, c2Top, contentW, c2H), S(10), false);
