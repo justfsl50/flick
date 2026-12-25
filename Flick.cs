@@ -9,8 +9,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyDescription("Right-click mouse gestures and radial compass for Windows apps.")]
 [assembly: System.Reflection.AssemblyCompany("Faisal Ansari")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright \u00A9 2026 Faisal Ansari")]
-[assembly: System.Reflection.AssemblyVersion("1.9.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.9.2.0")]
+[assembly: System.Reflection.AssemblyVersion("1.10.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.10.0.0")]
 [assembly: System.Resources.NeutralResourcesLanguage("en-US")]
 [assembly: ComVisible(false)]
 
@@ -58,7 +58,11 @@ sealed partial class Flick : Form
     readonly Gestures gestures = new Gestures(Math.Min(SystemInformation.DoubleClickTime, 390));
     readonly NotifyIcon tray = new NotifyIcon();
     readonly ContextMenuStrip menu = new ContextMenuStrip{BackColor=Style.Surface,ForeColor=Style.Ink,Renderer=new DarkMenu()};
-    readonly ToolStripMenuItem pause, close, wheel, assignItem;
+    readonly ToolStripMenuItem pause, close, wheel, assignItem, excludeItem, resumeItem;
+    DateTime? pausedUntilUtc;
+    string quickHotkeyError;
+    string lastTrayText = "";
+    bool lastTrayPaused;
     IntPtr target, checkedWindow;
     int checkedPid;
     bool eligible, hover,fullAllowed;
@@ -67,6 +71,85 @@ sealed partial class Flick : Form
     void OpenPocket(){
         if(pocket==null || pocket.IsDisposed)pocket=new Pocket();
         pocket.Show();pocket.Activate();
+    }
+    internal static string FormatRemaining(TimeSpan left){
+        if(left.TotalSeconds<=0)return "0m";
+        if(left.TotalSeconds<60)return "<1m";
+        int mins=(int)Math.Ceiling(left.TotalMinutes);
+        if(mins<60)return mins+"m";
+        int h=mins/60, m=mins%60;
+        return m==0?h+"h":h+"h "+m+"m";
+    }
+    void SetTimedPause(int minutes){
+        if(minutes<0){
+            pausedUntilUtc=null;
+            pause.Checked=false;
+        }else if(minutes==0){
+            pausedUntilUtc=null;
+            pause.Checked=true;
+        }else{
+            pausedUntilUtc=DateTime.UtcNow.AddMinutes(minutes);
+            pause.Checked=true;
+        }
+        CancelGesture();
+        UpdateTrayStatus();
+    }
+    void CheckTimedPause(){
+        if(!pausedUntilUtc.HasValue)return;
+        if(!pause.Checked){pausedUntilUtc=null;UpdateTrayStatus();return;}
+        if(DateTime.UtcNow>=pausedUntilUtc.Value){
+            pausedUntilUtc=null;
+            pause.Checked=false;
+            CancelGesture();
+        }
+        UpdateTrayStatus();
+    }
+    void UpdateTrayStatus(){
+        bool isPaused=pause.Checked;
+        string tip;
+        if(!isPaused){
+            tip="Flick "+Settings.AppVersion+" \u2014 Right-click for options";
+        }else if(pausedUntilUtc.HasValue){
+            TimeSpan rem=pausedUntilUtc.Value-DateTime.UtcNow;
+            tip="Flick \u2014 Paused ("+FormatRemaining(rem)+" left)";
+        }else{
+            tip="Flick \u2014 Paused until resumed";
+        }
+        if(tip.Length>63)tip=tip.Substring(0,63);
+        if(isPaused!=lastTrayPaused){
+            lastTrayPaused=isPaused;
+            tray.Icon=isPaused?Style.AppIconPaused:Style.AppIcon;
+        }
+        if(tip!=lastTrayText){
+            lastTrayText=tip;
+            tray.Text=tip;
+        }
+    }
+    void ApplyQuickAssignHotkey(string chord){
+        quickHotkeyError=null;
+#if !FLICK_SMOKE
+        if(quickHotkeyRegistered && IsHandleCreated){
+            UnregisterHotKey(Handle,QuickAssignHotKeyId);
+            quickHotkeyRegistered=false;
+        }
+        if(String.IsNullOrWhiteSpace(chord))return;
+        uint mods,vk;
+        if(!Settings.ParseHotKey(chord,out mods,out vk)){
+            quickHotkeyError="Invalid shortcut: "+chord;
+            return;
+        }
+        if(!IsHandleCreated)return;
+        quickHotkeyRegistered=RegisterHotKey(Handle,QuickAssignHotKeyId,mods|ModNoRepeat,vk);
+        if(!quickHotkeyRegistered){
+            quickHotkeyError=chord+" is already in use by another app.";
+            try{tray.ShowBalloonTip(4000,"Flick shortcut conflict",quickHotkeyError+" Use Hold right-click + E or the tray menu.",ToolTipIcon.Warning);}catch(Exception){}
+        }
+#else
+        if(!String.IsNullOrWhiteSpace(chord)){
+            uint mods,vk;
+            if(!Settings.ParseHotKey(chord,out mods,out vk))quickHotkeyError="Invalid shortcut: "+chord;
+        }
+#endif
     }
     void SetCompassEditKey(bool enabled){
 #if !FLICK_SMOKE
@@ -113,16 +196,45 @@ sealed partial class Flick : Form
         StartPosition=FormStartPosition.Manual;
         Opacity=.95;
         menu.Items.Add("Flick   "+Settings.AppVersion).Enabled=false;
-        assignItem=new ToolStripMenuItem("Assign key\u2026   Ctrl+Alt+F",null,delegate{
+        assignItem=new ToolStripMenuItem("Assign key\u2026",null,delegate{
             var app=lastApp;var prof=suggested??active;var pt=Cursor.Position;
             BeginInvoke((Action)delegate{OpenQuickAssign(app,prof,Command.Open,pt);});
         });
         menu.Items.Add(assignItem);
+        excludeItem=new ToolStripMenuItem("Disable Flick in this app",null,delegate{
+            string app=Settings.NormalizeAppName(lastApp);
+            if(app.Length==0 || app.StartsWith("@") || Settings.Blocked(app))return;
+            bool wasExcluded=options.IsUserExcluded(app);
+            if(wasExcluded)options.RemoveExcluded(app);
+            else options.AddExcluded(app);
+            if(!Save()){
+                if(wasExcluded)options.AddExcluded(app);
+                else options.RemoveExcluded(app);
+                return;
+            }
+            CancelGesture();
+            checkedWindow=observed=IntPtr.Zero;focusEpoch++;
+        });
+        menu.Items.Add(excludeItem);
         menu.Items.Add("Gesture settings",null,delegate{BeginInvoke((Action)delegate{OpenStudio();});});
         menu.Items.Add("Quick setup",null,delegate{BeginInvoke((Action)FirstRun);});
         menu.Items.Add("Pocket",null,delegate{BeginInvoke((Action)OpenPocket);});
         menu.Items.Add(new ToolStripSeparator());
         pause=Toggle("Pause gestures",false);
+        pause.CheckedChanged+=delegate{
+            if(!pause.Checked)pausedUntilUtc=null;
+            UpdateTrayStatus();
+        };
+        var pauseFor=new ToolStripMenuItem("Pause for");
+        pauseFor.DropDown.Renderer=new DarkMenu();
+        pauseFor.DropDown.BackColor=Style.Surface;
+        pauseFor.DropDownItems.Add("15 minutes",null,delegate{SetTimedPause(15);});
+        pauseFor.DropDownItems.Add("1 hour",null,delegate{SetTimedPause(60);});
+        pauseFor.DropDownItems.Add("Until resumed",null,delegate{SetTimedPause(0);});
+        pauseFor.DropDownItems.Add(new ToolStripSeparator());
+        resumeItem=new ToolStripMenuItem("Resume now",null,delegate{SetTimedPause(-1);});
+        pauseFor.DropDownItems.Add(resumeItem);
+        menu.Items.Add(pauseFor);
         anywhere=Toggle("Gestures anywhere",options.Anywhere);
         close=Toggle("Allow down / triple-click",options.Close);
         wheel=Toggle("Wheel gestures",options.Wheel);
@@ -132,21 +244,28 @@ sealed partial class Flick : Form
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit Flick",null,delegate { Application.Exit(); });
         menu.Opening+=delegate{
+            CheckTimedPause();
             var cur=options.Find(lastApp);
             string label=cur!=null?cur.Title:(String.IsNullOrEmpty(lastApp)||lastApp.StartsWith("@")?"this app":Profile.Defaults(lastApp).Title);
-            assignItem.Text="Assign key for "+label+"\u2026   Ctrl+Alt+F";
+            string hk=String.IsNullOrWhiteSpace(options.QuickAssignHotkey)?"":"   "+options.QuickAssignHotkey;
+            assignItem.Text="Assign key for "+label+"\u2026"+hk;
+            string norm=Settings.NormalizeAppName(lastApp);
+            bool canExclude=norm.Length>0 && !norm.StartsWith("@") && !Settings.Blocked(norm);
+            excludeItem.Visible=canExclude;
+            if(canExclude){
+                excludeItem.Text=options.IsUserExcluded(norm)?"Re-enable Flick in "+label:"Disable Flick in "+label;
+            }
+            resumeItem.Enabled=pause.Checked;
         };
-        tray.Text = "Flick "+Settings.AppVersion+" \u2014 Right-click for options";
         tray.Icon = Style.AppIcon;
+        UpdateTrayStatus();
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
         tray.DoubleClick += delegate { OpenStudio(); };
         HookSystemSafety();
         clock.Tick += Tick;
         CreateHandle();
-#if !FLICK_SMOKE
-        quickHotkeyRegistered=RegisterHotKey(Handle,QuickAssignHotKeyId,ModControl|ModAlt|ModNoRepeat,(uint)Keys.F);
-#endif
+        ApplyQuickAssignHotkey(options.QuickAssignHotkey);
         clock.Start();
     }
 
@@ -200,6 +319,9 @@ sealed partial class Flick : Form
         try{
             using(var process=Process.GetProcessById(pid)){
                 string app=process.ProcessName;
+                if(options.IsUserExcluded(app)){
+                    lastApp=app;suggested=null;return;
+                }
                 var p=options.Context(app,cls);
                 if(p==null || app=="ShellExperienceHost" || app=="StartMenuExperienceHost")return;
                 suggested=null;
@@ -300,6 +422,7 @@ sealed partial class Flick : Form
     void Tick(object sender, EventArgs args)
     {
         if(reopen.WaitOne(0)){OpenStudio();return;}
+        CheckTimedPause();
         if(CancelRequested())return;
         int interval=chord!=null || switching || held!=MouseButtons.None ? 16 :
                      pause.Checked ? 250 : Pill ? 32 : IdleInterval;

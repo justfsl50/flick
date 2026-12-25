@@ -111,7 +111,10 @@ sealed partial class Flick
 #if !FLICK_SMOKE
     bool safetyHooked;
     void OnSessionSwitch(object sender, Microsoft.Win32.SessionSwitchEventArgs e) { CancelSwitch(); }
-    void OnPowerModeChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e) { CancelSwitch(); }
+    void OnPowerModeChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e) {
+        CancelSwitch();
+        if (e.Mode == Microsoft.Win32.PowerModes.Resume) CheckTimedPause();
+    }
 #endif
     void HookSystemSafety()
     {

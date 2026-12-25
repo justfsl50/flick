@@ -11,7 +11,7 @@
   <Identity
     Name="FaisalAnsari.FlickGestureControl"
     Publisher="CN=000657AC-E11D-41EC-88D2-DF61BA551E07"
-    Version="1.9.2.0"
+    Version="1.10.0.0"
     ProcessorArchitecture="x64" />
 
   <Properties>

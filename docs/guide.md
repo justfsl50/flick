@@ -1,10 +1,10 @@
-# Flick 1.9 for Windows
+# Flick 1.10 for Windows
 
 ## First minute
 
-Quit the older copy from its tray icon after saving anything in Pocket. Install the x64 MSI or extract the portable ZIP and start Flick.exe. Keep Defender enabled. This build is unsigned. If Windows blocks it, wait for a signed build.
+Quit the older copy from its tray icon after saving anything in Pocket. Install the x64 MSI or extract the portable ZIP and start Flick.exe (or install from the Microsoft Store). Keep Defender enabled. Standalone GitHub builds are unsigned; Microsoft Store builds are signed by Microsoft after certification.
 
-Start with a right-button drag up. The same motion opens a tab in a browser, a file in a supported editor or a tab in a supported terminal. Try one upward drag in Quick start. Practice leaves your tabs and windows alone. Choose Done to return to your app. Open Quick start again from settings at any time.
+Start with a right-button drag up. The same motion opens a tab in a browser, a file in a supported editor or a tab in a supported terminal. Try one upward drag in Quick setup. Practice leaves your tabs and windows alone. Right-click the Flick tray icon anytime to pause, open settings, assign a key, or quit Flick. Open Quick setup again from Settings → About or Quick start at any time.
 
 ## Three gestures to remember
 
@@ -41,23 +41,27 @@ Defaults assume standard keyboard layouts and keymaps. A custom profile takes pr
 
 Switch to an app and hold right to see its available actions. Flick checks classic menus and accessible menu or toolbar shortcuts in unfamiliar applications. Up uses a recognized New command. Down requires an explicit Close Tab shortcut in discovered apps. Left and right navigate where supported. A missing action never turns into a volume or window command. A blank direction does nothing.
 
-To override an action, click its row, press the shortcut and choose Save & close. Delete clears a binding. Saving an edit makes the current set of shortcuts a fixed profile for that app. To restore discovery for an unfamiliar app, use Reset gestures, enable the app, then Save & close and return to the app. Existing customized profiles keep their old mappings until reset.
+To override an action, click its row, press the shortcut and choose Save & close. Delete clears a binding. You can also hold right-click and press E, use the tray menu, or press your configurable QuickAssign shortcut (default Ctrl+Alt+F). Saving an edit makes the current set of shortcuts a fixed profile for that app. To restore discovery for an unfamiliar app, use Reset gestures, enable the app, then Save & close and return to the app. Existing customized profiles keep their old mappings until reset.
 
-## Practice and preferences
+## Exclusions, timed pause, and backups
 
-Double-click the tray icon to see the last supported app. Practice previews a movement without sending its shortcut. Preferences controls the compass, scroll order and updates. Turn off Enabled to exclude the current app.
+Double-click the tray icon to open Settings. Practice previews a movement without sending its shortcut. Preferences controls the compass, scroll order, and (in standalone builds) startup and update checks. Turn off Enabled to turn off gestures for the current profile, or click **Disable Flick in \<App\>** from the tray menu to exclude a process completely.
+
+Use **Pause for** in the tray menu to pause Flick for **15 minutes**, **1 hour**, or **Until resumed**. The tray icon dims with amber pause bars and the tooltip shows the remaining time. Timed pause uses UTC wall-clock time so sleep and wake are handled accurately.
+
+From **About & Utilities**, you can manage excluded apps, change or disable the QuickAssign shortcut, toggle **Show Quick setup at launch**, open your settings folder, and reset all settings with confirmation. Flick validates imported XML files before applying them and creates a local backup (retaining up to 5) before importing or resetting. If creating a backup or saving fails, existing settings are preserved.
 
 Dynamic shows the compass after a pause. Floating adds a draggable edge handle. Invisible hides Flick overlays. Right-click the tray icon to pause or quit.
 
 ## Pocket
 
-Open Pocket from settings or the tray. Drop text, an image or file references into one of four temporary slots. Click an empty row or press Ctrl+V to save clipboard content. Click an item or press 1 to 4 to copy it back. Drag it to another app or choose Replace to overwrite it from the clipboard. Closing Pocket forgets its contents. Clearing Pocket leaves the Windows clipboard alone. File references still need the original files.
+Open Pocket from settings or the tray. Drop text, an image or file references into one of four temporary slots. Click an empty row or press Ctrl+V to save clipboard content. Click an item or press 1 to 4 to copy it back to the Windows clipboard (items you explicitly copy persist on the Windows clipboard and in Windows Clipboard History if enabled after Flick exits). Drag it to another app or choose Replace to overwrite it from the clipboard. Closing Pocket forgets its slot contents. Clearing Pocket leaves the Windows clipboard alone. File references still need the original files.
 
 ## Privacy and limits
 
 Flick matches process names and window classes to preset shortcuts. For unrecognized apps, Flick checks standard menus and UI Automation for recognized English commands when focus changes. Custom controls and collapsed menus may hide shortcuts. Unsupported gestures stay off. It cannot discover arbitrary app commands. Windows Settings and elevated Task Manager sessions may restrict gestures. Games, maps, Explorer right-drag menus and 3D tools can conflict with gestures. Pause Flick or disable it for that app. Secure desktops and some password managers are excluded. Exclusions cannot cover every app or individual field.
 
-Mouse gestures run locally. No analytics, automatic clipboard capture or input history. Settings are in %LOCALAPPDATA%/Flick/settings.xml. Optional update checks read VERSION from GitHub. Windows clipboard history has its own settings.
+Mouse gestures run locally. No analytics, automatic clipboard capture or input history. Settings and automatic backups are in `%LOCALAPPDATA%\Flick` (`settings.xml` and `settings.backup-*.xml`). The Microsoft Store build makes no network requests; standalone builds only check `raw.githubusercontent.com` when you manually check for updates or opt in to launch checks. Windows clipboard history has its own settings.
 
 
 ## Build and test

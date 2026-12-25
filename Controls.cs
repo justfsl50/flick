@@ -125,6 +125,7 @@ static class Style
         FormatFlags = StringFormatFlags.NoWrap
     };
 
+    static Icon cachedPausedIcon;
     public static Icon AppIcon {
         get {
             if (cachedAppIcon == null) {
@@ -132,6 +133,43 @@ static class Style
                 catch (Exception) { }
             }
             return cachedAppIcon;
+        }
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    static extern bool DestroyIcon(IntPtr hIcon);
+
+    public static Icon AppIconPaused {
+        get {
+            if (cachedPausedIcon != null) return cachedPausedIcon;
+            try {
+                using (var bmp = new Bitmap(32, 32)) {
+                    using (var g = Graphics.FromImage(bmp)) {
+                        g.SmoothingMode = SmoothingMode.AntiAlias;
+                        g.Clear(Color.Transparent);
+                        // Dimmed slate compass badge so paused state is unmistakable at 16px in the tray.
+                        using (var bg = new SolidBrush(Color.FromArgb(235, 36, 36, 44)))
+                            g.FillEllipse(bg, 1, 1, 30, 30);
+                        using (var rim = new Pen(Color.FromArgb(180, 146, 146, 162), 2.2f))
+                            g.DrawEllipse(rim, 3, 3, 26, 26);
+                        // Crisp amber pause bars centered.
+                        using (var bar = new SolidBrush(Color.FromArgb(255, 196, 61))) {
+                            g.FillRectangle(bar, 10, 9, 4.5f, 14);
+                            g.FillRectangle(bar, 17.5f, 9, 4.5f, 14);
+                        }
+                    }
+                    IntPtr hIcon = bmp.GetHicon();
+                    try {
+                        using (var temp = Icon.FromHandle(hIcon))
+                            cachedPausedIcon = (Icon)temp.Clone();
+                    } finally {
+                        DestroyIcon(hIcon);
+                    }
+                }
+            } catch (Exception) {
+                return AppIcon;
+            }
+            return cachedPausedIcon;
         }
     }
 
@@ -329,17 +367,21 @@ sealed class Chip : Button
         var rect = new Rectangle(1, 1, Width - 3, Height - 3);
 
         if (Nav >= 0) {
+            float navUi = Math.Max(1f, Math.Min(2.0f, Height / 40f));
+            int pad2 = (int)Math.Round(2 * navUi);
             if (Chosen || hovered)
-                Style.Fill(g, rect, 8, Chosen ? Style.Surface : Color.FromArgb(24, 24, 28));
+                Style.Fill(g, rect, (int)Math.Round(8 * navUi), Chosen ? Style.Surface : Color.FromArgb(24, 24, 28));
             if (Chosen) {
-                Style.Stroke(g, rect, 8, Style.Gray, 1f);
-                // Crisp amber left indicator bar.
-                Style.Fill(g, new Rectangle(2, Height / 2 - 9, 3, 18), 3, Style.Accent);
+                Style.Stroke(g, rect, (int)Math.Round(8 * navUi), Style.Gray, 1f);
+                // Crisp accent left indicator bar.
+                int barH = (int)Math.Round(18 * navUi);
+                Style.Fill(g, new Rectangle(pad2, (Height - barH) / 2, Math.Max(3, (int)Math.Round(3 * navUi)), barH), 3, Style.Accent);
             }
             Color ink = Chosen ? Style.Ink : hovered ? Style.Ink : Style.Muted;
             Color iconInk = Chosen ? Style.Accent : hovered ? Style.Ink : Style.Subtle;
             var state = g.Save();
-            g.TranslateTransform(22, Height / 2);
+            g.TranslateTransform(22f * navUi, Height / 2f);
+            g.ScaleTransform(navUi, navUi);
             using (var p = new Pen(iconInk, 1.55f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round }) {
                 if (Nav == 0) {
                     // Gestures: compass crosshair
@@ -367,10 +409,17 @@ sealed class Chip : Button
                     // Quick start: question circle
                     g.DrawEllipse(p, -7, -7, 14, 14);
                     Style.Label(g, "?", new Rectangle(-7, -8, 14, 16), 11, iconInk, true, true);
+                } else if (Nav == 5) {
+                    // About: info circle
+                    g.DrawEllipse(p, -7, -7, 14, 14);
+                    g.DrawLine(p, 0, -1, 0, 4);
+                    using (var dot = new SolidBrush(iconInk))
+                        g.FillEllipse(dot, -1.2f, -4.6f, 2.4f, 2.4f);
                 }
             }
             g.Restore(state);
-            Style.Label(g, Text, new Rectangle(39, 0, Width - 43, Height), 13.5f, ink, Chosen);
+            int labelX = (int)Math.Round(39 * navUi);
+            Style.Label(g, Text, new Rectangle(labelX, 0, Math.Max(10, Width - labelX - (int)Math.Round(4 * navUi)), Height), 13.5f * navUi, ink, Chosen);
             if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, new Rectangle(3, 3, Width - 6, Height - 6));
             return;
         }
@@ -407,8 +456,8 @@ sealed class Chip : Button
             Style.Stroke(g, rect, radius, border, 1f);
 
         float ui = Math.Max(1f, Height / 36f);
-        if (Compact) ui = Math.Max(1f, Height / 30f);
-        float fontSize = (Compact ? 12.5f : Segment ? 13f : 13.5f) * Math.Min(1.35f, ui);
+        if (Compact) ui = Math.Max(1f, Height / 32f);
+        float fontSize = (Compact ? 12.2f : Segment ? 13f : 13.5f) * Math.Min(2.0f, ui);
         var textRect = pressed && Enabled ? new Rectangle(rect.X, rect.Y + 1, rect.Width, rect.Height) : rect;
         Style.Label(g, Text, textRect, fontSize, textColor, Primary || Chosen || Segment, true);
         if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, new Rectangle(4, 4, Width - 8, Height - 8));

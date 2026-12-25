@@ -1,5 +1,14 @@
 name: Gesture checks
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      soak_minutes:
+        description: 'Optional Windows soak test duration in minutes (0 = skip, 30-60 recommended for RC)'
+        required: false
+        default: '0'
+        type: string
 permissions:
   contents: read
 jobs:
@@ -133,18 +142,40 @@ jobs:
         env:
           FLICK_BENCH: '1'
         run: |
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Runtime.InteropServices;
+          public static class GuiStats {
+              [DllImport("user32.dll")] public static extern uint GetGuiResources(IntPtr hProcess, uint uiFlags);
+          }
+          "@
           Write-Host "=== FLICK_BENCH (30s idle sample in Smoke.exe) ==="
           bin\Smoke.exe
-          Write-Host "=== Real Flick.exe --background Metrics ==="
+          Write-Host "=== Real Flick.exe --background Readiness & Resource Metrics ==="
           $sw = [System.Diagnostics.Stopwatch]::StartNew()
           $proc = Start-Process -FilePath (Resolve-Path "bin\Flick.exe").Path -ArgumentList "--background" -PassThru
-          while (-not $proc.HasExited -and $proc.WorkingSet64 -eq 0 -and $sw.ElapsedMilliseconds -lt 5000) { Start-Sleep -Milliseconds 10 }
-          $startMs = $sw.ElapsedMilliseconds
+          $readyEvent = $null
+          $readyMs = -1
+          while (-not $proc.HasExited -and $sw.ElapsedMilliseconds -lt 10000) {
+            $proc.Refresh()
+            $ev = $null
+            if ([System.Threading.EventWaitHandle]::TryOpenExisting("Local\Flick.Open.1", [ref]$ev)) {
+              $ev.Dispose()
+              $readyMs = $sw.ElapsedMilliseconds
+              break
+            }
+            Start-Sleep -Milliseconds 10
+          }
+          $idleWaitOk = $proc.WaitForInputIdle(5000)
+          $inputIdleMs = $sw.ElapsedMilliseconds
           Start-Sleep -Seconds 2
           $proc.Refresh()
           $cpu0 = $proc.TotalProcessorTime
           $pm0 = $proc.PrivateMemorySize64 / 1MB
           $ws0 = $proc.WorkingSet64 / 1MB
+          $gdi0 = [GuiStats]::GetGuiResources($proc.Handle, 0)
+          $usr0 = [GuiStats]::GetGuiResources($proc.Handle, 1)
+          $thr0 = $proc.Threads.Count
           $t0 = [System.Diagnostics.Stopwatch]::StartNew()
           Start-Sleep -Seconds 15
           $proc.Refresh()
@@ -156,8 +187,11 @@ jobs:
           $cpu1 = $proc.TotalProcessorTime
           $pm2 = $proc.PrivateMemorySize64 / 1MB
           $ws2 = $proc.WorkingSet64 / 1MB
+          $gdi1 = [GuiStats]::GetGuiResources($proc.Handle, 0)
+          $usr1 = [GuiStats]::GetGuiResources($proc.Handle, 1)
+          $thr1 = $proc.Threads.Count
           $cpuPct = 100.0 * ($cpu1 - $cpu0).TotalSeconds / $t0.Elapsed.TotalSeconds
-          Write-Host ("Startup~={0}ms | CPU={1:F3}% of 1 core over {2:F2}s | Private={3:F2}->{4:F2}->{5:F2} MiB | WorkingSet={6:F2}->{7:F2}->{8:F2} MiB" -f $startMs, $cpuPct, $t0.Elapsed.TotalSeconds, $pm0, $pm1, $pm2, $ws0, $ws1, $ws2)
+          Write-Host ("ReadyEvent={0}ms | InputIdle={1}ms (ok={2}) | CPU={3:F3}% of 1 core over {4:F2}s | Private={5:F2}->{6:F2}->{7:F2} MiB | WorkingSet={8:F2}->{9:F2}->{10:F2} MiB | GDI={11}->{12} | USER={13}->{14} | Threads={15}->{16}" -f $readyMs, $inputIdleMs, $idleWaitOk, $cpuPct, $t0.Elapsed.TotalSeconds, $pm0, $pm1, $pm2, $ws0, $ws1, $ws2, $gdi0, $gdi1, $usr0, $usr1, $thr0, $thr1)
           Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
       - if: runner.os == 'Windows'
         uses: actions/upload-artifact@v7
@@ -182,3 +216,76 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y python3-xlib xvfb xauth
           FLICK_TEST_DISPLAY=isolated-xvfb timeout 45 xvfb-run -a /usr/bin/python3 tests/x11_input.py
+  soak:
+    if: github.event_name == 'workflow_dispatch' && inputs.soak_minutes != '0' && inputs.soak_minutes != ''
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: .\build.cmd
+      - name: Run Windows resource stability soak test
+        env:
+          SOAK_MINUTES: ${{ inputs.soak_minutes }}
+        run: |
+          $minutes = [int]$env:SOAK_MINUTES
+          if ($minutes -lt 1 -or $minutes -gt 65) { throw "Invalid soak_minutes: $minutes" }
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Runtime.InteropServices;
+          public static class SoakGui {
+              [DllImport("user32.dll")] public static extern uint GetGuiResources(IntPtr hProcess, uint uiFlags);
+          }
+          "@
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          $proc = Start-Process -FilePath (Resolve-Path "bin\Flick.exe").Path -ArgumentList "--background" -PassThru
+          $readyMs = -1
+          while (-not $proc.HasExited -and $sw.ElapsedMilliseconds -lt 10000) {
+            $ev = $null
+            if ([System.Threading.EventWaitHandle]::TryOpenExisting("Local\Flick.Open.1", [ref]$ev)) {
+              $ev.Dispose()
+              $readyMs = $sw.ElapsedMilliseconds
+              break
+            }
+            Start-Sleep -Milliseconds 10
+          }
+          $idleOk = $proc.WaitForInputIdle(5000)
+          $idleMs = $sw.ElapsedMilliseconds
+          Write-Host ("Soak start: PID={0} ReadyEvent={1}ms InputIdle={2}ms (ok={3}) Duration={4}m" -f $proc.Id, $readyMs, $idleMs, $idleOk, $minutes)
+          Start-Sleep -Seconds 5
+          $csv = "bin\soak-metrics.csv"
+          "minute,elapsed_s,cpu_s,cpu_pct_interval,private_mib,working_set_mib,gdi_handles,user_handles,os_handles,threads" | Set-Content $csv
+          $proc.Refresh()
+          $prevCpu = $proc.TotalProcessorTime.TotalSeconds
+          $prevTime = [System.Diagnostics.Stopwatch]::StartNew()
+          $startPm = $proc.PrivateMemorySize64 / 1MB
+          $startWs = $proc.WorkingSet64 / 1MB
+          $startGdi = [SoakGui]::GetGuiResources($proc.Handle, 0)
+          $startUsr = [SoakGui]::GetGuiResources($proc.Handle, 1)
+          $startThr = $proc.Threads.Count
+          Write-Host ("Baseline: Private={0:F2} MiB | WS={1:F2} MiB | GDI={2} | USER={3} | Handles={4} | Threads={5}" -f $startPm, $startWs, $startGdi, $startUsr, $proc.HandleCount, $startThr)
+          for ($m = 1; $m -le $minutes; $m++) {
+            Start-Sleep -Seconds 60
+            $proc.Refresh()
+            if ($proc.HasExited) { throw "Flick.exe exited unexpectedly at minute $m (exit $($proc.ExitCode))" }
+            $dt = $prevTime.Elapsed.TotalSeconds
+            $cpu = $proc.TotalProcessorTime.TotalSeconds
+            $cpuPct = if ($dt -gt 0) { 100.0 * ($cpu - $prevCpu) / $dt } else { 0.0 }
+            $pm = $proc.PrivateMemorySize64 / 1MB
+            $ws = $proc.WorkingSet64 / 1MB
+            $gdi = [SoakGui]::GetGuiResources($proc.Handle, 0)
+            $usr = [SoakGui]::GetGuiResources($proc.Handle, 1)
+            $hnd = $proc.HandleCount
+            $thr = $proc.Threads.Count
+            $line = ("{0},{1:F1},{2:F3},{3:F3},{4:F2},{5:F2},{6},{7},{8},{9}" -f $m, ($m * 60), $cpu, $cpuPct, $pm, $ws, $gdi, $usr, $hnd, $thr)
+            $line | Add-Content $csv
+            Write-Host ("min {0,2}: CPU={1:F3}% | Private={2:F2} MiB | WS={3:F2} MiB | GDI={4} | USER={5} | Handles={6} | Threads={7}" -f $m, $cpuPct, $pm, $ws, $gdi, $usr, $hnd, $thr)
+            $prevCpu = $cpu
+            $prevTime.Restart()
+          }
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-soak-metrics
+          path: bin/soak-metrics.csv

@@ -172,6 +172,12 @@ class Smoke {
             pageImage.Save("bin/Page"+n+".png");
         }
     }
+    editor.Page(3);
+    Application.DoEvents();
+    using(var aboutImg=new System.Drawing.Bitmap(editor.Width,editor.Height)){
+        editor.DrawToBitmap(aboutImg,new System.Drawing.Rectangle(0,0,aboutImg.Width,aboutImg.Height));
+        aboutImg.Save("bin/About.png");
+    }
     editor.Follow("Antigravity");
     editor.Page(0,1);
     editor.Size=new System.Drawing.Size(1440,900);
@@ -480,11 +486,259 @@ class Smoke {
      Glass.Draw(g,new System.Drawing.Point(dpiBmp.Width/2,dpiBmp.Height/2),z,Profile.Defaults("t3code"),Command.Open,false);
      Glass.Draw(g,new System.Drawing.Point(dpiBmp.Width/2,dpiBmp.Height/2),z,Profile.Defaults("brave"),Command.None,true);
  }
+ // v1.10.0 regression checks: exclusions, timed pause, hotkey config, backup retention, strict validation.
+ {
+     var exCfg=new Settings();
+     if(!exCfg.AddExcluded("blender.exe") || !exCfg.IsExcluded("BLENDER") || exCfg.Context("blender","GHOST_WindowClass")!=null)
+         throw new Exception("Per-app exclusion failed");
+     if(exCfg.AddExcluded("keepass") || exCfg.RemoveExcluded("keepass") || !exCfg.IsExcluded("keepass"))
+         throw new Exception("Built-in safety exclusion was weakened");
+     if(!exCfg.RemoveExcluded("blender") || exCfg.IsExcluded("blender"))
+         throw new Exception("Removing user exclusion failed");
+
+     uint hkM, hkVk;
+     if(!Settings.ParseHotKey("Ctrl+Alt+F",out hkM,out hkVk) || hkM!=3 || hkVk!=(uint)'F')
+         throw new Exception("ParseHotKey failed for Ctrl+Alt+F");
+     if(!Settings.ParseHotKey("Ctrl+Shift+F12",out hkM,out hkVk) || hkM!=6 || hkVk!=123)
+         throw new Exception("ParseHotKey failed for Ctrl+Shift+F12");
+     foreach(string bad in new[]{"","F","Ctrl+","Ctrl+Ctrl+F","Win+F","Ctrl+Space"})
+         if(Settings.ParseHotKey(bad,out hkM,out hkVk))throw new Exception("ParseHotKey accepted invalid: "+bad);
+
+     if(Flick.FormatRemaining(TimeSpan.FromSeconds(30))!="<1m" ||
+        Flick.FormatRemaining(TimeSpan.FromMinutes(15))!="15m" ||
+        Flick.FormatRemaining(TimeSpan.FromMinutes(60))!="1h" ||
+        Flick.FormatRemaining(TimeSpan.FromMinutes(75))!="1h 15m")
+         throw new Exception("FormatRemaining formatting mismatch");
+
+     if(Style.AppIconPaused==null)throw new Exception("AppIconPaused was null");
+
+     Flick.TestV110();
+
+     string tmpDir=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"flick-v110-test-"+Guid.NewGuid().ToString("N"));
+     System.IO.Directory.CreateDirectory(tmpDir);
+     try{
+         string mainXml=System.IO.Path.Combine(tmpDir,"settings.xml");
+         var cfg=new Settings{GuideSeen=true,ShowSetupAtLaunch=true,QuickAssignHotkey="Ctrl+Shift+Q"};
+         cfg.AddExcluded("godot");
+         cfg.SaveTo(mainXml);
+         var loaded=Settings.LoadFrom(mainXml);
+         if(loaded.QuickAssignHotkey!="Ctrl+Shift+Q" || !loaded.IsUserExcluded("godot"))
+             throw new Exception("v1.10.0 XML roundtrip failed");
+
+         // Rapid backups with zero sleep produce 5 unique retained backup files (no same-ms overwrite).
+         for(int i=0;i<7;i++){
+             string b=Settings.CreateBackup(mainXml);
+             if(String.IsNullOrEmpty(b) || !System.IO.File.Exists(b))throw new Exception("CreateBackup returned missing file");
+         }
+         int backupCount=System.IO.Directory.GetFiles(tmpDir,"settings.backup-*.xml").Length;
+         if(backupCount!=5)throw new Exception("Expected 5 retained backups, got "+backupCount);
+
+         // Backup failure and recovery: exclusive lock on settings.xml must abort Import, Reset, and CommitWithBackup.
+         string origContent=System.IO.File.ReadAllText(mainXml);
+         string importSrc=System.IO.Path.Combine(tmpDir,"import-valid.xml");
+         var importCfg=new Settings{GuideSeen=true,ShowSetupAtLaunch=false,QuickAssignHotkey="Ctrl+Alt+K",WindowsFirst=false};
+         importCfg.AddExcluded("obs64");
+         importCfg.SaveTo(importSrc);
+
+         var liveCopy=Settings.LoadFrom(mainXml);
+         using(var testStudio=new Studio(liveCopy)){
+             // Lock settings.xml with FileShare.None so File.Copy inside CreateBackup fails.
+             using(var lockStream=new System.IO.FileStream(mainXml,System.IO.FileMode.Open,System.IO.FileAccess.ReadWrite,System.IO.FileShare.None)){
+                 string bp, err;
+                 if(testStudio.ApplyImportFrom(importSrc,mainXml,out bp,out err) || String.IsNullOrEmpty(err))
+                     throw new Exception("ApplyImportFrom succeeded despite locked backup source");
+                 if(liveCopy.QuickAssignHotkey!="Ctrl+Shift+Q" || !liveCopy.IsUserExcluded("godot") || liveCopy.IsUserExcluded("obs64"))
+                     throw new Exception("ApplyImportFrom mutated in-memory settings after backup failure");
+
+                 if(testStudio.ApplyReset(mainXml,out bp,out err) || String.IsNullOrEmpty(err))
+                     throw new Exception("ApplyReset succeeded despite locked backup source");
+                 if(liveCopy.QuickAssignHotkey!="Ctrl+Shift+Q" || !liveCopy.IsUserExcluded("godot"))
+                     throw new Exception("ApplyReset mutated in-memory settings after backup failure");
+
+                 bool commitFailed=false;
+                 try{Settings.CommitWithBackup(mainXml,importCfg,out bp);}catch(System.IO.IOException){commitFailed=true;}
+                 if(!commitFailed)throw new Exception("CommitWithBackup succeeded despite backup failure");
+             }
+             if(System.IO.File.ReadAllText(mainXml)!=origContent)
+                 throw new Exception("settings.xml was modified despite backup failure");
+
+             // Recovery after lock released: CommitWithBackup and ApplyImportFrom both succeed.
+             string okBackup, okErr;
+             if(!testStudio.ApplyImportFrom(importSrc,mainXml,out okBackup,out okErr) || String.IsNullOrEmpty(okBackup) || !System.IO.File.Exists(okBackup))
+                 throw new Exception("ApplyImportFrom recovery failed: "+okErr);
+             if(liveCopy.QuickAssignHotkey!="Ctrl+Alt+K" || !liveCopy.IsUserExcluded("obs64"))
+                 throw new Exception("ApplyImportFrom did not apply imported snapshot after backup succeeded");
+
+             string commitXml=System.IO.Path.Combine(tmpDir,"commit-test.xml");
+             cfg.SaveTo(commitXml);
+             string commitBackup;
+             Settings.CommitWithBackup(commitXml,importCfg,out commitBackup);
+             if(String.IsNullOrEmpty(commitBackup) || !System.IO.File.Exists(commitBackup))
+                 throw new Exception("CommitWithBackup did not create verified backup");
+             var committed=Settings.LoadFrom(commitXml);
+             if(committed.QuickAssignHotkey!="Ctrl+Alt+K" || !committed.IsUserExcluded("obs64"))
+                 throw new Exception("CommitWithBackup did not persist new settings");
+
+             // Save failure preservation: writing to a directory path fails without corrupting settings.xml.
+             string dirTarget=System.IO.Path.Combine(tmpDir,"dir-as-file");
+             System.IO.Directory.CreateDirectory(dirTarget);
+             bool saveFailed=false;
+             try{importCfg.SaveTo(dirTarget);}catch(Exception){saveFailed=true;}
+             if(!saveFailed)throw new Exception("SaveTo unexpectedly succeeded targeting a directory");
+             if(System.IO.File.ReadAllText(mainXml)!=origContent)
+                 throw new Exception("settings.xml changed before explicit commit");
+         }
+
+         // Strict import validation rejects invalid @shell/scroll/browser/hotkey entries.
+         var badShell=new Settings();
+         badShell.Find("@shell").Map[1]="Ctrl+T";
+         string badShellPath=System.IO.Path.Combine(tmpDir,"bad-shell.xml");
+         badShell.SaveTo(badShellPath);
+         bool rejected=false;try{Settings.LoadFrom(badShellPath);}catch(System.IO.InvalidDataException){rejected=true;}
+         if(!rejected)throw new Exception("LoadFrom accepted non-system @shell action");
+
+         var badScroll=new Settings();
+         badScroll.Find("brave").Map[6]="Next window";
+         string badScrollPath=System.IO.Path.Combine(tmpDir,"bad-scroll.xml");
+         badScroll.SaveTo(badScrollPath);
+         rejected=false;try{Settings.LoadFrom(badScrollPath);}catch(System.IO.InvalidDataException){rejected=true;}
+         if(!rejected)throw new Exception("LoadFrom accepted window action in scroll slot");
+
+         var badHk=new Settings{QuickAssignHotkey="InvalidOnly"};
+         string badHkPath=System.IO.Path.Combine(tmpDir,"bad-hk.xml");
+         badHk.SaveTo(badHkPath);
+         rejected=false;try{Settings.LoadFrom(badHkPath);}catch(System.IO.InvalidDataException){rejected=true;}
+         if(!rejected)throw new Exception("LoadFrom accepted invalid QuickAssignHotkey");
+
+         // Real v1.9.2 XML compatibility: missing ExcludedApps, QuickAssignHotkey, ShowSetupAtLaunch.
+         string v192Xml=System.IO.File.ReadAllText(mainXml);
+         v192Xml=System.Text.RegularExpressions.Regex.Replace(v192Xml,@"<QuickAssignHotkey>.*?</QuickAssignHotkey>","");
+         v192Xml=System.Text.RegularExpressions.Regex.Replace(v192Xml,@"<ShowSetupAtLaunch>.*?</ShowSetupAtLaunch>","");
+         v192Xml=System.Text.RegularExpressions.Regex.Replace(v192Xml,@"<ExcludedApps>.*?</ExcludedApps>","",System.Text.RegularExpressions.RegexOptions.Singleline);
+         v192Xml=v192Xml.Replace("<WindowsFirst>true</WindowsFirst>","<WindowsFirst>false</WindowsFirst>");
+         v192Xml=v192Xml.Replace("<DragThreshold>56</DragThreshold>","<DragThreshold>76</DragThreshold>");
+         string v192Path=System.IO.Path.Combine(tmpDir,"v192-settings.xml");
+         System.IO.File.WriteAllText(v192Path,v192Xml);
+         var v192Loaded=Settings.LoadFrom(v192Path);
+         if(v192Loaded.QuickAssignHotkey!=Settings.DefaultQuickAssignHotkey ||
+            v192Loaded.ExcludedApps==null || v192Loaded.ExcludedApps.Length!=0 ||
+            v192Loaded.ShowSetupAtLaunch || !v192Loaded.GuideSeen ||
+            v192Loaded.WindowsFirst || v192Loaded.DragThreshold!=76)
+             throw new Exception("v1.9.2 settings compatibility failed");
+     }finally{
+         if(System.IO.Directory.Exists(tmpDir))System.IO.Directory.Delete(tmpDir,true);
+     }
+
+     // Repeated operational stress: gestures, profile switching, exclusions, pause/resume, Studio open/close.
+     {
+         var stressCfg=new Settings();
+         string[] apps={"brave","code","cursor","explorer","windowsterminal","chatgpt","claude","kiro","Antigravity","obsidian","discord","spotify","notion","notepad","@shell"};
+         for(int i=0;i<200;i++){
+             var ch=new Chord(i%2==0);
+             ch.Move(0,-80,56);
+             if(ch.Finish(0,-80,56)!=Command.Open)throw new Exception("Stress gesture recognition mismatch");
+             ch.Move(0,0,56);
+             if(!ch.ReturnedToOrigin(0,0,56))throw new Exception("Stress cancel detection mismatch");
+             string app=apps[i%apps.Length];
+             if(app!="@shell"){
+                 stressCfg.AddExcluded(app);
+                 if(!stressCfg.IsExcluded(app))throw new Exception("Stress exclusion add failed");
+                 stressCfg.RemoveExcluded(app);
+                 if(stressCfg.IsExcluded(app))throw new Exception("Stress exclusion remove failed");
+             }
+         }
+         int opened=0;
+         for(int i=0;i<12;i++){
+             using(var st=new Studio(new Settings())){
+                 st.CreateControl();
+                 st.Follow(apps[i%apps.Length]);
+                 st.Page(i%4);
+                 opened++;
+             }
+         }
+         if(opened!=12)throw new Exception("Studio stress loop incomplete");
+     }
+
+     // Multi-DPI Studio layout checks (100%, 125%, 150%, 200%): verify zero out-of-bounds controls and zero overlaps.
+     {
+         bool doRender=Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1";
+         foreach(float s in new[]{1.0f,1.25f,1.5f,2.0f}){
+             using(var dpiStudio=new Studio(new Settings())){
+                 dpiStudio.CreateControl();
+                 var fakeScreen=new System.Drawing.Rectangle(0,0,(int)(1920*Math.Max(1f,s)),(int)(1080*Math.Max(1f,s)));
+                 dpiStudio.ApplyUiScale(s,fakeScreen);
+                 int pct=(int)Math.Round(s*100);
+                 foreach(int p in new[]{0,1,2,3}){
+                     dpiStudio.Page(p);
+                     var vis=new System.Collections.Generic.List<Control>();
+                     foreach(Control c in dpiStudio.Controls){
+                         if(!c.Visible)continue;
+                         if(c.Width<=0 || c.Height<=0 || c.Left<0 || c.Top<0 || c.Right>dpiStudio.ClientSize.Width+2 || c.Bottom>dpiStudio.ClientSize.Height+2)
+                             throw new Exception("DPI "+pct+"% page "+p+" control out of bounds: "+c.GetType().Name+" '"+c.Text+"' "+c.Bounds+" in "+dpiStudio.ClientSize);
+                         vis.Add(c);
+                     }
+                     for(int a=0;a<vis.Count;a++){
+                         for(int b=a+1;b<vis.Count;b++){
+                             if(vis[a].Bounds.IntersectsWith(vis[b].Bounds))
+                                 throw new Exception("DPI "+pct+"% page "+p+" overlap: "+vis[a].GetType().Name+" '"+vis[a].Text+"' "+vis[a].Bounds+" vs "+vis[b].GetType().Name+" '"+vis[b].Text+"' "+vis[b].Bounds);
+                         }
+                     }
+                 }
+                 // Also verify cramped 1024x768 viewport never lets content overlap the sidebar.
+                 dpiStudio.ApplyUiScale(s,new System.Drawing.Rectangle(0,0,1024,768));
+                 dpiStudio.Page(3);
+                 dpiStudio.AssertContentClearOfSidebar(pct);
+                 if(doRender){
+                     dpiStudio.ApplyUiScale(s,fakeScreen);
+                     dpiStudio.StartPosition=FormStartPosition.Manual;
+                     dpiStudio.Location=new System.Drawing.Point(0,0);
+                     dpiStudio.Page(3);
+                     dpiStudio.Show();
+                     Application.DoEvents();
+                     using(var b=new System.Drawing.Bitmap(dpiStudio.Width,dpiStudio.Height)){
+                         dpiStudio.DrawToBitmap(b,new System.Drawing.Rectangle(0,0,b.Width,b.Height));
+                         b.Save("bin/About-"+pct+".png");
+                     }
+                     if(pct==150 || pct==200){
+                         dpiStudio.Page(0);
+                         Application.DoEvents();
+                         using(var b=new System.Drawing.Bitmap(dpiStudio.Width,dpiStudio.Height)){
+                             dpiStudio.DrawToBitmap(b,new System.Drawing.Rectangle(0,0,b.Width,b.Height));
+                             b.Save("bin/Studio-"+pct+".png");
+                         }
+                     }
+                     dpiStudio.Hide();
+                 }
+             }
+         }
+     }
+     Console.WriteLine("v1.10.0 exclusions, timed pause, hotkey, backup failure/recovery, v1.9.2 compat, stress, and 100-200% DPI checks passed");
+ }
  Console.WriteLine("Tray, QuickSetup, QuickAssign, and form lifecycle OK");
  }
 }
 
 sealed partial class Flick {
+    internal static void TestV110(){
+        using(var f=(Flick)Activator.CreateInstance(typeof(Flick),true)){
+            f.clock.Stop();f.tray.Visible=false;
+            f.SetTimedPause(15);
+            DateTime? pauseUntil=f.pausedUntilUtc;
+            if(!f.pause.Checked || !pauseUntil.HasValue || f.tray.Text.Length>63 || !f.tray.Text.Contains("Paused"))
+                throw new Exception("Timed pause state or tooltip failed");
+            f.pausedUntilUtc=DateTime.UtcNow.AddSeconds(-5);
+            f.CheckTimedPause();
+            pauseUntil=f.pausedUntilUtc;
+            if(f.pause.Checked || pauseUntil.HasValue)
+                throw new Exception("Timed pause failed to expire on wake");
+            f.ApplyQuickAssignHotkey("BadKey");
+            if(String.IsNullOrEmpty(f.quickHotkeyError))throw new Exception("Expected hotkey validation error");
+            f.ApplyQuickAssignHotkey("");
+            if(!String.IsNullOrEmpty(f.quickHotkeyError))throw new Exception("Disabling hotkey left error");
+            f.ApplyQuickAssignHotkey("Ctrl+Alt+F");
+            if(!String.IsNullOrEmpty(f.quickHotkeyError))throw new Exception("Restoring default hotkey left error");
+        }
+    }
     static readonly System.Collections.Generic.List<ushort> capturedTabs=new System.Collections.Generic.List<ushort>();
     internal static void TestHeldTabs(){
         var size=Marshal.SizeOf(typeof(TabInput));

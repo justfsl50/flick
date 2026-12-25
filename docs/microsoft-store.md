@@ -25,7 +25,7 @@ When built with `store/build-msix.ps1` (`/define:FLICK_STORE`) or running with M
   - Note: Unsigned standalone `.exe`/`.msi` builds downloaded from GitHub can still trigger Windows **SmartScreen** reputation warnings until code-signed with a trusted certificate. Microsoft Store builds are automatically signed by Microsoft after certification, eliminating SmartScreen warnings.
 
 ## 3. Build the MSIX on Windows
-1. Ensure `VERSION` (3-part, e.g., `1.9.2`) maps to a newer 4-part MSIX version (`1.9.2.0`, `1.9.3.0`, etc.) on each Store upload.
+1. Ensure `VERSION` (3-part, e.g., `1.10.0`) maps to a newer 4-part MSIX version (`1.10.0.0`, `1.10.1.0`, etc., with the 4th segment set to `0` per Microsoft Store rules) on each Store upload.
 2. Run:
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\store\build-msix.ps1
@@ -33,14 +33,16 @@ When built with `store/build-msix.ps1` (`/define:FLICK_STORE`) or running with M
    (Optional overrides `-IdentityName`, `-Publisher`, `-PublisherDisplayName`, and `-CertThumbprint` are supported if needed.)
 3. For local sideload testing before upload, pass `-CertThumbprint <thumbprint>` with a trusted dev certificate matching `CN=000657AC-E11D-41EC-88D2-DF61BA551E07`, then install via `Add-AppxPackage`. Do **not** commit private keys.
 4. Run **Windows App Certification Kit (WACK)** locally against the generated `.msix`.
-5. Upload the unsigned `bin\store\Flick-1.9.2-x64.msix` (or [dist/Flick-1.9.2-x64.msix](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.2-x64.msix)) directly to Partner Center — Microsoft re-signs the package after certification.
+5. Upload the unsigned `bin\store\Flick-1.10.0-x64.msix` (or `dist/Flick-1.10.0-x64.msix`) directly to Partner Center — Microsoft re-signs the package after certification.
 
 ## 4. Partner Center checklist
-- **Privacy Policy URL (mandatory for `runFullTrust` apps even with zero data collection):**
+See the full copy-paste kit in [partner-center-submission-kit.md](partner-center-submission-kit.md).
+
+- **Privacy Policy URL (mandatory for `runFullTrust` / Desktop Bridge apps even with zero data collection):**
   `https://github.com/justfsl50/flick/blob/main/docs/privacy.md`
 - **Restricted capability justification (`runFullTrust`)** — paste this in **Submission options → Notes for certification**:
   > Flick Gesture Control is a Win32 desktop mouse-gesture utility that helps users trigger standard keyboard shortcuts (e.g., new tab, close tab, back/forward, command palette) with right-click drag and scroll gestures. It requires `runFullTrust` solely to:
-  > 1. Install a local low-level mouse hook (`WH_MOUSE_LL`) while the pointer is over enabled desktop apps (excluding password managers, security/UAC prompts, and anti-cheat games),
+  > 1. Install a local low-level mouse hook (`WH_MOUSE_LL`) while the pointer is over enabled desktop apps (excluding password managers, security/UAC prompts, anti-cheat games, and any apps excluded by the user),
   > 2. Dispatch user-initiated keyboard shortcuts and right-click replay via `SendInput`,
   > 3. Read active window class/process names and UI Automation menu shortcuts locally in memory, and
   > 4. Render a per-pixel alpha layered overlay wheel (`UpdateLayeredWindow`) and DWM thumbnail tab preview.
@@ -49,5 +51,5 @@ When built with `store/build-msix.ps1` (`/define:FLICK_STORE`) or running with M
 - **Age ratings:** Complete the IARC questionnaire (no user-generated content, no ads, no purchases, no mature content).
 - **Logos & screenshots:**
   - Package logos live in `store/Assets/` (regenerable via `python store/generate-assets.py`).
-  - Upload the 4 `1920×1080` Store screenshots from `store/Assets/StoreListing-*.png` (excluded automatically from `.msix` by `store/build-msix.ps1`).
+  - Upload the 5 `1920×1080` Store screenshots from `store/Assets/StoreListing-*.png` (excluded automatically from `.msix` by `store/build-msix.ps1`) and optionally `store/Assets/StoreListing-300x300.png` as the Store tile icon.
 - **Categories & pricing:** Utilities & tools, Free (or your preferred price/markets).
