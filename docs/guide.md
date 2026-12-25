@@ -62,7 +62,7 @@ Mouse gestures run locally. No analytics, automatic clipboard capture or input h
 
 ## Build and test
 
-Run build.cmd on Windows with .NET Framework 4.8. Use Python 3.12 x64 to run package.py and verify.py after building. Run dotnet run --project portable/checks with .NET 8. Set FLICK_BENCH=1 and run bin/Smoke.exe for a 30-second idle sample in the test process.
+Run `build.cmd` on Windows with .NET Framework 4.8. Build the installer with `dotnet build installer/Flick.wixproj -c Release`, then run `python verify.py` and `python installer/verify-ui.py`. Run `dotnet run --project portable/checks` with .NET 8. Set `FLICK_BENCH=1` and run `bin/Smoke.exe` for a 30-second idle sample in the test process.
 
 ## Other platforms
 

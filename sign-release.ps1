@@ -24,8 +24,8 @@ if ('1.3.6.1.5.5.7.3.3' -notin $usages) {
 
 $signToolPath = (Get-Command -Name $SignTool -CommandType Application -TotalCount 1).Source
 $pythonPath = (Get-Command -Name $Python -CommandType Application -TotalCount 1).Source
-& $pythonPath -I -c 'import sys, msilib; sys.exit(0 if sys.version_info[:2] == (3, 12) and msilib.AMD64 else 1)'
-if ($LASTEXITCODE -ne 0) { throw 'Use 64-bit Windows Python 3.12 (set -Python to its full path).' }
+& $pythonPath -I -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)'
+if ($LASTEXITCODE -ne 0) { throw 'Use Python 3.10+ on Windows (set -Python to its full path).' }
 
 function Set-FlickSignature([string]$File) {
     & $signToolPath sign /s My /sha1 $Thumbprint /fd SHA256 /tr $TimestampUrl.AbsoluteUri /td SHA256 $File
@@ -68,12 +68,19 @@ try {
     Set-FlickSignature $exe
 
     $cleanupMsi = $true
-    & $pythonPath -I package.py
-    if ($LASTEXITCODE -ne 0) { throw 'MSI packaging failed.' }
+    dotnet build installer\Flick.wixproj -c Release "-p:Version=$version"
+    if ($LASTEXITCODE -ne 0) { throw 'WiX MSI packaging failed.' }
+    if (-not (Test-Path -LiteralPath $msi)) {
+        $found = Get-ChildItem -Path $bin -Filter $msiName -Recurse | Select-Object -First 1
+        if (-not $found) { throw "Built MSI not found under bin/." }
+        Copy-Item -LiteralPath $found.FullName -Destination $msi -Force
+    }
     Set-FlickSignature $msi
 
     & $pythonPath -I verify.py
     if ($LASTEXITCODE -ne 0) { throw 'MSI payload verification failed.' }
+    & $pythonPath -I installer\verify-ui.py
+    if ($LASTEXITCODE -ne 0) { throw 'MSI UI verification failed.' }
 
     $staging = Join-Path $bin ('.sign-release-' + [guid]::NewGuid().ToString('N'))
     [void][System.IO.Directory]::CreateDirectory($staging)

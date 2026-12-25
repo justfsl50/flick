@@ -1,4 +1,4 @@
-# Flick. Your mouse can do more.
+# Flick Gesture Control
 
 Flick turns right-button mouse gestures into shortcuts for the app in focus. Use the same upward drag to open a browser tab, create a file in an editor, or start a chat in a supported desktop app. Flick needs no account.
 
@@ -10,9 +10,9 @@ Flick turns right-button mouse gestures into shortcuts for the app in focus. Use
 | macOS | [Swift source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.2-macOS.zip) | Experimental command-line helper. [Build and run](ports/mac/README.md) |
 | Linux X11 | [Python source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.2-Linux-X11.zip) | Experimental wheel and side-button helper. [Setup](ports/linux/README.md) |
 
-The Windows preview is unsigned. Keep Defender enabled. If Windows blocks the download, wait for a signed version. The Mac and Linux downloads require local setup and native testing. Wayland requires desktop bindings for individual actions.
+The Windows preview is unsigned. Keep Defender enabled. Standalone `.exe`/`.msi` builds are scanned by Microsoft Defender in CI; Microsoft Store builds are automatically signed by Microsoft upon certification. The Mac and Linux downloads require local setup and native testing.
 
-[What's new](CHANGELOG.md) / [User guide](docs/guide.md) / [Verify downloads](dist/SHA256SUMS.txt)
+[What's new](CHANGELOG.md) · [User guide](docs/guide.md) · [Microsoft Store](docs/microsoft-store.md) · [Privacy policy](docs/privacy.md) · [Verify downloads](dist/SHA256SUMS.txt)
 
 ![Flick compass at rest, opening a tab and closing a tab](docs/compass.png)
 

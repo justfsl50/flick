@@ -1,6 +1,6 @@
 # Signing a Windows release
 
-Use a clean checkout on a Windows signing machine with the .NET Framework 4.8 build prerequisites, 64-bit Python 3.12, and SignTool from the Windows SDK. Update `VERSION`, the assembly file version, and the display version before building. Use a new version when replacing a published preview so Windows Installer can upgrade existing installations.
+Use a clean checkout on a Windows signing machine with the .NET Framework 4.8 build prerequisites, .NET 8 SDK (for WiX v5), Python 3.10+, and SignTool from the Windows SDK. Update `VERSION`, the assembly file version, `app.manifest`, `store/AppxManifest.xml`, and `installer/Flick.wixproj` before building. Use a new version when replacing a published preview so Windows Installer and the Microsoft Store can upgrade existing installations.
 
 Obtain a code-signing certificate from a publicly trusted certificate authority. Make the certificate available under `Cert:\CurrentUser\My` on the signing machine using the certificate provider’s supported hardware token or key provider. Keep private keys, PINs, and provider credentials out of the repository and release artifacts.
 
