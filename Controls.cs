@@ -368,21 +368,21 @@ sealed class Chip : Button
             border = !Enabled ? Style.Gray : fill;
             textColor = !Enabled ? Style.Subtle : Color.White;
         } else if (Danger) {
-            fill = hovered ? Color.FromArgb(52, 22, 22) : Style.Surface;
-            border = hovered ? Style.Danger : Style.Gray;
-            textColor = hovered ? Style.Danger : Style.Muted;
+            fill = pressed ? Color.FromArgb(68, 24, 24) : hovered ? Color.FromArgb(52, 22, 22) : Style.Surface;
+            border = hovered || pressed ? Style.Danger : Style.Gray;
+            textColor = hovered || pressed ? Style.Danger : Style.Muted;
         } else if (Segment) {
-            fill = Chosen ? Style.Elevated : hovered ? Color.FromArgb(34, 34, 38) : Color.Transparent;
+            fill = Chosen ? (pressed ? Color.FromArgb(38, 38, 48) : Style.Elevated) : pressed ? Color.FromArgb(30, 30, 36) : hovered ? Color.FromArgb(34, 34, 38) : Color.Transparent;
             border = Chosen ? Style.Edge : Color.Transparent;
-            textColor = Chosen ? Style.Ink : hovered ? Style.Ink : Style.Muted;
+            textColor = Chosen ? Style.Ink : hovered || pressed ? Style.Ink : Style.Muted;
         } else if (Chosen) {
-            fill = hovered ? Color.FromArgb(34, 66, 104) : Style.AccentTint;
-            border = hovered ? Style.AccentHover : Style.AccentBorder;
+            fill = pressed ? Color.FromArgb(20, 42, 68) : hovered ? Color.FromArgb(34, 66, 104) : Style.AccentTint;
+            border = hovered || pressed ? Style.AccentHover : Style.AccentBorder;
             textColor = Color.White;
         } else {
-            fill = hovered ? Style.Surface : Color.Transparent;
-            border = hovered ? Style.Edge : Style.Gray;
-            textColor = hovered ? Style.Ink : Style.Muted;
+            fill = pressed ? Color.FromArgb(26, 26, 32) : hovered ? Style.Surface : Color.Transparent;
+            border = pressed ? Style.AccentBorder : hovered ? Style.Edge : Style.Gray;
+            textColor = hovered || pressed ? Style.Ink : Style.Muted;
         }
 
         int radius = Segment ? 6 : 7;
@@ -396,7 +396,8 @@ sealed class Chip : Button
         float ui = Math.Max(1f, Height / 36f);
         if (Compact) ui = Math.Max(1f, Height / 30f);
         float fontSize = (Compact ? 12.5f : Segment ? 13f : 13.5f) * Math.Min(1.35f, ui);
-        Style.Label(g, Text, rect, fontSize, textColor, Primary || Chosen || Segment, true);
+        var textRect = pressed && Enabled ? new Rectangle(rect.X, rect.Y + 1, rect.Width, rect.Height) : rect;
+        Style.Label(g, Text, textRect, fontSize, textColor, Primary || Chosen || Segment, true);
         if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, new Rectangle(4, 4, Width - 8, Height - 8));
     }
 }
@@ -404,10 +405,59 @@ sealed class Chip : Button
 sealed class Switch : CheckBox
 {
     public float UiScale = 1f;
+    float pos, fromPos, targetPos;
+    int animStart;
+    readonly Timer anim = new Timer { Interval = 15 };
+    const int DurationMs = 140;
+
+    static Color Lerp(Color a, Color b, float t)
+    {
+        return Color.FromArgb(
+            (int)(a.A + (b.A - a.A) * t),
+            (int)(a.R + (b.R - a.R) * t),
+            (int)(a.G + (b.G - a.G) * t),
+            (int)(a.B + (b.B - a.B) * t));
+    }
+
     public Switch()
     {
         Cursor = Cursors.Hand;
         DoubleBuffered = true;
+        pos = targetPos = 0f;
+        anim.Tick += delegate {
+            float raw = unchecked((uint)(Environment.TickCount - animStart)) / (float)DurationMs;
+            if (raw >= 1f) {
+                pos = targetPos;
+                anim.Stop();
+            } else {
+                float ease = 1f - (1f - raw) * (1f - raw) * (1f - raw);
+                pos = fromPos + (targetPos - fromPos) * ease;
+            }
+            Invalidate();
+        };
+    }
+
+    protected override void OnCheckedChanged(EventArgs e)
+    {
+        base.OnCheckedChanged(e);
+        float next = Checked ? 1f : 0f;
+        targetPos = next;
+        if (!Visible || !IsHandleCreated || !Radar.WindowsAnimationsEnabled()) {
+            anim.Stop();
+            pos = next;
+            Invalidate();
+            return;
+        }
+        // Interruptible: animate smoothly from the live presentation position.
+        fromPos = pos;
+        animStart = Environment.TickCount;
+        anim.Start();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { anim.Stop(); anim.Dispose(); }
+        base.Dispose(disposing);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -423,11 +473,13 @@ sealed class Switch : CheckBox
         int ty = (Height - trackH) / 2;
         Style.Label(g, Checked ? "Active" : "Paused", new Rectangle(0, 0, tx - (int)(10 * s), Height), 13.5f * s, Checked ? Style.Success : Style.Subtle, true);
         var track = new Rectangle(tx, ty, trackW, trackH);
-        Style.FillAndStroke(g, track, trackH, Checked ? Style.Accent : Style.Surface, Checked ? Style.Accent : Style.Edge, 1f);
+        Color trackFill = Lerp(Style.Surface, Style.Accent, pos);
+        Color trackBorder = Lerp(Style.Edge, Style.Accent, pos);
+        Style.FillAndStroke(g, track, trackH, trackFill, trackBorder, 1f);
         int knobSize = trackH - (int)(6 * s);
         int pad = (trackH - knobSize) / 2;
-        int kx = Checked ? tx + trackW - knobSize - pad : tx + pad;
-        using (var knob = new SolidBrush(Checked ? Color.White : Style.Muted))
+        float kx = tx + pad + (trackW - knobSize - pad * 2) * pos;
+        using (var knob = new SolidBrush(Lerp(Style.Muted, Color.White, pos)))
             g.FillEllipse(knob, kx, ty + pad, knobSize, knobSize);
         if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, ClientRectangle);
     }
@@ -503,6 +555,7 @@ sealed class Row : Panel
         Action = (Command)id;
         Caption = caption;
         DoubleBuffered = true;
+        Cursor = Cursors.Hand;
         Input.BorderStyle = BorderStyle.None;
         Input.Font = Style.Mono(13f, true);
         Input.TextAlign = HorizontalAlignment.Center;

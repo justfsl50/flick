@@ -214,6 +214,7 @@ sealed partial class Flick
             int bottomPad=sizeH>=r*2+extraH?extraH:0;
             radar.Center=new Point(Math.Max(r,Math.Min(sizeW-r,origin.X-radar.Left)),Math.Max(r,Math.Min(sizeH-r-bottomPad,origin.Y-radar.Top)));
             radar.StartTrail(new Point(origin.X-radar.Left,origin.Y-radar.Top),options.Trails && Radar.WindowsAnimationsEnabled());
+            radar.BeginReveal(Environment.TickCount,Radar.WindowsAnimationsEnabled());
         }
         int dx=p.X-origin.X,dy=p.Y-origin.Y;
         int threshold=(int)(options.DragThreshold*scale);
@@ -222,8 +223,9 @@ sealed partial class Flick
         radar.Selection=Gestures.Direction(dx,dy,threshold);
         radar.CancelOnRelease=chord.ReturnedToOrigin(dx,dy,threshold);
         bool moved=Math.Abs(dx)+Math.Abs(dy)>6 && radar.Track(new Point(p.X-radar.Left,p.Y-radar.Top));
+        bool animating=radar.UpdateReveal(Environment.TickCount);
         if(!radar.Visible){radar.Show();SetCompassEditKey(true);radar.Present();}
-        else if(moved || wasCancelling!=radar.CancelOnRelease || oldAction!=radar.Selection)radar.Present();
+        else if(moved || animating || wasCancelling!=radar.CancelOnRelease || oldAction!=radar.Selection)radar.Present();
     }
     Rectangle Docked()
     {

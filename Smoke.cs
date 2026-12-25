@@ -379,8 +379,13 @@ class Smoke {
  if(!radar.Track(end) || radar.Track(end))throw new Exception("Trail failed to track pointer changes");
  radar.Selection=Command.None;radar.CancelOnRelease=true;radar.Present();
  if(!radar.Painted)throw new Exception("Cancellation cue failed to render");
+ radar.BeginReveal(1000,true);
+ if(radar.Reveal>=0.5f || !radar.UpdateReveal(1060) || radar.Reveal<=0.5f || radar.Reveal>=1f)
+     throw new Exception("Compass ease-out reveal curve regression");
+ if(!radar.UpdateReveal(1120) || radar.Reveal!=1f || radar.UpdateReveal(1150))
+     throw new Exception("Compass reveal did not settle cleanly");
  radar.Clear();
- if(radar.Visible || radar.Track(start))throw new Exception("Trail remained after compass dismissal");
+ if(radar.Visible || radar.Track(start) || radar.Reveal!=1f)throw new Exception("Trail remained after compass dismissal");
  }
  using(var sheet=new System.Drawing.Bitmap(900,310)){
  using(var g=System.Drawing.Graphics.FromImage(sheet)){
@@ -395,10 +400,22 @@ class Smoke {
      g.FillRectangle(grad,600,0,300,310);
  using(var gInk=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(65,255,255,255)))
      for(int y=24;y<300;y+=22)g.FillRectangle(gInk,620,y,240,7);
+ g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+ // Panel 1: Dark IDE + live upward tether pulling into "New file"
  Glass.Draw(g,new System.Drawing.Point(150,140),1,Profile.Defaults("Code"),Command.Open,false);
+ using(var t1=new System.Drawing.Pen(System.Drawing.Color.FromArgb(170,64,156,255),2.4f){StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round})
+     g.DrawLine(t1,150,140,150,86);
+ using(var h1=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(95,64,156,255)))g.FillEllipse(h1,142,78,16,16);
+ g.FillEllipse(System.Drawing.Brushes.White,146,82,8,8);
  Glass.DrawHintPill(g,150,228,1,"VS Code  \u00B7  E assign");
+ // Panel 2: Light page + live downward tether pulling into "Close"
  Glass.Draw(g,new System.Drawing.Point(450,140),1,Profile.Defaults("brave"),Command.Close,false);
+ using(var t2=new System.Drawing.Pen(System.Drawing.Color.FromArgb(175,64,156,255),2.4f){StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round})
+     g.DrawLine(t2,450,140,450,196);
+ using(var h2=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(95,64,156,255)))g.FillEllipse(h2,442,188,16,16);
+ g.FillEllipse(System.Drawing.Brushes.White,446,192,8,8);
  Glass.DrawHintPill(g,450,228,1,"Brave  \u00B7  E assign");
+ // Panel 3: Sparse app + unassigned Left slot showing "+ Assign / press E"
  var sparse=new Profile("MyApp",true,"|Ctrl+T||Ctrl+W|||||||");
  Glass.Draw(g,new System.Drawing.Point(750,140),1,sparse,Command.Back,false);
  Glass.DrawHintPill(g,750,228,1,"MyApp  \u00B7  E assign");

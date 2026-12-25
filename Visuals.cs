@@ -76,7 +76,37 @@ sealed class Radar : Layer
     public bool CancelOnRelease;
     public string HintText;
     public Point Center;
+    public Point Pointer;
+    public bool ShowPointer;
     public float Zoom;
+    public float Reveal = 1f;
+    int revealStart;
+    bool revealing;
+
+    public bool UpdateReveal(int nowMs)
+    {
+        if (!revealing) return false;
+        float t = unchecked((uint)(nowMs - revealStart)) / 120f;
+        if (t >= 1f) {
+            Reveal = 1f;
+            revealing = false;
+            return true;
+        }
+        Reveal = 1f - (1f - t) * (1f - t) * (1f - t);
+        return true;
+    }
+
+    public void BeginReveal(int nowMs, bool animate)
+    {
+        if (animate) {
+            revealStart = nowMs;
+            Reveal = 0.08f;
+            revealing = true;
+        } else {
+            Reveal = 1f;
+            revealing = false;
+        }
+    }
 
     public static bool WindowsAnimationsEnabled()
     {
@@ -87,11 +117,15 @@ sealed class Radar : Layer
     public void StartTrail(Point start, bool enabled)
     {
         points.Clear();
+        Pointer = start;
+        ShowPointer = false;
         if (enabled) points.Add(start);
     }
 
     public bool Track(Point pointer)
     {
+        Pointer = pointer;
+        ShowPointer = true;
         if (points.Count == 0 || points[points.Count - 1] == pointer) return false;
         points.Add(pointer);
         if (points.Count > 14) points.RemoveAt(0);
@@ -102,21 +136,42 @@ sealed class Radar : Layer
     {
         Hide();
         points.Clear();
+        revealing = false;
+        ShowPointer = false;
+        Reveal = 1f;
     }
 
     protected override void PaintLayer(Graphics g)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        for (int i = 1; i < points.Count; i++) {
-            int alpha = 28 + 185 * i / points.Count;
-            Color c = CancelOnRelease ? Color.FromArgb(alpha, 255, 69, 58) : Color.FromArgb(alpha, 64, 156, 255);
-            using (var p = new Pen(c, Zoom * (1.2f + 2.0f * i / points.Count))) {
-                p.StartCap = p.EndCap = LineCap.Round;
-                g.DrawLine(p, points[i - 1], points[i]);
+        float r = Math.Max(0f, Math.Min(1f, Reveal));
+        float animZoom = Zoom * (0.90f + 0.10f * r);
+        Color accent = CancelOnRelease ? Color.FromArgb(255, 69, 58) : Color.FromArgb(64, 156, 255);
+
+        // Live 1:1 elastic magnetic tether from dial pivot toward pointer.
+        if (ShowPointer && points.Count > 1) {
+            for (int i = 1; i < points.Count; i++) {
+                int alpha = (int)((28 + 190 * i / points.Count) * r);
+                Color c = Color.FromArgb(alpha, accent.R, accent.G, accent.B);
+                using (var p = new Pen(c, Zoom * (1.2f + 2.2f * i / points.Count))) {
+                    p.StartCap = p.EndCap = LineCap.Round;
+                    g.DrawLine(p, points[i - 1], points[i]);
+                }
             }
         }
-        Glass.Draw(g, Center, Zoom, Profile, Selection, CancelOnRelease);
-        if (!String.IsNullOrEmpty(HintText) && !CancelOnRelease) {
+
+        Glass.Draw(g, Center, animZoom, Profile, Selection, CancelOnRelease);
+
+        // Crisp 1:1 pointer anchor bead tracking exact finger/mouse position.
+        if (ShowPointer) {
+            float br = 3.8f * Zoom;
+            using (var halo = new SolidBrush(Color.FromArgb((int)(96 * r), accent.R, accent.G, accent.B)))
+                g.FillEllipse(halo, Pointer.X - br * 1.9f, Pointer.Y - br * 1.9f, br * 3.8f, br * 3.8f);
+            using (var bead = new SolidBrush(Color.FromArgb((int)(242 * r), 255, 255, 255)))
+                g.FillEllipse(bead, Pointer.X - br, Pointer.Y - br, br * 2f, br * 2f);
+        }
+
+        if (!String.IsNullOrEmpty(HintText) && !CancelOnRelease && r > 0.35f) {
             float pillTop = Center.Y + 86f * Zoom;
             if (pillTop + 23f * Zoom <= Height)
                 Glass.DrawHintPill(g, Center.X, pillTop, Zoom, HintText);
