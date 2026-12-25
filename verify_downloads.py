@@ -15,6 +15,7 @@ expected = {
     "Linux-X11.zip": {"ports/linux/flick.py", "ports/linux/app_commands.py", "ports/linux/test_routing.py",
                       "ports/linux/README.md", "LICENSE", "START-HERE.txt"},
     "x64.msi": None,
+    "x64.msix": None,
 }
 
 def require(ok, message):

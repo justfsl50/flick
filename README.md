@@ -6,7 +6,7 @@ Flick turns right-button mouse gestures into shortcuts for the app in focus. Use
 
 | Platform | Download | What you get |
 | --- | --- | --- |
-| Windows 10 and 11 x64 | **[Installer](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.1-x64.msi)** or [portable ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.1-Windows.zip) | Windows 1.9.1 preview, unsigned |
+| Windows 10 and 11 x64 | **[Installer](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.1-x64.msi)** or [portable ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.1-Windows.zip) · [Store MSIX](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.1-x64.msix) | Windows 1.9.1 preview, unsigned (MSIX is for Partner Center upload) |
 | macOS | [Swift source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.1-macOS.zip) | Experimental command-line helper. [Build and run](ports/mac/README.md) |
 | Linux X11 | [Python source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.1-Linux-X11.zip) | Experimental wheel and side-button helper. [Setup](ports/linux/README.md) |
 
