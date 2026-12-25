@@ -58,7 +58,7 @@ try {
 
     $ManifestPath = Join-Path $Stage "AppxManifest.xml"
     $Manifest = Get-Content -Raw "store\AppxManifest.xml"
-    $Manifest = $Manifest -creplace 'Version="\d+\.\d+\.\d+\.\d+"', "Version=`"$MsixVersion`""
+    $Manifest = [regex]::Replace($Manifest, '(<Identity\b[^>]*\bVersion=")[^"]+"', "`${1}$MsixVersion`"")
     if ($IdentityName) {
         $Esc = [System.Security.SecurityElement]::Escape($IdentityName)
         $Manifest = [regex]::Replace($Manifest, '(<Identity\b[^>]*\bName=")[^"]+"', "`${1}$Esc`"")
