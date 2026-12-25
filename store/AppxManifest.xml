@@ -6,18 +6,17 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap5 rescap">
 
-  <!-- Replace Identity Name, Publisher, and PublisherDisplayName with the exact values
-       shown in Microsoft Partner Center -> Product management -> Product identity.
+  <!-- Microsoft Partner Center identity for reserved app name: Flick Gesture Control.
        Version must always be 4-part (Major.Minor.Build.Revision) and incremented per upload. -->
   <Identity
-    Name="REPLACE-WITH-PARTNER-CENTER-PACKAGE-IDENTITY-NAME"
-    Publisher="CN=REPLACE-WITH-PARTNER-CENTER-PUBLISHER-GUID"
+    Name="FaisalAnsari.FlickGestureControl"
+    Publisher="CN=000657AC-E11D-41EC-88D2-DF61BA551E07"
     Version="1.9.1.0"
     ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>Flick</DisplayName>
-    <PublisherDisplayName>REPLACE-WITH-PUBLISHER-DISPLAY-NAME</PublisherDisplayName>
+    <DisplayName>Flick Gesture Control</DisplayName>
+    <PublisherDisplayName>Faisal Ansari</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <Description>Lightweight mouse gesture utility for Windows browsers, IDEs, AI apps, and desktop workflows.</Description>
   </Properties>
@@ -33,7 +32,7 @@
   <Applications>
     <Application Id="Flick" Executable="Flick.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="Flick"
+        DisplayName="Flick Gesture Control"
         Description="Right-click mouse gestures and radial compass for Windows apps."
         BackgroundColor="#101012"
         Square150x150Logo="Assets\Square150x150Logo.png"
@@ -51,7 +50,7 @@
           <uap5:StartupTask
             TaskId="FlickStartup"
             Enabled="false"
-            DisplayName="Flick" />
+            DisplayName="Flick Gesture Control" />
         </uap5:Extension>
       </Extensions>
     </Application>

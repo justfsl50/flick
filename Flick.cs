@@ -4,8 +4,15 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
+[assembly: System.Reflection.AssemblyTitle("Flick Gesture Control")]
+[assembly: System.Reflection.AssemblyProduct("Flick Gesture Control")]
+[assembly: System.Reflection.AssemblyDescription("Right-click mouse gestures and radial compass for Windows apps.")]
+[assembly: System.Reflection.AssemblyCompany("Faisal Ansari")]
+[assembly: System.Reflection.AssemblyCopyright("Copyright \u00A9 2026 Faisal Ansari")]
 [assembly: System.Reflection.AssemblyVersion("1.9.1.0")]
-[assembly: System.Reflection.AssemblyProduct("Flick")]
+[assembly: System.Reflection.AssemblyFileVersion("1.9.1.0")]
+[assembly: System.Resources.NeutralResourcesLanguage("en-US")]
+[assembly: ComVisible(false)]
 
 sealed partial class Flick : Form
 {
@@ -127,11 +134,15 @@ sealed partial class Flick : Form
         clock.Start();
     }
 
+#if !FLICK_STORE
     bool checking;
+#endif
     void CheckUpdates(bool manual)
     {
+#if !FLICK_STORE
         if(Settings.IsStoreBuild || checking)return;
         checking=true;
+        try { System.Net.ServicePointManager.SecurityProtocol |= (System.Net.SecurityProtocolType)3072; } catch(Exception) {}
         var client=new System.Net.WebClient();
         client.Headers["User-Agent"]="Flick-Windows/"+Settings.AppVersion;
         client.DownloadStringCompleted+=delegate(object sender,System.Net.DownloadStringCompletedEventArgs args){
@@ -152,6 +163,7 @@ sealed partial class Flick : Form
             checking=false;client.Dispose();
             if(manual)MessageBox.Show("GitHub is unavailable. Try again later.","Flick");
         }
+#endif
     }
 
     string lastApp="@shell";

@@ -181,9 +181,10 @@ public sealed class Settings
     public bool WindowsFirst=true;
     public bool CheckUpdates=false, Welcomed=false, GuideSeen=false, ShowSetupAtLaunch=false;
     public static bool ConsumeInstallerSetupFlag(){
-#if FLICK_SMOKE
+#if FLICK_SMOKE || FLICK_STORE
         return false;
 #else
+        if(IsStoreBuild)return false;
         try {
             using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Flick",true)){
                 if(key==null)return false;

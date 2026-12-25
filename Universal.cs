@@ -5,7 +5,6 @@ using System.Windows.Forms;
 
 sealed partial class Flick
 {
-    [DllImport("user32.dll")]static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
     // Native INPUT is a DWORD plus a pointer-aligned union sized for MOUSEINPUT.
     [StructLayout(LayoutKind.Sequential)]
     internal struct TabInput {
@@ -20,9 +19,20 @@ sealed partial class Flick
         [StructLayout(LayoutKind.Sequential)]
         public struct MouseSize { public int x,y; public uint data,flags,time; public UIntPtr extra; }
         public TabInput(ushort vk,uint flags){type=1;data=new KeyUnion{vk=vk,flags=flags};}
+        public static TabInput MouseButton(uint flags){
+            return new TabInput{type=0,data=new KeyUnion{padding=new MouseSize{flags=flags}}};
+        }
     }
     [DllImport("user32.dll",SetLastError=true)]
     static extern uint SendInput(uint count,TabInput[] inputs,int size);
+    static void SendKeyInput(ushort vk,uint flags){
+        var input=new[]{new TabInput(vk,flags)};
+        SendInput(1,input,Marshal.SizeOf(typeof(TabInput)));
+    }
+    static void SendMouseButton(uint flags){
+        var input=new[]{TabInput.MouseButton(flags)};
+        SendInput(1,input,Marshal.SizeOf(typeof(TabInput)));
+    }
     internal static TabInput[] TabStep(bool next){
         ushort key=(ushort)(next?34:33);
         return new[]{new TabInput(17,0),new TabInput(key,1),new TabInput(key,3),new TabInput(17,2)};
@@ -57,7 +67,7 @@ sealed partial class Flick
         uint sent = SendInput((uint)total, inputs, Marshal.SizeOf(typeof(TabInput)));
         if (sent == (uint)total) return true;
         // Release any key that was pressed if Windows rejected part of the batch.
-        if (sent > (uint)mods.Count && sent <= (uint)(mods.Count + 1)) keybd_event((byte)vk, 0, upFlag, UIntPtr.Zero);
+        if (sent > (uint)mods.Count && sent <= (uint)(mods.Count + 1)) SendKeyInput(vk, upFlag);
         for (int i = Math.Min(mods.Count, (int)sent) - 1; i >= 0; i--) Key((byte)mods[i], true);
         return false;
 #endif
@@ -126,7 +136,7 @@ sealed partial class Flick
     internal static bool SwitchExpired(bool rightHold,int now,int previous){
         return !rightHold && unchecked((uint)(now-previous))>6000;
     }
-    static void Key(byte code,bool up){keybd_event(code,0,up?2u:0u,UIntPtr.Zero);}
+    static void Key(byte code,bool up){SendKeyInput(code,up?2u:0u);}
     // Let Windows choose the MRU order and own the preview, including shell apps.
     void Cycle(int direction){
         if(!switching){
@@ -175,7 +185,10 @@ sealed partial class Flick
             case "Play/pause":keys=new byte[]{179};break;
             default:return;
         }
-        foreach(byte k in keys)keybd_event(k,0,(uint)(k==91||k==37||k==39||k>=173?1:0),UIntPtr.Zero);
-        for(int i=keys.Length-1;i>=0;i--){byte k=keys[i];keybd_event(k,0,(uint)(k==91||k==37||k==39||k>=173?3:2),UIntPtr.Zero);}
+        var inputs=new TabInput[keys.Length*2];
+        int idx=0;
+        foreach(byte k in keys)inputs[idx++]=new TabInput(k,(uint)(k==91||k==37||k==39||k>=173?1:0));
+        for(int i=keys.Length-1;i>=0;i--){byte k=keys[i];inputs[idx++]=new TabInput(k,(uint)(k==91||k==37||k==39||k>=173?3:2));}
+        SendInput((uint)inputs.Length,inputs,Marshal.SizeOf(typeof(TabInput)));
     }
 }

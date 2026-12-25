@@ -15,7 +15,6 @@ sealed partial class Flick
     [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string name);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
-    [DllImport("user32.dll")] static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
 
     ToolStripMenuItem anywhere;
@@ -100,9 +99,9 @@ sealed partial class Flick
             {
                 Point here=Cursor.Position;
                 if(!Inside(here) || Math.Max(Math.Abs(here.X-down.X),Math.Abs(here.Y-down.Y))>=12*scale)return;
-                // Replay an ordinary right click. Ignore generated events in Filter.
-                mouse_event(8,0,0,0,UIntPtr.Zero);
-                mouse_event(16,0,0,0,UIntPtr.Zero);
+                // Replay an ordinary right click via SendInput. Ignore generated events in Filter.
+                SendMouseButton(8);
+                SendMouseButton(16);
             }
         });
     }

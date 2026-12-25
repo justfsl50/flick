@@ -32,9 +32,9 @@ jobs:
         run: |
           $csc = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           $wpf = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\WPF"
-          & $csc /nologo /warnaserror /optimize+ /define:FLICK_STORE /target:winexe /win32icon:flick.ico /out:bin\Flick-Store.exe Flick.cs Anywhere.cs Gestures.cs WindowsKeys.cs Desktop.cs Pocket.cs Universal.cs Visuals.cs Glass.cs Controls.cs Profiles.cs Shortcuts.cs DevApps.cs WorkApps.cs SocialApps.cs "/lib:$wpf" /r:UIAutomationClient.dll,UIAutomationTypes.dll,WindowsBase.dll Discovery.cs InstalledApps.cs KeymapSync.cs Studio.cs QuickAssign.cs Guide.cs
+          & $csc /nologo /warnaserror /optimize+ /define:FLICK_STORE /target:winexe /win32icon:flick.ico /win32manifest:app.manifest /out:bin\Flick-Store.exe Flick.cs Anywhere.cs Gestures.cs WindowsKeys.cs Desktop.cs Pocket.cs Universal.cs Visuals.cs Glass.cs Controls.cs Profiles.cs Shortcuts.cs DevApps.cs WorkApps.cs SocialApps.cs "/lib:$wpf" /r:UIAutomationClient.dll,UIAutomationTypes.dll,WindowsBase.dll Discovery.cs InstalledApps.cs KeymapSync.cs Studio.cs QuickAssign.cs Guide.cs
           if ($LASTEXITCODE) {exit 1}
-          & $csc /nologo /warnaserror /define:FLICK_SMOKE /define:FLICK_STORE /main:Smoke /win32icon:flick.ico /out:bin\Smoke-Store.exe Flick.cs Anywhere.cs Gestures.cs WindowsKeys.cs Desktop.cs Pocket.cs Universal.cs Visuals.cs Glass.cs Controls.cs Profiles.cs Shortcuts.cs DevApps.cs WorkApps.cs SocialApps.cs "/lib:$wpf" /r:UIAutomationClient.dll,UIAutomationTypes.dll,WindowsBase.dll Discovery.cs InstalledApps.cs KeymapSync.cs Studio.cs QuickAssign.cs Guide.cs AppChecks.cs SafetyChecks.cs Smoke.cs
+          & $csc /nologo /warnaserror /define:FLICK_SMOKE /define:FLICK_STORE /main:Smoke /win32icon:flick.ico /win32manifest:app.manifest /out:bin\Smoke-Store.exe Flick.cs Anywhere.cs Gestures.cs WindowsKeys.cs Desktop.cs Pocket.cs Universal.cs Visuals.cs Glass.cs Controls.cs Profiles.cs Shortcuts.cs DevApps.cs WorkApps.cs SocialApps.cs "/lib:$wpf" /r:UIAutomationClient.dll,UIAutomationTypes.dll,WindowsBase.dll Discovery.cs InstalledApps.cs KeymapSync.cs Studio.cs QuickAssign.cs Guide.cs AppChecks.cs SafetyChecks.cs Smoke.cs
           if ($LASTEXITCODE) {exit 1}
           bin\Smoke-Store.exe
           if ($LASTEXITCODE) {exit 1}
@@ -45,12 +45,9 @@ jobs:
             [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $ps), [ref]$null, [ref]$errors)
             if ($errors.Count -gt 0) { throw "PowerShell syntax error in $ps : $errors" }
           }
-          powershell -ExecutionPolicy Bypass -File .\store\build-msix.ps1 `
-            -IdentityName "FlickTest.FlickPreview" `
-            -Publisher "CN=00000000-0000-0000-0000-000000000000" `
-            -PublisherDisplayName "Flick Test"
+          powershell -ExecutionPolicy Bypass -File .\store\build-msix.ps1
           if ($LASTEXITCODE) {exit 1}
-          python -c "import glob, zipfile, xml.etree.ElementTree as ET; p=glob.glob('bin/store/*.msix')[0]; z=zipfile.ZipFile(p); names=z.namelist(); assert 'Flick.exe' in names and 'AppxManifest.xml' in names and 'Assets/StoreLogo.png' in names, names; ET.fromstring(z.read('AppxManifest.xml')); print('MSIX verified:', p, len(names), 'entries')"
+          python -c "import glob, zipfile, xml.etree.ElementTree as ET; p=glob.glob('bin/store/*.msix')[0]; z=zipfile.ZipFile(p); names=z.namelist(); required={'Flick.exe','AppxManifest.xml','LICENSE.txt','Assets/StoreLogo.png','Assets/Square44x44Logo.png','Assets/Square150x150Logo.png','Assets/Square310x310Logo.png','Assets/Wide310x150Logo.png','Assets/SplashScreen.png'}; assert required.issubset(set(names)), (required-set(names), names); assert not any('StoreListing-' in n for n in names), names; root=ET.fromstring(z.read('AppxManifest.xml')); ns={'m':'http://schemas.microsoft.com/appx/manifest/foundation/windows10','u':'http://schemas.microsoft.com/appx/manifest/uap/windows10','u5':'http://schemas.microsoft.com/appx/manifest/uap/windows10/5'}; ident=root.find('m:Identity',ns); props=root.find('m:Properties',ns); assert ident.attrib['Name']=='FaisalAnsari.FlickGestureControl', ident.attrib; assert ident.attrib['Publisher']=='CN=000657AC-E11D-41EC-88D2-DF61BA551E07', ident.attrib; assert props.find('m:DisplayName',ns).text=='Flick Gesture Control'; assert props.find('m:PublisherDisplayName',ns).text=='Faisal Ansari'; ve=root.find('.//u:VisualElements',ns); assert ve.attrib['DisplayName']=='Flick Gesture Control'; st=root.find('.//u5:StartupTask',ns); assert st.attrib['DisplayName']=='Flick Gesture Control'; exe=z.read('Flick.exe'); assert b'WebClient' not in exe and b'keybd_event' not in exe and b'mouse_event' not in exe, 'Unexpected API symbol in Store EXE'; print('MSIX verified:', p, len(names), 'entries')"
           if ($LASTEXITCODE) {exit 1}
       - if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
@@ -85,12 +82,53 @@ jobs:
           if (Test-Path (Join-Path $installDir "Flick.exe")) { throw "Flick.exe remained after uninstall" }
           Write-Host "Silent install and uninstall verified cleanly."
       - if: runner.os == 'Windows'
+        run: |
+          $ver = (Get-Content -Raw VERSION).Trim()
+          $targets = @(
+            (Resolve-Path "bin\Flick.exe").Path,
+            (Resolve-Path "bin\Flick-Store.exe").Path,
+            (Resolve-Path "bin\Flick-$ver-x64.msi").Path,
+            (Resolve-Path "bin\store\Flick-$ver-x64.msix").Path
+          )
+          Write-Host "=== PE VersionInfo ==="
+          foreach ($exe in @($targets[0], $targets[1])) {
+            $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+            Write-Host ("{0}: Product='{1}' Company='{2}' FileVersion='{3}' Description='{4}'" -f (Split-Path $exe -Leaf), $vi.ProductName, $vi.CompanyName, $vi.FileVersion, $vi.FileDescription)
+          }
+          Write-Host "=== Authenticode Status ==="
+          foreach ($t in $targets) {
+            $sig = Get-AuthenticodeSignature $t
+            Write-Host ("{0}: {1}" -f (Split-Path $t -Leaf), $sig.Status)
+          }
+          Write-Host "=== Microsoft Defender On-Demand Scan ==="
+          $mp = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform" -Directory -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending | ForEach-Object { Join-Path $_.FullName "MpCmdRun.exe" } |
+            Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $mp -and (Test-Path "$env:ProgramFiles\Windows Defender\MpCmdRun.exe")) {
+            $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          }
+          if ($mp) {
+            foreach ($t in $targets) {
+              & $mp -Scan -ScanType 3 -File $t
+              if ($LASTEXITCODE -ne 0) { throw "Microsoft Defender flagged or failed to scan $t (exit $LASTEXITCODE)" }
+              Write-Host ("Defender clean: {0}" -f (Split-Path $t -Leaf))
+            }
+          } else {
+            Write-Warning "MpCmdRun.exe not found on runner."
+          }
+      - if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: windows-packages
           path: |
             bin/Flick.exe
             bin/Flick-*-x64.msi
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-store-msix
+          path: |
+            bin/store/Flick-*-x64.msix
       - if: runner.os == 'macOS'
         run: |
           swiftc ports/mac/Flick.swift -o FlickMac

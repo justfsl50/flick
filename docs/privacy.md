@@ -1,8 +1,8 @@
-# Flick Privacy Policy
+# Flick Gesture Control Privacy Policy
 
 **Effective date:** December 24, 2026
 
-Flick is a local desktop mouse-gesture utility for Windows. Flick is designed to work entirely on your device and does not collect, store, sell, or transmit personal data to the developer or any third party.
+Flick Gesture Control ("Flick") is a local desktop mouse-gesture utility for Windows published by Faisal Ansari. Flick is designed to work entirely on your device and does not collect, store, sell, or transmit personal data to the developer or any third party.
 
 ## Data Flick does not collect
 - No account, login, email address, or personal identifiers.

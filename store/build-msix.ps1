@@ -47,7 +47,7 @@ try {
     Write-Host "Compiling Flick.exe (FLICK_STORE build)..."
     $StageExe = Join-Path $Stage "Flick.exe"
     & $Csc /nologo /warnaserror /optimize+ /define:FLICK_STORE /target:winexe `
-        /win32icon:flick.ico "/out:$StageExe" `
+        /win32icon:flick.ico /win32manifest:app.manifest "/out:$StageExe" `
         Flick.cs Anywhere.cs Gestures.cs WindowsKeys.cs Desktop.cs Pocket.cs Universal.cs Visuals.cs Glass.cs Controls.cs Profiles.cs Shortcuts.cs DevApps.cs WorkApps.cs SocialApps.cs `
         "/lib:$Wpf" /r:UIAutomationClient.dll,UIAutomationTypes.dll,WindowsBase.dll `
         Discovery.cs InstalledApps.cs KeymapSync.cs Studio.cs QuickAssign.cs Guide.cs
@@ -56,18 +56,22 @@ try {
     Copy-Item "store\Assets\*.png" (Join-Path $Stage "Assets") -Exclude "StoreListing-*.png"
     Copy-Item "LICENSE" (Join-Path $Stage "LICENSE.txt")
 
+    $ManifestPath = Join-Path $Stage "AppxManifest.xml"
     $Manifest = Get-Content -Raw "store\AppxManifest.xml"
     $Manifest = $Manifest -creplace 'Version="\d+\.\d+\.\d+\.\d+"', "Version=`"$MsixVersion`""
     if ($IdentityName) {
-        $Manifest = $Manifest -creplace 'Name="REPLACE-WITH-PARTNER-CENTER-PACKAGE-IDENTITY-NAME"', "Name=`"$IdentityName`""
+        $Esc = [System.Security.SecurityElement]::Escape($IdentityName)
+        $Manifest = [regex]::Replace($Manifest, '(<Identity\b[^>]*\bName=")[^"]+"', "`${1}$Esc`"")
     }
     if ($Publisher) {
-        $Manifest = $Manifest -creplace 'Publisher="CN=REPLACE-WITH-PARTNER-CENTER-PUBLISHER-GUID"', "Publisher=`"$Publisher`""
+        $Esc = [System.Security.SecurityElement]::Escape($Publisher)
+        $Manifest = [regex]::Replace($Manifest, '(<Identity\b[^>]*\bPublisher=")[^"]+"', "`${1}$Esc`"")
     }
     if ($PublisherDisplayName) {
-        $Manifest = $Manifest -creplace '<PublisherDisplayName>[^<]+</PublisherDisplayName>', "<PublisherDisplayName>$PublisherDisplayName</PublisherDisplayName>"
+        $Esc = [System.Security.SecurityElement]::Escape($PublisherDisplayName)
+        $Manifest = $Manifest -creplace '<PublisherDisplayName>[^<]+</PublisherDisplayName>', "<PublisherDisplayName>$Esc</PublisherDisplayName>"
     }
-    [System.IO.File]::WriteAllText((Join-Path $Stage "AppxManifest.xml"), $Manifest, (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText($ManifestPath, $Manifest, (New-Object System.Text.UTF8Encoding($false)))
 
     $SdkBin = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Directory -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
@@ -89,8 +93,8 @@ try {
     }
 
     Write-Host "Created $MsixPath"
-    if (-not $IdentityName -or -not $Publisher) {
-        Write-Warning "Placeholder Partner Center Identity values remain in AppxManifest.xml. Pass -IdentityName, -Publisher, and -PublisherDisplayName before uploading to Partner Center."
+    if ($Manifest -match 'REPLACE-WITH-') {
+        throw "Placeholder Partner Center Identity values remain in AppxManifest.xml."
     }
 }
 finally {
