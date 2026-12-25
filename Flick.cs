@@ -204,11 +204,16 @@ sealed partial class Flick : Form
         excludeItem=new ToolStripMenuItem("Disable Flick in this app",null,delegate{
             string app=Settings.NormalizeAppName(lastApp);
             if(app.Length==0 || app.StartsWith("@") || Settings.Blocked(app))return;
-            if(options.IsUserExcluded(app))options.RemoveExcluded(app);
+            bool wasExcluded=options.IsUserExcluded(app);
+            if(wasExcluded)options.RemoveExcluded(app);
             else options.AddExcluded(app);
+            if(!Save()){
+                if(wasExcluded)options.AddExcluded(app);
+                else options.RemoveExcluded(app);
+                return;
+            }
             CancelGesture();
             checkedWindow=observed=IntPtr.Zero;focusEpoch++;
-            Save();
         });
         menu.Items.Add(excludeItem);
         menu.Items.Add("Gesture settings",null,delegate{BeginInvoke((Action)delegate{OpenStudio();});});

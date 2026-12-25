@@ -420,9 +420,18 @@ public sealed class Settings
         if(String.IsNullOrEmpty(path) || !File.Exists(path))return null;
         string dir=Path.GetDirectoryName(path);
         if(!String.IsNullOrEmpty(dir))Directory.CreateDirectory(dir);
+        long expectedLen=new FileInfo(path).Length;
         string stamp=DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
         string backup=Path.Combine(dir ?? "","settings.backup-"+stamp+".xml");
-        File.Copy(path,backup,true);
+        int seq=2;
+        while(File.Exists(backup)){
+            backup=Path.Combine(dir ?? "","settings.backup-"+stamp+"-"+seq+".xml");
+            seq++;
+        }
+        File.Copy(path,backup,false);
+        var info=new FileInfo(backup);
+        if(!info.Exists || info.Length!=expectedLen)
+            throw new IOException("Backup verification failed for "+backup);
         // Keep only the 5 most recent backups so disk usage stays bounded.
         try {
             var files=new List<FileInfo>(new DirectoryInfo(dir ?? ".").GetFiles("settings.backup-*.xml"));
@@ -432,6 +441,12 @@ public sealed class Settings
             }
         } catch(Exception){}
         return backup;
+    }
+    public static void CommitWithBackup(string path,Settings next,out string backupPath){
+        if(next==null)throw new ArgumentNullException("next");
+        // Back up first; any failure aborts before touching the target settings file.
+        backupPath=CreateBackup(path);
+        next.SaveTo(path);
     }
     public static Settings CreateDefaults(bool preserveGuideSeen){
         return new Settings{GuideSeen=preserveGuideSeen};

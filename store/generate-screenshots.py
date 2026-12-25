@@ -90,7 +90,7 @@ def main():
 
     # 2. Liquid Glass Compass
     c = backdrop()
-    add_header(c, "Apple-Inspired Liquid Glass", "A transparent compass right at your cursor.", "Readable over dark code editors and bright white pages — with zero visual clutter.")
+    add_header(c, "Liquid Glass Compass", "A transparent compass right at your cursor.", "Readable over dark editors and light pages, with clear directional labels.")
     place_framed(c, Image.open(renders / "Compass.png"), 1660, 620, W // 2, 610, radius=24)
     d = ImageDraw.Draw(c)
     f_cap = load_font(REG_CANDIDATES, 22)
@@ -101,18 +101,27 @@ def main():
 
     # 3. Quick Assign + Practice
     c = backdrop()
-    add_header(c, "Zero Friction Customization", "Rebind any key without leaving your app.", "Hold right-click and press E on the dial, or press Ctrl+Alt+F anywhere.")
+    add_header(c, "Quick Customization", "Rebind any key without leaving your app.", "Hold right-click and press E on the dial, or use the configurable shortcut.")
     place_framed(c, Image.open(renders / "Page1.png"), 920, 700, 660, 626, radius=18)
     place_framed(c, Image.open(renders / "QuickAssign.png"), 580, 600, 1445, 626, radius=22)
     c.convert("RGB").save(OUT / "StoreListing-3-QuickAssign.png", optimize=True)
 
     # 4. Preferences
     c = backdrop()
-    add_header(c, "Local-First Utility", "Built for speed. Private by design.", "Zero telemetry, zero ads, tiny footprint, and instant control from the system tray.")
+    add_header(c, "Local-First Utility", "Compact controls in Settings and the tray.", "No account, no ads, no telemetry, and full control over timing and scroll order.")
     place_framed(c, Image.open(renders / "Page2.png"), 1260, 790, W // 2, 636, radius=18)
     c.convert("RGB").save(OUT / "StoreListing-4-Preferences.png", optimize=True)
 
-    print("Generated 4 Microsoft Store 1920x1080 screenshots in", OUT)
+    # 5. About & Utilities (v1.10.0)
+    about_path = renders / "About.png"
+    if about_path.exists():
+        c = backdrop()
+        add_header(c, "Controls & Recovery", "Exclusions, shortcuts, and settings backups.", "Manage excluded apps, customize QuickAssign, reset safely, or open your settings folder.")
+        place_framed(c, Image.open(about_path), 1260, 790, W // 2, 636, radius=18)
+        c.convert("RGB").save(OUT / "StoreListing-5-About.png", optimize=True)
+        print("Generated 5 Microsoft Store 1920x1080 screenshots in", OUT)
+    else:
+        print("Generated 4 Microsoft Store 1920x1080 screenshots in", OUT)
 
 
 if __name__ == "__main__":

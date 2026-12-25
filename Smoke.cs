@@ -525,13 +525,69 @@ class Smoke {
          if(loaded.QuickAssignHotkey!="Ctrl+Shift+Q" || !loaded.IsUserExcluded("godot"))
              throw new Exception("v1.10.0 XML roundtrip failed");
 
-         // Backup retention capped at 5 files.
+         // Rapid backups with zero sleep produce 5 unique retained backup files (no same-ms overwrite).
          for(int i=0;i<7;i++){
-             Settings.CreateBackup(mainXml);
-             System.Threading.Thread.Sleep(5);
+             string b=Settings.CreateBackup(mainXml);
+             if(String.IsNullOrEmpty(b) || !System.IO.File.Exists(b))throw new Exception("CreateBackup returned missing file");
          }
          int backupCount=System.IO.Directory.GetFiles(tmpDir,"settings.backup-*.xml").Length;
          if(backupCount!=5)throw new Exception("Expected 5 retained backups, got "+backupCount);
+
+         // Backup failure and recovery: exclusive lock on settings.xml must abort Import, Reset, and CommitWithBackup.
+         string origContent=System.IO.File.ReadAllText(mainXml);
+         string importSrc=System.IO.Path.Combine(tmpDir,"import-valid.xml");
+         var importCfg=new Settings{GuideSeen=true,ShowSetupAtLaunch=false,QuickAssignHotkey="Ctrl+Alt+K",WindowsFirst=false};
+         importCfg.AddExcluded("obs64");
+         importCfg.SaveTo(importSrc);
+
+         var liveCopy=Settings.LoadFrom(mainXml);
+         using(var testStudio=new Studio(liveCopy)){
+             // Lock settings.xml with FileShare.None so File.Copy inside CreateBackup fails.
+             using(var lockStream=new System.IO.FileStream(mainXml,System.IO.FileMode.Open,System.IO.FileAccess.ReadWrite,System.IO.FileShare.None)){
+                 string bp, err;
+                 if(testStudio.ApplyImportFrom(importSrc,mainXml,out bp,out err) || String.IsNullOrEmpty(err))
+                     throw new Exception("ApplyImportFrom succeeded despite locked backup source");
+                 if(liveCopy.QuickAssignHotkey!="Ctrl+Shift+Q" || !liveCopy.IsUserExcluded("godot") || liveCopy.IsUserExcluded("obs64"))
+                     throw new Exception("ApplyImportFrom mutated in-memory settings after backup failure");
+
+                 if(testStudio.ApplyReset(mainXml,out bp,out err) || String.IsNullOrEmpty(err))
+                     throw new Exception("ApplyReset succeeded despite locked backup source");
+                 if(liveCopy.QuickAssignHotkey!="Ctrl+Shift+Q" || !liveCopy.IsUserExcluded("godot"))
+                     throw new Exception("ApplyReset mutated in-memory settings after backup failure");
+
+                 bool commitFailed=false;
+                 try{Settings.CommitWithBackup(mainXml,importCfg,out bp);}catch(System.IO.IOException){commitFailed=true;}
+                 if(!commitFailed)throw new Exception("CommitWithBackup succeeded despite backup failure");
+             }
+             if(System.IO.File.ReadAllText(mainXml)!=origContent)
+                 throw new Exception("settings.xml was modified despite backup failure");
+
+             // Recovery after lock released: CommitWithBackup and ApplyImportFrom both succeed.
+             string okBackup, okErr;
+             if(!testStudio.ApplyImportFrom(importSrc,mainXml,out okBackup,out okErr) || String.IsNullOrEmpty(okBackup) || !System.IO.File.Exists(okBackup))
+                 throw new Exception("ApplyImportFrom recovery failed: "+okErr);
+             if(liveCopy.QuickAssignHotkey!="Ctrl+Alt+K" || !liveCopy.IsUserExcluded("obs64"))
+                 throw new Exception("ApplyImportFrom did not apply imported snapshot after backup succeeded");
+
+             string commitXml=System.IO.Path.Combine(tmpDir,"commit-test.xml");
+             cfg.SaveTo(commitXml);
+             string commitBackup;
+             Settings.CommitWithBackup(commitXml,importCfg,out commitBackup);
+             if(String.IsNullOrEmpty(commitBackup) || !System.IO.File.Exists(commitBackup))
+                 throw new Exception("CommitWithBackup did not create verified backup");
+             var committed=Settings.LoadFrom(commitXml);
+             if(committed.QuickAssignHotkey!="Ctrl+Alt+K" || !committed.IsUserExcluded("obs64"))
+                 throw new Exception("CommitWithBackup did not persist new settings");
+
+             // Save failure preservation: writing to a directory path fails without corrupting settings.xml.
+             string dirTarget=System.IO.Path.Combine(tmpDir,"dir-as-file");
+             System.IO.Directory.CreateDirectory(dirTarget);
+             bool saveFailed=false;
+             try{importCfg.SaveTo(dirTarget);}catch(Exception){saveFailed=true;}
+             if(!saveFailed)throw new Exception("SaveTo unexpectedly succeeded targeting a directory");
+             if(System.IO.File.ReadAllText(mainXml)!=origContent)
+                 throw new Exception("settings.xml changed before explicit commit");
+         }
 
          // Strict import validation rejects invalid @shell/scroll/browser/hotkey entries.
          var badShell=new Settings();
@@ -554,19 +610,100 @@ class Smoke {
          rejected=false;try{Settings.LoadFrom(badHkPath);}catch(System.IO.InvalidDataException){rejected=true;}
          if(!rejected)throw new Exception("LoadFrom accepted invalid QuickAssignHotkey");
 
-         // Backward compatibility: older XML without ExcludedApps/QuickAssignHotkey loads cleanly.
-         string legacyXml=System.IO.File.ReadAllText(mainXml);
-         legacyXml=System.Text.RegularExpressions.Regex.Replace(legacyXml,@"<QuickAssignHotkey>.*?</QuickAssignHotkey>","");
-         legacyXml=System.Text.RegularExpressions.Regex.Replace(legacyXml,@"<ExcludedApps>.*?</ExcludedApps>","",System.Text.RegularExpressions.RegexOptions.Singleline);
-         string legacyPath=System.IO.Path.Combine(tmpDir,"legacy.xml");
-         System.IO.File.WriteAllText(legacyPath,legacyXml);
-         var legacyLoaded=Settings.LoadFrom(legacyPath);
-         if(legacyLoaded.QuickAssignHotkey!=Settings.DefaultQuickAssignHotkey || legacyLoaded.ExcludedApps==null || legacyLoaded.ExcludedApps.Length!=0)
-             throw new Exception("Legacy XML backward compatibility failed");
+         // Real v1.9.2 XML compatibility: missing ExcludedApps, QuickAssignHotkey, ShowSetupAtLaunch.
+         string v192Xml=System.IO.File.ReadAllText(mainXml);
+         v192Xml=System.Text.RegularExpressions.Regex.Replace(v192Xml,@"<QuickAssignHotkey>.*?</QuickAssignHotkey>","");
+         v192Xml=System.Text.RegularExpressions.Regex.Replace(v192Xml,@"<ShowSetupAtLaunch>.*?</ShowSetupAtLaunch>","");
+         v192Xml=System.Text.RegularExpressions.Regex.Replace(v192Xml,@"<ExcludedApps>.*?</ExcludedApps>","",System.Text.RegularExpressions.RegexOptions.Singleline);
+         v192Xml=v192Xml.Replace("<WindowsFirst>true</WindowsFirst>","<WindowsFirst>false</WindowsFirst>");
+         v192Xml=v192Xml.Replace("<DragThreshold>56</DragThreshold>","<DragThreshold>76</DragThreshold>");
+         string v192Path=System.IO.Path.Combine(tmpDir,"v192-settings.xml");
+         System.IO.File.WriteAllText(v192Path,v192Xml);
+         var v192Loaded=Settings.LoadFrom(v192Path);
+         if(v192Loaded.QuickAssignHotkey!=Settings.DefaultQuickAssignHotkey ||
+            v192Loaded.ExcludedApps==null || v192Loaded.ExcludedApps.Length!=0 ||
+            v192Loaded.ShowSetupAtLaunch || !v192Loaded.GuideSeen ||
+            v192Loaded.WindowsFirst || v192Loaded.DragThreshold!=76)
+             throw new Exception("v1.9.2 settings compatibility failed");
      }finally{
          if(System.IO.Directory.Exists(tmpDir))System.IO.Directory.Delete(tmpDir,true);
      }
-     Console.WriteLine("v1.10.0 exclusions, timed pause, hotkey, backup, and validation checks passed");
+
+     // Repeated operational stress: gestures, profile switching, exclusions, pause/resume, Studio open/close.
+     {
+         var stressCfg=new Settings();
+         string[] apps={"brave","code","cursor","explorer","windowsterminal","chatgpt","claude","kiro","Antigravity","obsidian","discord","spotify","notion","notepad","@shell"};
+         for(int i=0;i<200;i++){
+             var ch=new Chord(i%2==0);
+             ch.Move(0,-80,56);
+             if(ch.Finish(0,-80,56)!=Command.Open)throw new Exception("Stress gesture recognition mismatch");
+             ch.Move(0,0,56);
+             if(!ch.ReturnedToOrigin(0,0,56))throw new Exception("Stress cancel detection mismatch");
+             string app=apps[i%apps.Length];
+             if(app!="@shell"){
+                 stressCfg.AddExcluded(app);
+                 if(!stressCfg.IsExcluded(app))throw new Exception("Stress exclusion add failed");
+                 stressCfg.RemoveExcluded(app);
+                 if(stressCfg.IsExcluded(app))throw new Exception("Stress exclusion remove failed");
+             }
+         }
+         int opened=0;
+         for(int i=0;i<12;i++){
+             using(var st=new Studio(new Settings())){
+                 st.CreateControl();
+                 st.Follow(apps[i%apps.Length]);
+                 st.Page(i%4);
+                 opened++;
+             }
+         }
+         if(opened!=12)throw new Exception("Studio stress loop incomplete");
+     }
+
+     // Multi-DPI Studio layout checks (100%, 125%, 150%, 200%): verify zero out-of-bounds controls.
+     {
+         bool doRender=Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1";
+         foreach(float s in new[]{1.0f,1.25f,1.5f,2.0f}){
+             using(var dpiStudio=new Studio(new Settings())){
+                 dpiStudio.CreateControl();
+                 var fakeScreen=new System.Drawing.Rectangle(0,0,(int)(1920*Math.Max(1f,s)),(int)(1080*Math.Max(1f,s)));
+                 dpiStudio.ApplyUiScale(s,fakeScreen);
+                 int pct=(int)Math.Round(s*100);
+                 foreach(int p in new[]{0,1,2,3}){
+                     dpiStudio.Page(p);
+                     var vis=new System.Collections.Generic.List<Control>();
+                     foreach(Control c in dpiStudio.Controls){
+                         if(!c.Visible)continue;
+                         if(c.Width<=0 || c.Height<=0 || c.Left<0 || c.Top<0 || c.Right>dpiStudio.ClientSize.Width+2 || c.Bottom>dpiStudio.ClientSize.Height+2)
+                             throw new Exception("DPI "+pct+"% page "+p+" control out of bounds: "+c.GetType().Name+" '"+c.Text+"' "+c.Bounds+" in "+dpiStudio.ClientSize);
+                         vis.Add(c);
+                     }
+                     for(int a=0;a<vis.Count;a++){
+                         for(int b=a+1;b<vis.Count;b++){
+                             if(vis[a].Bounds.IntersectsWith(vis[b].Bounds))
+                                 throw new Exception("DPI "+pct+"% page "+p+" overlap: "+vis[a].GetType().Name+" '"+vis[a].Text+"' "+vis[a].Bounds+" vs "+vis[b].GetType().Name+" '"+vis[b].Text+"' "+vis[b].Bounds);
+                         }
+                     }
+                 }
+                 if(doRender){
+                     dpiStudio.Page(3);
+                     Application.DoEvents();
+                     using(var b=new System.Drawing.Bitmap(dpiStudio.Width,dpiStudio.Height)){
+                         dpiStudio.DrawToBitmap(b,new System.Drawing.Rectangle(0,0,b.Width,b.Height));
+                         b.Save("bin/About-"+pct+".png");
+                     }
+                     if(pct==150 || pct==200){
+                         dpiStudio.Page(0);
+                         Application.DoEvents();
+                         using(var b=new System.Drawing.Bitmap(dpiStudio.Width,dpiStudio.Height)){
+                             dpiStudio.DrawToBitmap(b,new System.Drawing.Rectangle(0,0,b.Width,b.Height));
+                             b.Save("bin/Studio-"+pct+".png");
+                         }
+                     }
+                 }
+             }
+         }
+     }
+     Console.WriteLine("v1.10.0 exclusions, timed pause, hotkey, backup failure/recovery, v1.9.2 compat, stress, and 100-200% DPI checks passed");
  }
  Console.WriteLine("Tray, QuickSetup, QuickAssign, and form lifecycle OK");
  }

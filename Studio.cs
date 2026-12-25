@@ -199,17 +199,17 @@ sealed class Studio : Form
         int chkFont = (int)Math.Round(12.5f * ui);
         var checkFont = Style.Font(chkFont, false);
         previewBox.Font = undoBox.Font = closeBox.Font = wheelBox.Font = startupBox.Font = updates.Font = checkFont;
+        exportBtn.Bounds = new Rectangle(cx + cw - cardPad - S(162), c4Top + S(34), S(76), S(34));
+        importBtn.Bounds = new Rectangle(cx + cw - cardPad - S(76), c4Top + S(34), S(76), S(34));
+
         previewBox.Bounds = new Rectangle(cx + cardPad, c4Top + S(14), col1W, chkH);
         undoBox.Bounds = new Rectangle(cx + cardPad, c4Top + S(42), col1W, chkH);
         startupBox.Bounds = new Rectangle(cx + cardPad, c4Top + S(70), col1W, chkH);
-        closeBox.Bounds = new Rectangle(col2, c4Top + S(14), S(230), chkH);
-        wheelBox.Bounds = new Rectangle(col2, c4Top + S(42), S(230), chkH);
-        updates.Bounds = new Rectangle(col2, c4Top + S(70), Math.Max(S(240), cw - (col2 - cx) - S(168)), chkH);
+        closeBox.Bounds = new Rectangle(col2, c4Top + S(14), Math.Min(S(230), exportBtn.Left - col2 - S(8)), chkH);
+        wheelBox.Bounds = new Rectangle(col2, c4Top + S(42), Math.Min(S(230), exportBtn.Left - col2 - S(8)), chkH);
+        updates.Bounds = new Rectangle(col2, c4Top + S(70), Math.Max(S(200), cw - (col2 - cx) - cardPad - S(174)), chkH);
         storeStartupNote.Font = Style.Font(12f * ui, false);
-        storeStartupNote.Bounds = new Rectangle(cx + cardPad, c4Top + S(70), Math.Max(S(300), innerW - S(170)), chkH);
-
-        exportBtn.Bounds = new Rectangle(cx + cw - cardPad - S(162), c4Top + S(34), S(76), S(34));
-        importBtn.Bounds = new Rectangle(cx + cw - cardPad - S(76), c4Top + S(34), S(76), S(34));
+        storeStartupNote.Bounds = new Rectangle(cx + cardPad, c4Top + S(70), Math.Max(S(280), innerW - S(174)), chkH);
 
         // Page 3: About & Utilities cards (fits comfortably at 1024x768)
         int a1Top = S(106), a1H = S(104);
@@ -944,10 +944,7 @@ sealed class Studio : Form
         Shown += delegate {
             float real = Style.DpiScale(this);
             if (Math.Abs(real - ui) > 0.05f) {
-                ui = real;
-                MinimumSize = new Size(S(920), S(640));
-                ClientSize = new Size(Math.Max(ClientSize.Width, S(1120)), Math.Max(ClientSize.Height, S(700)));
-                LayoutContent();
+                ApplyUiScale(real, Screen.FromControl(this).WorkingArea);
             }
             BeginInvoke((Action)ScanInstalled);
         };
@@ -1203,6 +1200,56 @@ sealed class Studio : Form
         Follow(app);
     }
 
+    internal void ApplyUiScale(float scale, Rectangle workArea)
+    {
+        ui = Math.Max(1f, Math.Min(2.0f, scale));
+        int maxW = workArea.Width > 400 ? workArea.Width - 20 : S(1120);
+        int maxH = workArea.Height > 300 ? workArea.Height - 20 : S(700);
+        MinimumSize = new Size(Math.Min(S(920), maxW), Math.Min(S(640), maxH));
+        int targetW = Math.Min(S(1120), maxW);
+        int targetH = Math.Min(S(700), maxH);
+        ClientSize = new Size(Math.Max(MinimumSize.Width, targetW), Math.Max(MinimumSize.Height, targetH));
+        Font = Style.Font(13.5f * ui, false);
+        LayoutContent();
+    }
+
+    internal bool ApplyImportFrom(string sourcePath, string targetSettingsPath, out string backupPath, out string error)
+    {
+        backupPath = null;
+        error = null;
+        Settings loaded;
+        try {
+            // Validate completely BEFORE touching active settings or creating a backup.
+            loaded = Settings.LoadFrom(sourcePath);
+        } catch (Exception ex) {
+            error = "Could not import settings: " + ex.Message;
+            return false;
+        }
+        try {
+            backupPath = Settings.CreateBackup(targetSettingsPath);
+        } catch (Exception ex) {
+            error = "Could not back up your current settings. Existing settings were preserved.\n\n" + ex.Message;
+            return false;
+        }
+        ApplySettingsSnapshot(loaded);
+        return true;
+    }
+
+    internal bool ApplyReset(string targetSettingsPath, out string backupPath, out string error)
+    {
+        backupPath = null;
+        error = null;
+        try {
+            backupPath = Settings.CreateBackup(targetSettingsPath);
+        } catch (Exception ex) {
+            error = "Could not back up your current settings. Existing settings were preserved.\n\n" + ex.Message;
+            return false;
+        }
+        ApplySettingsSnapshot(Settings.CreateDefaults(true));
+        Invalidate();
+        return true;
+    }
+
     void ImportSettings()
     {
         using (var dialog = new OpenFileDialog {
@@ -1210,16 +1257,13 @@ sealed class Studio : Form
             Filter = "XML settings (*.xml)|*.xml"
         }) {
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
-            Settings loaded;
-            try {
-                // Validate completely BEFORE touching active settings or creating a backup.
-                loaded = Settings.LoadFrom(dialog.FileName);
-            } catch (Exception ex) {
-                MessageBox.Show(this, "Could not import settings: " + ex.Message, "Import failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            string backup, err;
+            if (!ApplyImportFrom(dialog.FileName, Settings.FilePath, out backup, out err)) {
+                MessageBox.Show(this, err, "Import failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            try { Settings.CreateBackup(Settings.FilePath); } catch (Exception) { }
-            ApplySettingsSnapshot(loaded);
+            if (!String.IsNullOrEmpty(backup))
+                MessageBox.Show(this, "Settings imported. Previous settings were backed up to:\n" + backup + "\n\nClick Save & close to apply.", "Import ready", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 
@@ -1231,9 +1275,13 @@ sealed class Studio : Form
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning,
             MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-        try { Settings.CreateBackup(Settings.FilePath); } catch (Exception) { }
-        ApplySettingsSnapshot(Settings.CreateDefaults(true));
-        Invalidate();
+        string backup, err;
+        if (!ApplyReset(Settings.FilePath, out backup, out err)) {
+            MessageBox.Show(this, err, "Reset cancelled", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (!String.IsNullOrEmpty(backup))
+            MessageBox.Show(this, "Defaults restored. Previous settings were backed up to:\n" + backup + "\n\nClick Save & close to apply.", "Reset ready", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     void OpenExternal(string url)

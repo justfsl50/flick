@@ -24,11 +24,16 @@ sealed partial class Flick
     int began,undoTime;
     IntPtr undoWindow;
     bool Pill {get{return options.Display==Mode.Floating || !anywhere.Checked;}}
-    void Save()
+    bool Save()
     {
 #if !FLICK_SMOKE
         options.Close=close.Checked;options.Wheel=wheel.Checked;options.Anywhere=anywhere.Checked;
-        try{options.Save();}catch(Exception ex){tray.ShowBalloonTip(4000,"Cannot save settings",ex.Message,ToolTipIcon.Warning);}
+        try{options.Save();return true;}catch(Exception ex){
+            tray.ShowBalloonTip(4000,"Cannot save settings",ex.Message,ToolTipIcon.Warning);
+            return false;
+        }
+#else
+        return true;
 #endif
     }
     void SelectMode(Mode m)
@@ -85,6 +90,7 @@ sealed partial class Flick
         CancelGesture();Hide();
         var copy=new Settings{
             Display=options.Display,
+            Anywhere=anywhere.Checked,
             WindowsFirst=options.WindowsFirst,
             CheckUpdates=options.CheckUpdates,
             Trails=options.Trails,
@@ -112,6 +118,17 @@ sealed partial class Flick
         form.QuickAssignHotkeyError=quickHotkeyError;
         form.FormClosed+=delegate{
             if(form.Saved){
+                copy.Anywhere=(copy.Display!=Mode.Floating) || anywhere.Checked;
+                copy.Welcomed=true;
+#if !FLICK_SMOKE
+                try{
+                    copy.Save();
+                }catch(Exception ex){
+                    tray.ShowBalloonTip(5000,"Cannot save settings","Previous settings were preserved. "+ex.Message,ToolTipIcon.Warning);
+                    studio=null;checkedWindow=observed=IntPtr.Zero;focusEpoch++;
+                    return;
+                }
+#endif
                 options.Profiles=copy.Profiles;
                 options.WindowsFirst=copy.WindowsFirst;
                 options.Trails=copy.Trails;if(trailMenu!=null)trailMenu.Checked=copy.Trails;
@@ -126,8 +143,12 @@ sealed partial class Flick
                 options.ShowSetupAtLaunch=copy.ShowSetupAtLaunch;
                 options.ExcludedApps=copy.ExcludedApps==null?new string[0]:(string[])copy.ExcludedApps.Clone();
                 options.QuickAssignHotkey=copy.QuickAssignHotkey;
+                options.Display=copy.Display;
+                options.Anywhere=copy.Anywhere;
+                for(int i=0;i<3;i++)choices[i].Checked=i==(int)copy.Display;
+                anywhere.Checked=copy.Anywhere;
                 ApplyQuickAssignHotkey(options.QuickAssignHotkey);
-                SelectMode(copy.Display);
+                CancelGesture();
             }
             studio=null;checkedWindow=observed=IntPtr.Zero;focusEpoch++;
         };

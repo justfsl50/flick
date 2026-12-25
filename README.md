@@ -6,13 +6,13 @@ Flick turns right-button mouse gestures into shortcuts for the app in focus. Use
 
 | Platform | Download | What you get |
 | --- | --- | --- |
-| Windows 10 and 11 x64 | **[Installer](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.2-x64.msi)** or [portable ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.2-Windows.zip) · [Store MSIX](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.2-x64.msix) | Windows 1.9.2 preview, unsigned (MSIX is for Partner Center upload) |
-| macOS | [Swift source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.2-macOS.zip) | Experimental command-line helper. [Build and run](ports/mac/README.md) |
-| Linux X11 | [Python source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.2-Linux-X11.zip) | Experimental wheel and side-button helper. [Setup](ports/linux/README.md) |
+| Windows 10 and 11 x64 | **[Installer](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.10.0-x64.msi)** or [portable ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.10.0-Windows.zip) · [Store MSIX](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.10.0-x64.msix) | Windows 1.10.0, unsigned (MSIX is for Partner Center upload) |
+| macOS | [Swift source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.10.0-macOS.zip) | Experimental command-line helper. [Build and run](ports/mac/README.md) |
+| Linux X11 | [Python source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.10.0-Linux-X11.zip) | Experimental wheel and side-button helper. [Setup](ports/linux/README.md) |
 
-The Windows preview is unsigned. Keep Defender enabled. Standalone `.exe`/`.msi` builds are scanned by Microsoft Defender in CI; Microsoft Store builds are automatically signed by Microsoft upon certification. The Mac and Linux downloads require local setup and native testing.
+The Windows standalone downloads are unsigned. Keep Defender enabled. Standalone `.exe`/`.msi` and Store `.msix` builds are scanned by Microsoft Defender in CI; Microsoft Store builds are automatically signed by Microsoft upon certification. Previous release: [v1.9.2](https://github.com/justfsl50/flick/releases/tag/v1.9.2). The Mac and Linux downloads require local setup and native testing.
 
-[What's new](CHANGELOG.md) · [User guide](docs/guide.md) · [Microsoft Store](docs/microsoft-store.md) · [Privacy policy](docs/privacy.md) · [Verify downloads](dist/SHA256SUMS.txt)
+[What's new](CHANGELOG.md) · [User guide](docs/guide.md) · [Microsoft Store](docs/microsoft-store.md) · [Submission kit](docs/partner-center-submission-kit.md) · [Privacy policy](docs/privacy.md) · [Verify downloads](dist/SHA256SUMS.txt)
 
 ![Flick compass at rest, opening a tab and closing a tab](docs/compass.png)
 
@@ -35,9 +35,9 @@ The scroll gestures above use the default **Windows first** setting. To rehearse
 
 ![Learn how dragging up changes with the active app](docs/quick-start.png)
 
-## AI app gestures in 1.9.2
+## What's new in 1.10.0
 
-Flick 1.9.2 adds Windows presets for Claude Desktop, Kiro, Antigravity and Antigravity IDE. Hold right and drag lower right to open the assistant in Cursor, VS Code, Windsurf or Kiro. In the Antigravity app, drag up to start a conversation or lower left to find one. In ChatGPT, Codex and Claude Desktop, hold right, tap left once and scroll through chats. Existing custom mappings keep their shortcuts.
+Flick 1.10.0 adds one-click **Disable Flick in \<App\>** from the tray with a managed exclusion list, **timed pause** (15 minutes, 1 hour, or until resumed) with a distinct paused tray icon and remaining-time tooltip, a configurable **QuickAssign global shortcut** (default `Ctrl+Alt+F`), a compact **About & Utilities** page, validated imports with automatic local backups before import or reset, and improved 100%–200% DPI scaling.
 
 [AI shortcuts and keymap notes](docs/ai-apps.md) · [All Windows shortcuts](docs/shortcuts.md)
 
@@ -63,14 +63,14 @@ Flick uses the active app to pick shortcuts. Double-click the tray icon to see i
 
 Run `build.cmd` on Windows to build Flick and run the Windows suite. Run `dotnet run --project portable/checks` for the portable gesture checks and `python verify_downloads.py` to verify the release files.
 
-[Signing Windows releases](docs/signing.md) / [Build and test](docs/guide.md#build-and-test) / [Checksums](dist/SHA256SUMS.txt) / [Privacy](docs/guide.md#privacy-and-limits) / [MIT license](LICENSE)
+[Signing Windows releases](docs/signing.md) / [Build and test](docs/guide.md#build-and-test) / [Checksums](dist/SHA256SUMS.txt) / [Privacy](docs/privacy.md) / [MIT license](LICENSE)
 
 ## Check a download before you run it
 
 On Windows, open PowerShell in your Downloads folder and run the command below. Compare the entire result to the installer entry in [SHA256SUMS.txt](dist/SHA256SUMS.txt).
 
-    Get-FileHash .\Flick-1.9.2-x64.msi -Algorithm SHA256
+    Get-FileHash .\Flick-1.10.0-x64.msi -Algorithm SHA256
 
-If the values differ, discard the file. A matching checksum confirms the file matches this repository. It does not verify the publisher. The Windows preview is unsigned. Leave Defender enabled.
+If the values differ, discard the file. A matching checksum confirms the file matches this repository. It does not verify the publisher. The standalone Windows downloads are unsigned. Leave Defender enabled.
 
 [Automated checks](https://github.com/justfsl50/flick/actions/workflows/gestures.yml) / [Manual test plan](docs/testing.md)

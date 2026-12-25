@@ -367,17 +367,21 @@ sealed class Chip : Button
         var rect = new Rectangle(1, 1, Width - 3, Height - 3);
 
         if (Nav >= 0) {
+            float navUi = Math.Max(1f, Math.Min(2.0f, Height / 40f));
+            int pad2 = (int)Math.Round(2 * navUi);
             if (Chosen || hovered)
-                Style.Fill(g, rect, 8, Chosen ? Style.Surface : Color.FromArgb(24, 24, 28));
+                Style.Fill(g, rect, (int)Math.Round(8 * navUi), Chosen ? Style.Surface : Color.FromArgb(24, 24, 28));
             if (Chosen) {
-                Style.Stroke(g, rect, 8, Style.Gray, 1f);
-                // Crisp amber left indicator bar.
-                Style.Fill(g, new Rectangle(2, Height / 2 - 9, 3, 18), 3, Style.Accent);
+                Style.Stroke(g, rect, (int)Math.Round(8 * navUi), Style.Gray, 1f);
+                // Crisp accent left indicator bar.
+                int barH = (int)Math.Round(18 * navUi);
+                Style.Fill(g, new Rectangle(pad2, (Height - barH) / 2, Math.Max(3, (int)Math.Round(3 * navUi)), barH), 3, Style.Accent);
             }
             Color ink = Chosen ? Style.Ink : hovered ? Style.Ink : Style.Muted;
             Color iconInk = Chosen ? Style.Accent : hovered ? Style.Ink : Style.Subtle;
             var state = g.Save();
-            g.TranslateTransform(22, Height / 2);
+            g.TranslateTransform(22f * navUi, Height / 2f);
+            g.ScaleTransform(navUi, navUi);
             using (var p = new Pen(iconInk, 1.55f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round }) {
                 if (Nav == 0) {
                     // Gestures: compass crosshair
@@ -414,7 +418,8 @@ sealed class Chip : Button
                 }
             }
             g.Restore(state);
-            Style.Label(g, Text, new Rectangle(39, 0, Width - 43, Height), 13.5f, ink, Chosen);
+            int labelX = (int)Math.Round(39 * navUi);
+            Style.Label(g, Text, new Rectangle(labelX, 0, Math.Max(10, Width - labelX - (int)Math.Round(4 * navUi)), Height), 13.5f * navUi, ink, Chosen);
             if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, new Rectangle(3, 3, Width - 6, Height - 6));
             return;
         }
@@ -451,8 +456,8 @@ sealed class Chip : Button
             Style.Stroke(g, rect, radius, border, 1f);
 
         float ui = Math.Max(1f, Height / 36f);
-        if (Compact) ui = Math.Max(1f, Height / 30f);
-        float fontSize = (Compact ? 12.5f : Segment ? 13f : 13.5f) * Math.Min(1.35f, ui);
+        if (Compact) ui = Math.Max(1f, Height / 32f);
+        float fontSize = (Compact ? 12.2f : Segment ? 13f : 13.5f) * Math.Min(2.0f, ui);
         var textRect = pressed && Enabled ? new Rectangle(rect.X, rect.Y + 1, rect.Width, rect.Height) : rect;
         Style.Label(g, Text, textRect, fontSize, textColor, Primary || Chosen || Segment, true);
         if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, new Rectangle(4, 4, Width - 8, Height - 8));

@@ -44,7 +44,7 @@ sealed class Guide : Form
         AddLabel(showSetupControls ? "Quick setup" : "Try an upward flick", new Rectangle(28, 22, 604, 38), 24, Style.Ink, true);
         AddLabel(
             showSetupControls
-                ? "Hold right click inside the pad, drag up, then release. Close anytime \u2014 Flick runs in your system tray."
+                ? "Hold right click inside the pad, drag up, then release. Flick turns that drag into a shortcut for the active app."
                 : "Hold right click inside the pad, drag straight up, then release.",
             new Rectangle(28, 60, 604, 24), 12.5f, Style.Muted);
 
@@ -55,7 +55,7 @@ sealed class Guide : Form
 
         feedback = AddLabel(
             showSetupControls
-                ? "Tip: Hold right-click and press E in any app to assign a key (or press Ctrl+Alt+F)."
+                ? "Right-click the Flick tray icon anytime to pause, open settings, assign keys (Ctrl+Alt+F), or quit."
                 : "Safe practice area \u2014 opens a new tab in browsers or a new file in editors.",
             new Rectangle(28, 356, 604, 24), 11.5f, Style.Muted);
 
