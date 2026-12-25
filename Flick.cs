@@ -9,8 +9,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyDescription("Right-click mouse gestures and radial compass for Windows apps.")]
 [assembly: System.Reflection.AssemblyCompany("Faisal Ansari")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright \u00A9 2026 Faisal Ansari")]
-[assembly: System.Reflection.AssemblyVersion("1.9.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.9.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.9.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.9.2.0")]
 [assembly: System.Resources.NeutralResourcesLanguage("en-US")]
 [assembly: ComVisible(false)]
 
@@ -18,8 +18,24 @@ sealed partial class Flick : Form
 {
 #if FLICK_SMOKE
     static IntPtr GetForegroundWindow(){return new IntPtr(42);}
+    internal static void BringToFrontWindow(Form f){if(f!=null && !f.IsDisposed){f.Activate();f.BringToFront();}}
 #else
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int nCmdShow);
+    internal static void BringToFrontWindow(Form f){
+        if(f==null || f.IsDisposed)return;
+        try {
+            if(!f.IsHandleCreated)f.CreateControl();
+            if(f.WindowState==FormWindowState.Minimized)ShowWindow(f.Handle,9); // SW_RESTORE
+            bool wasTop=f.TopMost;
+            f.TopMost=true;
+            f.BringToFront();
+            f.Activate();
+            SetForegroundWindow(f.Handle);
+            if(!wasTop)f.TopMost=false;
+        } catch(Exception) {}
+    }
 #endif
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out Rectangle rect);
@@ -505,9 +521,11 @@ sealed partial class Flick : Form
     static void Main(string[] args)
     {
         bool forceSetup = false;
+        bool backgroundOnly = false;
         if (args != null) {
             foreach (string a in args) {
                 if (String.Equals(a, "--setup", StringComparison.OrdinalIgnoreCase)) forceSetup = true;
+                else if (String.Equals(a, "--background", StringComparison.OrdinalIgnoreCase) || String.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase)) backgroundOnly = true;
             }
         }
         bool first;
@@ -541,6 +559,7 @@ sealed partial class Flick : Form
                 strip.BeginInvoke((Action)delegate{
                     if(!Settings.IsStoreBuild && strip.options.CheckUpdates)strip.CheckUpdates(false);
                     if(forceSetup || fromInstaller || !strip.options.GuideSeen || strip.options.ShowSetupAtLaunch)strip.FirstRun();
+                    else if(!backgroundOnly)strip.OpenStudio();
                 });
                 Application.Run();
             }

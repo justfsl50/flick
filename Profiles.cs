@@ -209,7 +209,7 @@ public sealed class Settings
             string raw=Application.ProductVersion;
             if(!String.IsNullOrEmpty(raw))return raw.Split('+')[0];
         } catch(Exception) {}
-        return "1.9.1";
+        return "1.9.2";
     }
     [DllImport("kernel32.dll", CharSet=CharSet.Unicode)]
     static extern int GetCurrentPackageFullName(ref int length, System.Text.StringBuilder fullName);
@@ -242,7 +242,7 @@ public sealed class Settings
         if(IsStoreBuild)return;
         using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",true)){
             if(key==null)return;
-            if(enabled)key.SetValue("Flick","\""+Application.ExecutablePath+"\"");
+            if(enabled)key.SetValue("Flick","\""+Application.ExecutablePath+"\" --background");
             else key.DeleteValue("Flick",false);
         }
 #endif

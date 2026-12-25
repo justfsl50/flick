@@ -1,3 +1,11 @@
+# Flick 1.9.2
+
+- Fix launch flow so clicking **Launch** after install (or opening from Start Menu / Microsoft Store) brings **Quick setup** or **Settings** cleanly to the foreground instead of blinking behind other windows or staying hidden in the system tray.
+- Add `--background` flag for Windows sign-in auto-start so startup stays silent in the tray while interactive launches always show a visible window (required for smooth Microsoft Store certification).
+- Make **Open settings** the primary button on Quick setup.
+- Add interactive **Compass Map** workbench inside Settings (`Studio`), owner-drawn `DarkCheck` / `DarkRadio`, rounded `Pocket` image previews, and responsive `1024×768+` keycap layout.
+- Finalize Microsoft Store MSIX identity (`FaisalAnsari.FlickGestureControl` / `Flick Gesture Control`), add `app.manifest` (`asInvoker`, `PerMonitorV2`, Win10/11 compatibility) + full PE `VersionInfo`, replace legacy `keybd_event`/`mouse_event` with `SendInput`, and verify all Windows packages pass on-demand Microsoft Defender scans.
+
 # Flick 1.9.1 preview
 
 - Add Windows presets for Claude Desktop, Kiro, Antigravity and Antigravity IDE. Add a lower-right assistant gesture to Cursor, Windsurf and VS Code. Preserve custom profiles.

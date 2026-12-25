@@ -42,6 +42,12 @@ sealed partial class Flick
         bool openSettings=false;
         bool wasFirst=!options.GuideSeen;
         using(var guide=new Guide(options.WindowsFirst,options.DragThreshold,options.ShowSetupAtLaunch,true)){
+            guide.TopMost=true;
+            guide.Shown+=delegate{
+                guide.BeginInvoke((Action)delegate{
+                    if(!guide.IsDisposed){BringToFrontWindow(guide);guide.TopMost=false;}
+                });
+            };
             guide.ShowDialog();
             options.ShowSetupAtLaunch=guide.ShowAtLaunch;
             openSettings=guide.WantsSettings;
@@ -55,7 +61,7 @@ sealed partial class Flick
         }
     }
     void OpenQuickAssign(string app, Profile prof, Command direction, Point anchor){
-        if(quickAssign!=null && !quickAssign.IsDisposed){quickAssign.Activate();return;}
+        if(quickAssign!=null && !quickAssign.IsDisposed){BringToFrontWindow(quickAssign);return;}
         CancelGesture();Hide();
         string targetApp=String.IsNullOrWhiteSpace(app)?lastApp:app;
         var screenBounds=Screen.FromPoint(anchor).WorkingArea;
@@ -68,13 +74,13 @@ sealed partial class Flick
             }
             if(form.OpenAllSettings)OpenStudio(form.TargetApp);
         };
-        form.Show();form.Activate();
+        form.Show();BringToFrontWindow(form);
     }
     void OpenStudio(string initialApp=null)
     {
         if(studio!=null && !studio.IsDisposed){
             if(!String.IsNullOrEmpty(initialApp))studio.Follow(initialApp,suggested);
-            studio.WindowState=FormWindowState.Normal;studio.Activate();return;
+            BringToFrontWindow(studio);return;
         }
         CancelGesture();Hide();
         var copy=new Settings{
@@ -116,7 +122,7 @@ sealed partial class Flick
             }
             studio=null;checkedWindow=observed=IntPtr.Zero;focusEpoch++;
         };
-        form.Show();form.Activate();
+        form.Show();BringToFrontWindow(form);
     }
     void Setup()
     {

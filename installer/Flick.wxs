@@ -1,8 +1,8 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package
-    Name="Flick"
-    Manufacturer="Flick contributors"
+    Name="Flick Gesture Control"
+    Manufacturer="Faisal Ansari"
     Version="$(var.Version).0"
     UpgradeCode="A8D771E5-36AA-4F0F-9C81-49DB8433F0F8"
     Scope="perUser"
@@ -11,8 +11,8 @@
     Language="1033">
 
     <SummaryInformation
-      Description="Flick — lightweight mouse gesture utility for Windows"
-      Manufacturer="Flick contributors" />
+      Description="Flick Gesture Control — lightweight mouse gesture utility for Windows"
+      Manufacturer="Faisal Ansari" />
 
     <MajorUpgrade
       DowngradeErrorMessage="A newer version of Flick is already installed."
@@ -31,7 +31,7 @@
     <WixVariable Id="WixUIDialogBmp" Value="dialog.bmp" />
     <WixVariable Id="WixUIBannerBmp" Value="banner.bmp" />
 
-    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="Flick has been installed. Keep Launch Flick now checked to open Quick setup, then manage Flick anytime from your system tray." />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="Flick Gesture Control has been installed. Keep Launch Flick now checked to open Quick setup on screen, then manage Flick anytime from your system tray." />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Flick now" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
 
@@ -86,7 +86,7 @@
         <Shortcut
           Id="StartFlickShortcut"
           Name="Flick"
-          Description="Flick mouse gestures"
+          Description="Flick Gesture Control"
           Target="[INSTALLFOLDER]Flick.exe"
           WorkingDirectory="INSTALLFOLDER"
           Icon="FlickIcon" />
@@ -99,7 +99,7 @@
         <Shortcut
           Id="DesktopFlickShortcut"
           Name="Flick"
-          Description="Flick mouse gestures"
+          Description="Flick Gesture Control"
           Target="[INSTALLFOLDER]Flick.exe"
           WorkingDirectory="INSTALLFOLDER"
           Icon="FlickIcon" />
@@ -114,7 +114,7 @@
           Key="Software\Microsoft\Windows\CurrentVersion\Run"
           Name="Flick"
           Type="string"
-          Value="&quot;[INSTALLFOLDER]Flick.exe&quot;"
+          Value="&quot;[INSTALLFOLDER]Flick.exe&quot; --background"
           KeyPath="yes" />
       </Component>
     </ComponentGroup>

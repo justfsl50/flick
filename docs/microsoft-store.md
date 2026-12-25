@@ -25,7 +25,7 @@ When built with `store/build-msix.ps1` (`/define:FLICK_STORE`) or running with M
   - Note: Unsigned standalone `.exe`/`.msi` builds downloaded from GitHub can still trigger Windows **SmartScreen** reputation warnings until code-signed with a trusted certificate. Microsoft Store builds are automatically signed by Microsoft after certification, eliminating SmartScreen warnings.
 
 ## 3. Build the MSIX on Windows
-1. Ensure `VERSION` (3-part, e.g., `1.9.1`) maps to a newer 4-part MSIX version (`1.9.1.0`, `1.9.2.0`, etc.) on each Store upload.
+1. Ensure `VERSION` (3-part, e.g., `1.9.2`) maps to a newer 4-part MSIX version (`1.9.2.0`, `1.9.3.0`, etc.) on each Store upload.
 2. Run:
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\store\build-msix.ps1
@@ -33,7 +33,7 @@ When built with `store/build-msix.ps1` (`/define:FLICK_STORE`) or running with M
    (Optional overrides `-IdentityName`, `-Publisher`, `-PublisherDisplayName`, and `-CertThumbprint` are supported if needed.)
 3. For local sideload testing before upload, pass `-CertThumbprint <thumbprint>` with a trusted dev certificate matching `CN=000657AC-E11D-41EC-88D2-DF61BA551E07`, then install via `Add-AppxPackage`. Do **not** commit private keys.
 4. Run **Windows App Certification Kit (WACK)** locally against the generated `.msix`.
-5. Upload the unsigned `bin\store\Flick-1.9.1-x64.msix` (or download the `windows-store-msix` artifact from GitHub Actions) directly to Partner Center — Microsoft re-signs the package after certification.
+5. Upload the unsigned `bin\store\Flick-1.9.2-x64.msix` (or [dist/Flick-1.9.2-x64.msix](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.9.2-x64.msix)) directly to Partner Center — Microsoft re-signs the package after certification.
 
 ## 4. Partner Center checklist
 - **Privacy Policy URL (mandatory for `runFullTrust` apps even with zero data collection):**
