@@ -659,7 +659,7 @@ class Smoke {
          if(opened!=12)throw new Exception("Studio stress loop incomplete");
      }
 
-     // Multi-DPI Studio layout checks (100%, 125%, 150%, 200%): verify zero out-of-bounds controls.
+     // Multi-DPI Studio layout checks (100%, 125%, 150%, 200%): verify zero out-of-bounds controls and zero overlaps.
      {
          bool doRender=Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1";
          foreach(float s in new[]{1.0f,1.25f,1.5f,2.0f}){
@@ -684,8 +684,16 @@ class Smoke {
                          }
                      }
                  }
+                 // Also verify cramped 1024x768 viewport never lets content overlap the sidebar.
+                 dpiStudio.ApplyUiScale(s,new System.Drawing.Rectangle(0,0,1024,768));
+                 dpiStudio.Page(3);
+                 dpiStudio.AssertContentClearOfSidebar(pct);
                  if(doRender){
+                     dpiStudio.ApplyUiScale(s,fakeScreen);
+                     dpiStudio.StartPosition=FormStartPosition.Manual;
+                     dpiStudio.Location=new System.Drawing.Point(0,0);
                      dpiStudio.Page(3);
+                     dpiStudio.Show();
                      Application.DoEvents();
                      using(var b=new System.Drawing.Bitmap(dpiStudio.Width,dpiStudio.Height)){
                          dpiStudio.DrawToBitmap(b,new System.Drawing.Rectangle(0,0,b.Width,b.Height));
@@ -699,6 +707,7 @@ class Smoke {
                              b.Save("bin/Studio-"+pct+".png");
                          }
                      }
+                     dpiStudio.Hide();
                  }
              }
          }

@@ -44,7 +44,7 @@ sealed class Guide : Form
         AddLabel(showSetupControls ? "Quick setup" : "Try an upward flick", new Rectangle(28, 22, 604, 38), 24, Style.Ink, true);
         AddLabel(
             showSetupControls
-                ? "Hold right click inside the pad, drag up, then release. Flick turns that drag into a shortcut for the active app."
+                ? "Hold right click in the pad and drag up \u2014 it triggers the active app's shortcut."
                 : "Hold right click inside the pad, drag straight up, then release.",
             new Rectangle(28, 60, 604, 24), 12.5f, Style.Muted);
 

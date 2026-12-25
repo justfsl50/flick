@@ -83,12 +83,12 @@ sealed class Studio : Form
     {
         sidebarW = S(212);
         int padX = S(24);
-        int avail = Math.Max(S(640), ClientSize.Width - sidebarW - padX * 2);
-        contentW = Math.Min(avail, S(1160));
-        contentX = sidebarW + (ClientSize.Width - sidebarW - contentW) / 2;
-        dialW = Math.Max(S(228), Math.Min(S(292), (int)(contentW * 0.305f)));
+        int maxAvail = Math.Max(S(240), ClientSize.Width - sidebarW - padX * 2);
+        contentW = Math.Min(maxAvail, S(1160));
+        contentX = sidebarW + padX + Math.Max(0, (maxAvail - contentW) / 2);
+        dialW = Math.Max(S(180), Math.Min(S(292), (int)(contentW * 0.305f)));
         listX = contentX + dialW + S(16);
-        listW = contentW - dialW - S(16);
+        listW = Math.Max(S(180), contentW - dialW - S(16));
     }
 
     void LayoutContent()
@@ -1211,6 +1211,12 @@ sealed class Studio : Form
         ClientSize = new Size(Math.Max(MinimumSize.Width, targetW), Math.Max(MinimumSize.Height, targetH));
         Font = Style.Font(13.5f * ui, false);
         LayoutContent();
+    }
+
+    internal void AssertContentClearOfSidebar(int pct)
+    {
+        if (contentX < sidebarW)
+            throw new Exception("DPI " + pct + "% contentX (" + contentX + ") overlapped sidebarW (" + sidebarW + ")");
     }
 
     internal bool ApplyImportFrom(string sourcePath, string targetSettingsPath, out string backupPath, out string error)
