@@ -16,7 +16,7 @@ Flick reads and stores the following data strictly on your own computer:
 - **Installed app list (read-only, in memory):** When you open Settings or click *Scan apps*, Flick reads Windows `App Paths` and `Uninstall` registry keys locally to help show installed apps in the profile picker. This list is never uploaded.
 - **Local editor keymaps (read-only):** For supported editors (such as VS Code, Cursor, Windsurf, Zed, and Windows Terminal), Flick may read local `keybindings.json` / `keymap.json` / `settings.json` files to mirror your existing shortcuts. It never modifies those files.
 - **Active window accessibility menus (in memory):** Flick inspects the active window's class name, process name, and menu shortcuts to suggest relevant actions for that app.
-- **Pocket clipboard slots (in memory only):** Temporary clips placed into Pocket stay in memory while Flick is running and are cleared when Flick exits.
+- **Pocket clipboard slots (in memory until copied):** Items placed into Pocket's 4 slots stay in memory while Flick is running and are cleared when Flick exits. However, when you explicitly click a slot or press `1–4` to copy an item to the Windows clipboard, Flick sets the clipboard with persistence enabled (`Clipboard.SetDataObject(..., copy: true)`) so that copied item **remains on your Windows clipboard (and in Windows Clipboard History, if enabled) after Flick exits** until overwritten or cleared by you or Windows.
 
 ## Network access
 - **Microsoft Store build:** Makes **no network requests**. Updates are delivered exclusively through the Microsoft Store.

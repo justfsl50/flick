@@ -11,13 +11,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 8.0.x
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: python verify_downloads.py
@@ -47,10 +47,10 @@ jobs:
           }
           powershell -ExecutionPolicy Bypass -File .\store\build-msix.ps1
           if ($LASTEXITCODE) {exit 1}
-          python -c "import glob, zipfile, xml.etree.ElementTree as ET; ver=open('VERSION').read().strip()+'.0'; p=glob.glob('bin/store/*.msix')[0]; z=zipfile.ZipFile(p); names=z.namelist(); required={'Flick.exe','AppxManifest.xml','LICENSE.txt','Assets/StoreLogo.png','Assets/Square44x44Logo.png','Assets/Square150x150Logo.png','Assets/Square310x310Logo.png','Assets/Wide310x150Logo.png','Assets/SplashScreen.png'}; assert required.issubset(set(names)), (required-set(names), names); assert not any('StoreListing-' in n for n in names), names; root=ET.fromstring(z.read('AppxManifest.xml')); ns={'m':'http://schemas.microsoft.com/appx/manifest/foundation/windows10','u':'http://schemas.microsoft.com/appx/manifest/uap/windows10','u5':'http://schemas.microsoft.com/appx/manifest/uap/windows10/5'}; ident=root.find('m:Identity',ns); props=root.find('m:Properties',ns); tdf=root.find('m:Dependencies/m:TargetDeviceFamily',ns); assert ident.attrib['Name']=='FaisalAnsari.FlickGestureControl', ident.attrib; assert ident.attrib['Publisher']=='CN=000657AC-E11D-41EC-88D2-DF61BA551E07', ident.attrib; assert ident.attrib['Version']==ver, ident.attrib; assert tdf.attrib['MinVersion']=='10.0.17763.0', tdf.attrib; assert tdf.attrib['MaxVersionTested']=='10.0.26100.0', tdf.attrib; assert props.find('m:DisplayName',ns).text=='Flick Gesture Control'; assert props.find('m:PublisherDisplayName',ns).text=='Faisal Ansari'; ve=root.find('.//u:VisualElements',ns); assert ve.attrib['DisplayName']=='Flick Gesture Control'; st=root.find('.//u5:StartupTask',ns); assert st.attrib['DisplayName']=='Flick Gesture Control'; exe=z.read('Flick.exe'); assert b'WebClient' not in exe and b'keybd_event' not in exe and b'mouse_event' not in exe, 'Unexpected API symbol in Store EXE'; print('MSIX verified:', p, len(names), 'entries')"
+          python -c "import glob, zipfile, xml.etree.ElementTree as ET; ver=open('VERSION').read().strip()+'.0'; p=glob.glob('bin/store/*.msix')[0]; z=zipfile.ZipFile(p); names=z.namelist(); required={'Flick.exe','AppxManifest.xml','LICENSE.txt','Assets/StoreLogo.png','Assets/Square44x44Logo.png','Assets/Square150x150Logo.png','Assets/Square310x310Logo.png','Assets/Wide310x150Logo.png','Assets/SplashScreen.png'}; assert required.issubset(set(names)), (required-set(names), names); assert not any('StoreListing-' in n for n in names), names; root=ET.fromstring(z.read('AppxManifest.xml')); ns={'m':'http://schemas.microsoft.com/appx/manifest/foundation/windows10','u':'http://schemas.microsoft.com/appx/manifest/uap/windows10','u5':'http://schemas.microsoft.com/appx/manifest/uap/windows10/5'}; ident=root.find('m:Identity',ns); props=root.find('m:Properties',ns); tdf=root.find('m:Dependencies/m:TargetDeviceFamily',ns); assert ident.attrib['Name']=='FaisalAnsari.FlickGestureControl', ident.attrib; assert ident.attrib['Publisher']=='CN=000657AC-E11D-41EC-88D2-DF61BA551E07', ident.attrib; assert ident.attrib['Version']==ver, ident.attrib; assert tdf.attrib['MinVersion']=='10.0.17763.0', tdf.attrib; assert tdf.attrib['MaxVersionTested']=='10.0.26100.0', tdf.attrib; assert props.find('m:DisplayName',ns).text=='Flick Gesture Control'; assert props.find('m:PublisherDisplayName',ns).text=='Faisal Ansari'; ve=root.find('.//u:VisualElements',ns); assert ve.attrib['DisplayName']=='Flick Gesture Control'; st=root.find('.//u5:StartupTask',ns); assert st.attrib['DisplayName']=='Flick Gesture Control'; exe=z.read('Flick.exe'); standalone=open('bin/Flick.exe','rb').read(); assert b'WebClient' in standalone, 'Expected updater in standalone EXE'; assert b'WebClient' not in exe and b'keybd_event' not in exe and b'mouse_event' not in exe, 'Unexpected API symbol in Store EXE'; print('MSIX verified:', p, len(names), 'entries; Store/standalone separation confirmed')"
           if ($LASTEXITCODE) {exit 1}
       - if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-render
           path: |
@@ -90,7 +90,11 @@ jobs:
             (Resolve-Path "bin\Flick-$ver-x64.msi").Path,
             (Resolve-Path "bin\store\Flick-$ver-x64.msix").Path
           )
-          Write-Host "=== PE VersionInfo ==="
+          Write-Host "=== Binary Sizes & PE VersionInfo ==="
+          foreach ($t in $targets) {
+            $fi = Get-Item $t
+            Write-Host ("{0}: {1} bytes" -f $fi.Name, $fi.Length)
+          }
           foreach ($exe in @($targets[0], $targets[1])) {
             $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
             Write-Host ("{0}: Product='{1}' Company='{2}' FileVersion='{3}' Description='{4}'" -f (Split-Path $exe -Leaf), $vi.ProductName, $vi.CompanyName, $vi.FileVersion, $vi.FileDescription)
@@ -100,31 +104,70 @@ jobs:
             $sig = Get-AuthenticodeSignature $t
             Write-Host ("{0}: {1}" -f (Split-Path $t -Leaf), $sig.Status)
           }
-          Write-Host "=== Microsoft Defender On-Demand Scan ==="
+          Write-Host "=== WACK Availability ==="
+          $wack = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          Write-Host ("appcert.exe present: {0} ({1})" -f (Test-Path $wack), $wack)
+          Write-Host "=== Microsoft Defender On-Demand Scan (Mandatory) ==="
           $mp = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform" -Directory -ErrorAction SilentlyContinue |
             Sort-Object Name -Descending | ForEach-Object { Join-Path $_.FullName "MpCmdRun.exe" } |
             Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $mp -and (Test-Path "$env:ProgramFiles\Windows Defender\MpCmdRun.exe")) {
             $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
           }
-          if ($mp) {
-            foreach ($t in $targets) {
-              & $mp -Scan -ScanType 3 -File $t
-              if ($LASTEXITCODE -ne 0) { throw "Microsoft Defender flagged or failed to scan $t (exit $LASTEXITCODE)" }
-              Write-Host ("Defender clean: {0}" -f (Split-Path $t -Leaf))
-            }
-          } else {
-            Write-Warning "MpCmdRun.exe not found on runner."
+          if (-not $mp) {
+            throw "Microsoft Defender MpCmdRun.exe not found; refusing to pass release checks without a completed scan."
+          }
+          Write-Host "Scanner: $mp"
+          try {
+            $ds = Get-MpComputerStatus
+            Write-Host ("Defender: Engine={0} AVSig={1} RealTime={2}" -f $ds.AMEngineVersion, $ds.AntivirusSignatureVersion, $ds.RealTimeProtectionEnabled)
+          } catch {
+            Write-Host "Get-MpComputerStatus unavailable: $($_.Exception.Message)"
+          }
+          foreach ($t in $targets) {
+            & $mp -Scan -ScanType 3 -File $t
+            if ($LASTEXITCODE -ne 0) { throw "Microsoft Defender flagged or failed to scan $t (exit $LASTEXITCODE)" }
+            Write-Host ("Defender clean: {0}" -f (Split-Path $t -Leaf))
           }
       - if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
+        env:
+          FLICK_BENCH: '1'
+        run: |
+          Write-Host "=== FLICK_BENCH (30s idle sample in Smoke.exe) ==="
+          bin\Smoke.exe
+          Write-Host "=== Real Flick.exe --background Metrics ==="
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          $proc = Start-Process -FilePath (Resolve-Path "bin\Flick.exe").Path -ArgumentList "--background" -PassThru
+          while (-not $proc.HasExited -and $proc.WorkingSet64 -eq 0 -and $sw.ElapsedMilliseconds -lt 5000) { Start-Sleep -Milliseconds 10 }
+          $startMs = $sw.ElapsedMilliseconds
+          Start-Sleep -Seconds 2
+          $proc.Refresh()
+          $cpu0 = $proc.TotalProcessorTime
+          $pm0 = $proc.PrivateMemorySize64 / 1MB
+          $ws0 = $proc.WorkingSet64 / 1MB
+          $t0 = [System.Diagnostics.Stopwatch]::StartNew()
+          Start-Sleep -Seconds 15
+          $proc.Refresh()
+          $pm1 = $proc.PrivateMemorySize64 / 1MB
+          $ws1 = $proc.WorkingSet64 / 1MB
+          Start-Sleep -Seconds 15
+          $proc.Refresh()
+          $t0.Stop()
+          $cpu1 = $proc.TotalProcessorTime
+          $pm2 = $proc.PrivateMemorySize64 / 1MB
+          $ws2 = $proc.WorkingSet64 / 1MB
+          $cpuPct = 100.0 * ($cpu1 - $cpu0).TotalSeconds / $t0.Elapsed.TotalSeconds
+          Write-Host ("Startup~={0}ms | CPU={1:F3}% of 1 core over {2:F2}s | Private={3:F2}->{4:F2}->{5:F2} MiB | WorkingSet={6:F2}->{7:F2}->{8:F2} MiB" -f $startMs, $cpuPct, $t0.Elapsed.TotalSeconds, $pm0, $pm1, $pm2, $ws0, $ws1, $ws2)
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
         with:
           name: windows-packages
           path: |
             bin/Flick.exe
             bin/Flick-*-x64.msi
       - if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-store-msix
           path: |
