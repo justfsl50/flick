@@ -5,7 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Windows.Forms;
 
-sealed class Studio : Form
+sealed class Studio : Form, IThemeAware
 {
     readonly Settings options;
     readonly Switch enabled = new Switch();
@@ -270,10 +270,13 @@ sealed class Studio : Form
         message = "Hold right click and drag to test";
         ClosePicker();
 
+        bool navFocused = false;
         for (int i = 0; i < 4; i++) {
+            if (nav[i].Focused) navFocused = true;
             nav[i].Chosen = i == page;
             nav[i].Invalidate();
         }
+        if (navFocused && page >= 0 && page < nav.Length) nav[page].Focus();
         for (int i = 0; i < 3; i++) {
             tabs[i].Visible = page == 0;
             tabs[i].Chosen = i == section;
@@ -761,7 +764,7 @@ sealed class Studio : Form
             options.Theme = (ThemeMode)i;
             Style.SetTheme(options.Theme);
             SelectGroup(themeChips, i);
-            ApplyTheme();
+            if (Visible) Style.RefreshOpenForms(); else ApplyTheme();
         });
         SelectGroup(themeChips, (int)options.Theme);
 
@@ -1010,7 +1013,7 @@ sealed class Studio : Form
         base.Dispose(disposing);
     }
 
-    internal void ApplyTheme()
+    public void ApplyTheme()
     {
         BackColor = Style.Paper;
         ForeColor = Style.Ink;
@@ -1577,7 +1580,7 @@ sealed class Studio : Form
         }
     }
 
-    sealed class AppPickerPopup : Form
+    sealed class AppPickerPopup : Form, IThemeAware
     {
         readonly List<PickerItem> all;
         readonly List<PickerItem> filtered = new List<PickerItem>();
@@ -1626,6 +1629,18 @@ sealed class Studio : Form
 
             Shown += delegate { search.Focus(); };
             Deactivate += delegate { Close(); };
+        }
+
+        public void ApplyTheme()
+        {
+            BackColor = Style.Surface;
+            ForeColor = Style.Ink;
+            Style.ApplyChromeNow(this);
+            search.BackColor = Style.InputBg;
+            search.ForeColor = Style.Ink;
+            list.BackColor = Style.Surface;
+            list.ForeColor = Style.Ink;
+            Invalidate(true);
         }
 
         protected override void OnSizeChanged(EventArgs e)
@@ -1749,7 +1764,7 @@ sealed class Studio : Form
         public override string ToString() { return Label; }
     }
 
-    sealed class ExcludedAppsDialog : Form
+    sealed class ExcludedAppsDialog : Form, IThemeAware
     {
         readonly Settings options;
         readonly ListBox list = new ListBox();
@@ -1843,14 +1858,33 @@ sealed class Studio : Form
                     list.Items.Add(options.ExcludedApps[i]);
             }
         }
+
+        public void ApplyTheme()
+        {
+            BackColor = Style.Paper;
+            ForeColor = Style.Ink;
+            Style.ApplyChromeNow(this);
+            input.BackColor = Style.InputBg;
+            input.ForeColor = Style.Ink;
+            list.BackColor = Style.Surface;
+            list.ForeColor = Style.Ink;
+            note.BackColor = Style.Paper;
+            note.ForeColor = Style.Subtle;
+            foreach (Control c in Controls) {
+                if (c is Chip) c.BackColor = Style.Paper;
+            }
+            Invalidate(true);
+        }
     }
 
-    sealed class HotkeyDialog : Form
+    sealed class HotkeyDialog : Form, IThemeAware
     {
         public string SelectedHotkey;
+        readonly Label title;
         readonly Label readout = new Label();
         readonly Label status = new Label();
         readonly Chip saveBtn = new Chip { Text = "Save", Primary = true, Compact = true };
+        int statusKind;
 
         public HotkeyDialog(string current)
         {
@@ -1867,7 +1901,7 @@ sealed class Studio : Form
             KeyPreview = true;
             Icon = Style.AppIcon;
 
-            var title = new Label {
+            title = new Label {
                 Text = "Press a modifier + key combination (e.g. Ctrl+Alt+F):",
                 Bounds = new Rectangle(20, 18, 340, 22),
                 ForeColor = Style.Muted,
@@ -1896,6 +1930,7 @@ sealed class Studio : Form
             defBtn.Click += delegate {
                 SelectedHotkey = Settings.DefaultQuickAssignHotkey;
                 readout.Text = SelectedHotkey;
+                statusKind = 1;
                 status.ForeColor = Style.Success;
                 status.Text = "Restored default: " + SelectedHotkey;
                 saveBtn.Enabled = true;
@@ -1911,6 +1946,7 @@ sealed class Studio : Form
             saveBtn.Click += delegate {
                 uint m, v;
                 if (!Settings.ParseHotKey(SelectedHotkey, out m, out v)) {
+                    statusKind = 2;
                     status.ForeColor = Style.Danger;
                     status.Text = "Press a modifier (Ctrl/Alt/Shift) + key first.";
                     return;
@@ -1920,6 +1956,22 @@ sealed class Studio : Form
             };
             Controls.Add(saveBtn);
             CancelButton = cancelBtn;
+        }
+
+        public void ApplyTheme()
+        {
+            BackColor = Style.Paper;
+            ForeColor = Style.Ink;
+            Style.ApplyChromeNow(this);
+            if (title != null) { title.BackColor = Style.Paper; title.ForeColor = Style.Muted; }
+            readout.BackColor = Style.InputBg;
+            readout.ForeColor = Style.Ink;
+            status.BackColor = Style.Paper;
+            status.ForeColor = statusKind == 1 ? Style.Success : (statusKind == 2 ? Style.Danger : Style.Subtle);
+            foreach (Control c in Controls) {
+                if (c is Chip) c.BackColor = Style.Paper;
+            }
+            Invalidate(true);
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
@@ -1933,9 +1985,11 @@ sealed class Studio : Form
                 if (Settings.ParseHotKey(formatted, out m, out v)) {
                     SelectedHotkey = formatted;
                     readout.Text = formatted;
+                    statusKind = 1;
                     status.ForeColor = Style.Success;
                     status.Text = "Ready — click Save & close in Settings to register.";
                 } else {
+                    statusKind = 2;
                     status.ForeColor = Style.Danger;
                     status.Text = "Include Ctrl, Alt, or Shift with A–Z, 0–9, or F1–F16.";
                 }

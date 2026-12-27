@@ -1,5 +1,6 @@
 # Flick 1.10.0
 
+- **Quiet Precision design system:** Native Dark, Light, and System themes synced live with Windows `AppsUseLightTheme` and DWM chrome, restrained WCAG AA violet accents, `Segoe UI Variable` + `Cascadia Mono` typography, an adaptive charcoal/ceramic radial compass, and keyboard-first Settings navigation (`Ctrl+K`/`/`, `Ctrl+1`–`4`, `Ctrl+S`, `Esc`, arrow keys/`Enter`/`Delete`).
 - **Per-app exclusions:** Disable or re-enable Flick for the active app directly from the tray menu (`Disable Flick in <App>`), and manage custom exclusions from **About & Utilities → Excluded applications**. Built-in safety exclusions for password managers, security/UAC prompts, and anti-cheat games remain always on.
 - **Timed pause:** Pause gestures for **15 minutes**, **1 hour**, or **Until resumed** from the tray menu. Uses a distinct dimmed/amber paused tray icon, displays remaining time in the tray tooltip, and tracks UTC time accurately across sleep and wake with no extra timers.
 - **Configurable QuickAssign shortcut:** Change, disable, or restore the global QuickAssign shortcut (default `Ctrl+Alt+F`) with conflict detection and fallback reminders for **Hold right-click + E** and the tray menu.

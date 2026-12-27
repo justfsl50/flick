@@ -201,8 +201,9 @@ sealed partial class Flick : Form
         if (!preview.IsDisposed) preview.Invalidate();
         if (!modeCue.IsDisposed) modeCue.Invalidate();
         if (!toast.IsDisposed) toast.Invalidate();
-        if (studio != null && !studio.IsDisposed) studio.ApplyTheme();
-        if (pocket != null && !pocket.IsDisposed) pocket.ApplyTheme();
+        Style.RefreshOpenForms();
+        if (studio != null && !studio.IsDisposed && !studio.Visible) studio.ApplyTheme();
+        if (pocket != null && !pocket.IsDisposed && !pocket.Visible) pocket.ApplyTheme();
     }
 
     Flick()

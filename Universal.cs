@@ -117,7 +117,7 @@ sealed partial class Flick
     }
     void OnUserPreferenceChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
     {
-        if (e.Category == Microsoft.Win32.UserPreferenceCategory.General && options.Theme == ThemeMode.System && Style.RefreshSystemTheme()) {
+        if (e.Category == Microsoft.Win32.UserPreferenceCategory.General && Style.RefreshSystemTheme()) {
             if (IsHandleCreated && !IsDisposed) {
                 try { BeginInvoke((Action)RefreshTheme); } catch (InvalidOperationException) { }
             }

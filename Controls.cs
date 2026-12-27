@@ -6,6 +6,11 @@ using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
+interface IThemeAware
+{
+    void ApplyTheme();
+}
+
 static class Style
 {
     // "Quiet Precision" design tokens: neutral charcoal (Dark) / calm ceramic (Light)
@@ -30,6 +35,18 @@ static class Style
         bool prev = isLight;
         isLight = ResolveSystemLight();
         return isLight != prev;
+    }
+
+    public static void RefreshOpenForms()
+    {
+        Form[] open = new Form[Application.OpenForms.Count];
+        Application.OpenForms.CopyTo(open, 0);
+        for (int i = 0; i < open.Length; i++) {
+            var f = open[i];
+            if (f == null || f.IsDisposed) continue;
+            var aware = f as IThemeAware;
+            if (aware != null) aware.ApplyTheme();
+        }
     }
 
     static bool ResolveSystemLight()

@@ -5,7 +5,7 @@ using System.Drawing.Text;
 using System.Windows.Forms;
 
 // Compact frosted popover to bind a shortcut for the foreground app without opening Start menu.
-sealed class QuickAssign : Form
+sealed class QuickAssign : Form, IThemeAware
 {
     readonly Settings options;
     readonly string appId;
@@ -304,6 +304,29 @@ sealed class QuickAssign : Form
             statusLabel.ForeColor = Style.Danger;
             statusLabel.Text = "Invalid shortcut for this direction or app.";
         }
+    }
+
+    public void ApplyTheme()
+    {
+        BackColor = Style.Paper;
+        ForeColor = Style.Ink;
+        Style.ApplyChromeNow(this);
+        closeBtn.ForeColor = Style.Muted;
+        for (int i = 0; i < dirChips.Length; i++) {
+            if (dirChips[i] != null) dirChips[i].BackColor = Style.Surface;
+        }
+        if (presetChips != null) {
+            for (int i = 0; i < presetChips.Length; i++) {
+                if (presetChips[i] != null) presetChips[i].BackColor = Style.Surface;
+            }
+        }
+        moreBtn.BackColor = Style.Surface;
+        saveBtn.BackColor = Style.Surface;
+        cancelBtn.BackColor = Style.Surface;
+        keyBox.BackColor = Style.InputBg;
+        keyBox.ForeColor = Style.Ink;
+        UpdateStatus();
+        Invalidate(true);
     }
 
     void TrySave()

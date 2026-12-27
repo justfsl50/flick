@@ -5,7 +5,7 @@ using System.Drawing.Text;
 using System.Windows.Forms;
 
 // Practice uses the same recognizer as the hook without dispatching input.
-sealed class Guide : Form
+sealed class Guide : Form, IThemeAware
 {
     readonly int threshold;
     readonly Pad practice = new Pad();
@@ -13,7 +13,9 @@ sealed class Guide : Form
     readonly Chip skip = new Chip { Text = "Hide to tray" };
     readonly Chip openSettings = new Chip { Text = "Open settings", Primary = true };
     readonly CheckBox showOnLaunch = new DarkCheck();
+    readonly Label titleLabel, subtitleLabel;
     readonly Label feedback;
+    bool feedbackActive;
     Chord chord;
     Point start, pointer;
     bool completed;
@@ -41,8 +43,8 @@ sealed class Guide : Form
         StartPosition = showSetupControls ? FormStartPosition.CenterScreen : FormStartPosition.CenterParent;
         DoubleBuffered = true;
 
-        AddLabel(showSetupControls ? "Quick setup" : "Try an upward flick", new Rectangle(28, 22, 604, 38), 24, Style.Ink, true);
-        AddLabel(
+        titleLabel = AddLabel(showSetupControls ? "Quick setup" : "Try an upward flick", new Rectangle(28, 22, 604, 38), 24, Style.Ink, true);
+        subtitleLabel = AddLabel(
             showSetupControls
                 ? "Safe practice pad \u2014 hold right click and drag up to rehearse without affecting your apps."
                 : "Hold right click inside the pad, drag straight up, then release.",
@@ -164,9 +166,30 @@ sealed class Guide : Form
 
     void UpdateFeedback(string text)
     {
+        feedbackActive = true;
         feedback.ForeColor = completed ? Style.Success : Style.Ink;
         if (feedback.Text != text) feedback.Text = text;
         practice.Invalidate();
+    }
+
+    public void ApplyTheme()
+    {
+        BackColor = Style.Paper;
+        ForeColor = Style.Ink;
+        Style.ApplyChromeNow(this);
+        if (titleLabel != null) { titleLabel.BackColor = Style.Paper; titleLabel.ForeColor = Style.Ink; }
+        if (subtitleLabel != null) { subtitleLabel.BackColor = Style.Paper; subtitleLabel.ForeColor = Style.Muted; }
+        if (feedback != null) {
+            feedback.BackColor = Style.Paper;
+            feedback.ForeColor = !feedbackActive ? Style.Muted : (completed ? Style.Success : Style.Ink);
+        }
+        showOnLaunch.BackColor = Style.Paper;
+        showOnLaunch.ForeColor = Style.Muted;
+        finish.BackColor = Style.Paper;
+        skip.BackColor = Style.Paper;
+        openSettings.BackColor = Style.Paper;
+        practice.BackColor = Style.Paper;
+        Invalidate(true);
     }
 
     void DrawPractice(object sender, PaintEventArgs e)

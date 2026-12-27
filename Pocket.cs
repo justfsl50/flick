@@ -5,7 +5,7 @@ using System.Drawing.Text;
 using System.IO;
 using System.Windows.Forms;
 
-sealed class Pocket : Form
+sealed class Pocket : Form, IThemeAware
 {
     readonly Label status = new Label();
     readonly object[] slots = new object[4];
@@ -274,7 +274,7 @@ sealed class Pocket : Form
         base.Dispose(disposing);
     }
 
-    internal void ApplyTheme()
+    public void ApplyTheme()
     {
         BackColor = Style.Paper;
         ForeColor = Style.Ink;
@@ -282,6 +282,7 @@ sealed class Pocket : Form
         add.BackColor = Style.Paper;
         history.BackColor = Style.Paper;
         clean.BackColor = Style.Paper;
+        status.BackColor = Style.Paper;
         status.ForeColor = Style.Subtle;
         for (int i = 0; i < 4; i++) {
             if (paste[i] != null) paste[i].BackColor = Style.Paper;

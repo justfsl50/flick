@@ -843,6 +843,56 @@ sealed partial class Flick {
             if(!String.IsNullOrEmpty(f.quickHotkeyError))throw new Exception("Disabling hotkey left error");
             f.ApplyQuickAssignHotkey("Ctrl+Alt+F");
             if(!String.IsNullOrEmpty(f.quickHotkeyError))throw new Exception("Restoring default hotkey left error");
+
+            try{
+                Style.SetTheme(ThemeMode.Dark);
+                var cfg=new Settings{Theme=ThemeMode.Dark};
+                var exType=typeof(Studio).GetNestedType("ExcludedAppsDialog",System.Reflection.BindingFlags.NonPublic);
+                var hkType=typeof(Studio).GetNestedType("HotkeyDialog",System.Reflection.BindingFlags.NonPublic);
+                if(exType==null || hkType==null)throw new Exception("Studio dialog types not found");
+                using(var qa=new QuickAssign(cfg,"TestApp",cfg.Find("@all"),Command.Open,new System.Drawing.Point(400,300),new System.Drawing.Rectangle(0,0,1280,720)))
+                using(var gd=new Guide(true,56,false,true))
+                using(var ex=(Form)Activator.CreateInstance(exType,new object[]{cfg,"TestApp"}))
+                using(var hk=(Form)Activator.CreateInstance(hkType,new object[]{"Ctrl+Alt+F"})){
+                    Form[] forms=new Form[]{qa,gd,ex,hk};
+                    for(int i=0;i<forms.Length;i++){
+                        forms[i].StartPosition=FormStartPosition.Manual;
+                        forms[i].Location=new System.Drawing.Point(-30000,-30000);
+                        forms[i].ShowInTaskbar=false;
+                        forms[i].Show();
+                    }
+                    Application.DoEvents();
+
+                    Style.SetTheme(ThemeMode.Light);
+                    f.RefreshTheme();
+
+                    var qaBox=System.Linq.Enumerable.Single(System.Linq.Enumerable.OfType<TextBox>(qa.Controls));
+                    if(qa.BackColor!=Style.Paper || qaBox.BackColor!=Style.InputBg || qaBox.ForeColor!=Style.Ink)
+                        throw new Exception("QuickAssign did not refresh on theme change");
+
+                    if(gd.BackColor!=Style.Paper || gd.ForeColor!=Style.Ink)
+                        throw new Exception("Guide did not refresh on theme change");
+                    foreach(var lbl in System.Linq.Enumerable.OfType<Label>(gd.Controls)){
+                        if(lbl.BackColor!=Style.Paper)throw new Exception("Guide label BackColor did not refresh on theme change");
+                    }
+
+                    var exBox=System.Linq.Enumerable.Single(System.Linq.Enumerable.OfType<TextBox>(ex.Controls));
+                    var exList=System.Linq.Enumerable.Single(System.Linq.Enumerable.OfType<ListBox>(ex.Controls));
+                    if(ex.BackColor!=Style.Paper || exBox.BackColor!=Style.InputBg || exList.BackColor!=Style.Surface)
+                        throw new Exception("ExcludedAppsDialog did not refresh on theme change");
+
+                    if(hk.BackColor!=Style.Paper || hk.ForeColor!=Style.Ink)
+                        throw new Exception("HotkeyDialog did not refresh on theme change");
+                    bool foundReadout=false;
+                    foreach(var lbl in System.Linq.Enumerable.OfType<Label>(hk.Controls)){
+                        if(lbl.BackColor==Style.InputBg && lbl.ForeColor==Style.Ink)foundReadout=true;
+                    }
+                    if(!foundReadout)throw new Exception("HotkeyDialog readout did not refresh on theme change");
+                }
+            }finally{
+                Style.SetTheme(ThemeMode.Dark);
+                f.RefreshTheme();
+            }
         }
     }
     static readonly System.Collections.Generic.List<ushort> capturedTabs=new System.Collections.Generic.List<ushort>();
