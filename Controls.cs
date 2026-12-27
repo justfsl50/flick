@@ -39,9 +39,9 @@ static class Style
 
     public static void RefreshOpenForms()
     {
-        Form[] open = new Form[Application.OpenForms.Count];
-        Application.OpenForms.CopyTo(open, 0);
-        for (int i = 0; i < open.Length; i++) {
+        var open = new List<Form>();
+        foreach (Form f in Application.OpenForms) open.Add(f);
+        for (int i = 0; i < open.Count; i++) {
             var f = open[i];
             if (f == null || f.IsDisposed) continue;
             var aware = f as IThemeAware;
