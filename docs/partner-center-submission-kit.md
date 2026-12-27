@@ -13,7 +13,7 @@ Prepared for the first Microsoft Store submission (`1.10.0.0`, `x64`, Desktop Br
 | **Package version** | `1.10.0.0` |
 | **Architecture** | `x64` (`Windows.Desktop`, MinVersion `10.0.17763.0`, MaxVersionTested `10.0.26100.0`) |
 | **Exact MSIX file to upload** | `dist/Flick-1.10.0-x64.msix` (unsigned; Microsoft signs automatically after certification) |
-| **SHA-256** | `06d979f37af320170e5e9516a87ed7836957f49839c17a1b6876ec79b5c5b6f9` |
+| **SHA-256** | `023f3ca4871d17324f29ac4a49138001e9147dbf14a36a448424ffbbfb659e11` |
 
 ## 2. Store Listing Copy
 
