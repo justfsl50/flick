@@ -81,11 +81,11 @@ static class Style
     // Semantic ink tokens
     public static Color Ink { get { return isLight ? Color.FromArgb(20, 20, 26) : Color.FromArgb(243, 243, 246); } }
     public static Color Muted { get { return isLight ? Color.FromArgb(90, 90, 104) : Color.FromArgb(160, 160, 173); } }
-    public static Color Subtle { get { return isLight ? Color.FromArgb(132, 132, 148) : Color.FromArgb(112, 112, 126); } }
+    public static Color Subtle { get { return isLight ? Color.FromArgb(106, 106, 122) : Color.FromArgb(136, 136, 152); } }
 
     // Restrained violet accent tokens (Dark button fill #6E52E8 gives 5.20:1 contrast with white text)
     public static Color Accent { get { return isLight ? Color.FromArgb(103, 73, 230) : Color.FromArgb(110, 82, 232); } }
-    public static Color AccentHover { get { return isLight ? Color.FromArgb(88, 59, 212) : Color.FromArgb(126, 100, 242); } }
+    public static Color AccentHover { get { return isLight ? Color.FromArgb(88, 59, 212) : Color.FromArgb(120, 92, 236); } }
     public static Color AccentPressed { get { return isLight ? Color.FromArgb(74, 48, 188) : Color.FromArgb(92, 66, 212); } }
     public static Color AccentTint { get { return isLight ? Color.FromArgb(240, 237, 255) : Color.FromArgb(32, 28, 54); } }
     public static Color AccentTintHover { get { return isLight ? Color.FromArgb(230, 224, 255) : Color.FromArgb(42, 36, 70); } }
@@ -94,9 +94,9 @@ static class Style
     public static Color Blue { get { return isLight ? Color.FromArgb(86, 56, 208) : Color.FromArgb(178, 162, 255); } }
 
     // Status & keycap tokens
-    public static Color Success { get { return isLight ? Color.FromArgb(26, 152, 92) : Color.FromArgb(61, 214, 140); } }
+    public static Color Success { get { return isLight ? Color.FromArgb(18, 118, 67) : Color.FromArgb(61, 214, 140); } }
     public static Color SuccessTint { get { return isLight ? Color.FromArgb(230, 247, 238) : Color.FromArgb(20, 46, 34); } }
-    public static Color Danger { get { return isLight ? Color.FromArgb(214, 52, 58) : Color.FromArgb(245, 92, 98); } }
+    public static Color Danger { get { return isLight ? Color.FromArgb(194, 40, 46) : Color.FromArgb(245, 92, 98); } }
     public static Color DangerTint { get { return isLight ? Color.FromArgb(253, 237, 238) : Color.FromArgb(52, 24, 28); } }
     public static Color DangerPressed { get { return isLight ? Color.FromArgb(249, 220, 222) : Color.FromArgb(68, 28, 32); } }
     public static Color KeyCapShadow { get { return isLight ? Color.FromArgb(216, 216, 226) : Color.FromArgb(10, 10, 13); } }
@@ -306,16 +306,23 @@ static class Style
         }
     }
 
+    static float QuantizeFontSize(float size)
+    {
+        float clamped = Math.Max(6f, Math.Min(72f, size));
+        return (float)Math.Round(clamped * 2f) / 2f;
+    }
+
     public static Font Font(float size, bool semibold)
     {
-        bool display = size >= 18f;
-        int key = ((int)Math.Round(size * 10f) << 3) | (display ? 4 : 0) | (semibold ? 1 : 0);
+        float q = QuantizeFontSize(size);
+        bool display = q >= 18f;
+        int key = ((int)Math.Round(q * 2f) << 3) | (display ? 4 : 0) | (semibold ? 1 : 0);
         lock (FontGate) {
             Font f;
             if (!FontCache.TryGetValue(key, out f)) {
                 string family = display ? (semibold ? DisplaySemi : DisplayRegular) : (semibold ? TextSemi : TextRegular);
                 FontStyle style = semibold && (display ? DisplaySemiBoldFlag : TextSemiBoldFlag) ? FontStyle.Bold : FontStyle.Regular;
-                f = new Font(family, size, style, GraphicsUnit.Pixel);
+                f = new Font(family, q, style, GraphicsUnit.Pixel);
                 FontCache[key] = f;
             }
             return f;
@@ -324,11 +331,12 @@ static class Style
 
     public static Font Mono(float size, bool bold)
     {
-        int key = ((int)Math.Round(size * 10f) << 3) | (bold ? 3 : 2);
+        float q = QuantizeFontSize(size);
+        int key = ((int)Math.Round(q * 2f) << 3) | (bold ? 3 : 2);
         lock (FontGate) {
             Font f;
             if (!FontCache.TryGetValue(key, out f)) {
-                f = new Font(MonoFamily, size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+                f = new Font(MonoFamily, q, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
                 FontCache[key] = f;
             }
             return f;
@@ -393,7 +401,7 @@ static class Style
         int gap = Math.Max(3, (int)((parts.Length >= 3 ? 3.5f : 5f) * ks));
         int total = 0;
         int[] widths = new int[parts.Length];
-        Font mf = Mono(11.5f * ks, true);
+        Font mf = null;
         for (int attempt = 0; attempt < 2; attempt++) {
             float padX = (parts.Length >= 3 ? 10f : 14f) * ks;
             float minW = (parts.Length >= 3 ? 21f : 26f) * ks;

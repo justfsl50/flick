@@ -34,14 +34,14 @@
       <uap:VisualElements
         DisplayName="Flick Gesture Control"
         Description="Right-click mouse gestures and radial compass for Windows apps."
-        BackgroundColor="#101012"
+        BackgroundColor="#121215"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
         <uap:DefaultTile
           Wide310x150Logo="Assets\Wide310x150Logo.png"
           Square310x310Logo="Assets\Square310x310Logo.png"
           ShortName="Flick" />
-        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#101012" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#121215" />
       </uap:VisualElements>
       <Extensions>
         <!-- Opt-in startup task: keeps Store uninstall clean with zero orphaned HKCU\...\Run entries.

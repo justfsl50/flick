@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 sealed class Studio : Form, IThemeAware
@@ -80,6 +81,7 @@ sealed class Studio : Form, IThemeAware
     public bool Saved;
     public Action OpenPocket;
     public Action CheckForUpdates;
+    public Action OnThemeChanged;
     public string ActiveAppName;
     public string QuickAssignHotkeyError;
 
@@ -88,7 +90,7 @@ sealed class Studio : Form, IThemeAware
     void ComputeMetrics()
     {
         if (ClientSize.Width > 200 && ClientSize.Height > 200) {
-            float fit = Math.Min(ClientSize.Width / 960f, ClientSize.Height / 680f);
+            float fit = (float)Math.Round(Math.Min(ClientSize.Width / 960f, ClientSize.Height / 680f) * 20f) / 20f;
             ui = Math.Max(0.85f, Math.Min(rawUi, fit));
         } else {
             ui = rawUi;
@@ -726,6 +728,7 @@ sealed class Studio : Form, IThemeAware
             actions.Items.Add(commands);
             actions.Opening += delegate {
                 while (commands.DropDownItems.Count > 0) commands.DropDownItems[0].Dispose();
+                if (current == null) { commands.Visible = false; return; }
                 commands.Visible = current.App != "@shell";
                 foreach (var pair in Shortcuts.For(current)) {
                     var preset = pair;
@@ -764,7 +767,9 @@ sealed class Studio : Form, IThemeAware
             options.Theme = (ThemeMode)i;
             Style.SetTheme(options.Theme);
             SelectGroup(themeChips, i);
-            if (Visible) Style.RefreshOpenForms(); else ApplyTheme();
+            if (OnThemeChanged != null) OnThemeChanged();
+            else if (Visible) Style.RefreshOpenForms();
+            else ApplyTheme();
         });
         SelectGroup(themeChips, (int)options.Theme);
 
@@ -899,7 +904,7 @@ sealed class Studio : Form, IThemeAware
         openFolderBtn.Click += delegate {
             try {
                 System.IO.Directory.CreateDirectory(Settings.DataFolder);
-                System.Diagnostics.Process.Start("explorer.exe", "\"" + Settings.DataFolder + "\"");
+                System.Diagnostics.Process.Start("explorer.exe", "\"" + Settings.ResolvedDataFolder() + "\"");
             } catch (Exception ex) {
                 MessageBox.Show(this, ex.Message, "Could not open settings folder");
             }
@@ -1402,6 +1407,18 @@ sealed class Studio : Form, IThemeAware
         return true;
     }
 
+    static string DisplayBackupPath(string path)
+    {
+        if (String.IsNullOrEmpty(path) || !Settings.IsStoreBuild) return path;
+        string logical = Settings.DataFolder;
+        string resolved = Settings.ResolvedDataFolder();
+        if (!String.Equals(logical, resolved, StringComparison.OrdinalIgnoreCase) &&
+            path.StartsWith(logical, StringComparison.OrdinalIgnoreCase) &&
+            (path.Length == logical.Length || path[logical.Length] == '\\' || path[logical.Length] == '/'))
+            return resolved + path.Substring(logical.Length);
+        return path;
+    }
+
     void ImportSettings()
     {
         using (var dialog = new OpenFileDialog {
@@ -1415,7 +1432,7 @@ sealed class Studio : Form, IThemeAware
                 return;
             }
             if (!String.IsNullOrEmpty(backup))
-                MessageBox.Show(this, "Settings imported. Previous settings were backed up to:\n" + backup + "\n\nClick Save & close to apply.", "Import ready", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, "Settings imported. Previous settings were backed up to:\n" + DisplayBackupPath(backup) + "\n\nClick Save & close to apply.", "Import ready", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 
@@ -1433,7 +1450,7 @@ sealed class Studio : Form, IThemeAware
             return;
         }
         if (!String.IsNullOrEmpty(backup))
-            MessageBox.Show(this, "Defaults restored. Previous settings were backed up to:\n" + backup + "\n\nClick Save & close to apply.", "Reset ready", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, "Defaults restored. Previous settings were backed up to:\n" + DisplayBackupPath(backup) + "\n\nClick Save & close to apply.", "Reset ready", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     void OpenExternal(string url)
@@ -1582,6 +1599,10 @@ sealed class Studio : Form, IThemeAware
 
     sealed class AppPickerPopup : Form, IThemeAware
     {
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
+        const int EM_SETCUEBANNER = 0x1501;
+
         readonly List<PickerItem> all;
         readonly List<PickerItem> filtered = new List<PickerItem>();
         readonly Action<PickerItem> onPick;
@@ -1612,6 +1633,12 @@ sealed class Studio : Form, IThemeAware
             search.Bounds = new Rectangle(pad + (int)(26 * ui), pad + (int)(8 * ui), 300, (int)(22 * ui));
             search.TextChanged += delegate { ApplyFilter(); };
             search.KeyDown += HandleKey;
+            EventHandler applyCue = delegate {
+                if (search.IsHandleCreated)
+                    SendMessage(search.Handle, EM_SETCUEBANNER, (IntPtr)1, "Search " + all.Count + " apps\u2026");
+            };
+            search.HandleCreated += applyCue;
+            if (search.IsHandleCreated) applyCue(search, EventArgs.Empty);
 
             list.BorderStyle = BorderStyle.None;
             list.BackColor = Style.Surface;
@@ -1671,9 +1698,6 @@ sealed class Studio : Form, IThemeAware
             using (var pen = new Pen(Style.Muted, 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) {
                 g.DrawEllipse(pen, lx - 5 * ui, ly - 5 * ui, 9 * ui, 9 * ui);
                 g.DrawLine(pen, lx + 2.5f * ui, ly + 2.5f * ui, lx + 6.5f * ui, ly + 6.5f * ui);
-            }
-            if (search.Text.Length == 0) {
-                Style.Label(g, "Search " + all.Count + " apps…", new Rectangle(search.Left + 2, searchBox.Y, search.Width - 4, searchBox.Height), 13f * ui, Style.Subtle, false);
             }
         }
 

@@ -106,8 +106,10 @@ def main():
     place_framed(c, Image.open(renders / "QuickAssign.png"), 580, 600, 1445, 626, radius=22)
     c.convert("RGB").save(OUT / "StoreListing-3-QuickAssign.png", optimize=True)
 
-    # 4. Preferences (Light ceramic theme when available)
-    prefs_path = renders / "Preferences-Light.png"
+    # 4. Preferences (Store Light ceramic theme when available)
+    prefs_path = renders / "Store-Preferences-Light.png"
+    if not prefs_path.exists():
+        prefs_path = renders / "Preferences-Light.png"
     if not prefs_path.exists():
         prefs_path = renders / "Page2.png"
     c = backdrop()
@@ -115,8 +117,10 @@ def main():
     place_framed(c, Image.open(prefs_path), 1260, 790, W // 2, 636, radius=18)
     c.convert("RGB").save(OUT / "StoreListing-4-Preferences.png", optimize=True)
 
-    # 5. About & Utilities (v1.10.0)
-    about_path = renders / "About.png"
+    # 5. About & Utilities (Store build render when available)
+    about_path = renders / "Store-About.png"
+    if not about_path.exists():
+        about_path = renders / "About.png"
     if about_path.exists():
         c = backdrop()
         add_header(c, "Controls & Recovery", "Exclusions, shortcuts, and settings backups.", "Manage excluded apps, customize QuickAssign, reset safely, or open your settings folder.")

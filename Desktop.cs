@@ -19,7 +19,7 @@ sealed partial class Flick
     Rectangle area;
     Studio studio;
     QuickAssign quickAssign;
-    bool dragging, trayTipShown;
+    bool dragging, trayTipShown, applyingSettings;
     Point initial;
     int began,undoTime;
     IntPtr undoWindow;
@@ -27,6 +27,7 @@ sealed partial class Flick
     bool Save()
     {
 #if !FLICK_SMOKE
+        if(applyingSettings)return true;
         options.Close=close.Checked;options.Wheel=wheel.Checked;options.Anywhere=anywhere.Checked;
         try{options.Save();return true;}catch(Exception ex){
             tray.ShowBalloonTip(4000,"Cannot save settings",ex.Message,ToolTipIcon.Warning);
@@ -115,6 +116,7 @@ sealed partial class Flick
         form.Follow(String.IsNullOrEmpty(initialApp)?lastApp:initialApp,suggested);
         form.OpenPocket=OpenPocket;
         form.CheckForUpdates=delegate{CheckUpdates(true);};
+        form.OnThemeChanged=RefreshTheme;
         form.ActiveAppName=lastApp;
         form.QuickAssignHotkeyError=quickHotkeyError;
         form.FormClosed+=delegate{
@@ -132,25 +134,35 @@ sealed partial class Flick
                     return;
                 }
 #endif
-                options.Profiles=copy.Profiles;
-                options.WindowsFirst=copy.WindowsFirst;
-                options.Trails=copy.Trails;if(trailMenu!=null)trailMenu.Checked=copy.Trails;
-                options.Preview=copy.Preview;if(previewMenu!=null)previewMenu.Checked=copy.Preview;
-                options.Undo=copy.Undo;if(undoMenu!=null)undoMenu.Checked=copy.Undo;
-                close.Checked=copy.Close;
-                wheel.Checked=copy.Wheel;
-                options.DragThreshold=copy.DragThreshold;
-                options.CompassDelayMs=copy.CompassDelayMs;
-                options.Welcomed=true;
-                options.CheckUpdates=copy.CheckUpdates;
-                options.ShowSetupAtLaunch=copy.ShowSetupAtLaunch;
-                options.ExcludedApps=copy.ExcludedApps==null?new string[0]:(string[])copy.ExcludedApps.Clone();
-                options.QuickAssignHotkey=copy.QuickAssignHotkey;
-                options.Theme=copy.Theme;
-                options.Display=copy.Display;
-                options.Anywhere=copy.Anywhere;
-                for(int i=0;i<3;i++)choices[i].Checked=i==(int)copy.Display;
-                anywhere.Checked=copy.Anywhere;
+                applyingSettings=true;
+                try{
+                    options.Profiles=copy.Profiles;
+                    options.WindowsFirst=copy.WindowsFirst;
+                    options.Trails=copy.Trails;
+                    options.Preview=copy.Preview;
+                    options.Undo=copy.Undo;
+                    options.DragThreshold=copy.DragThreshold;
+                    options.CompassDelayMs=copy.CompassDelayMs;
+                    options.Welcomed=true;
+                    options.CheckUpdates=copy.CheckUpdates;
+                    options.ShowSetupAtLaunch=copy.ShowSetupAtLaunch;
+                    options.ExcludedApps=copy.ExcludedApps==null?new string[0]:(string[])copy.ExcludedApps.Clone();
+                    options.QuickAssignHotkey=copy.QuickAssignHotkey;
+                    options.Theme=copy.Theme;
+                    options.Display=copy.Display;
+                    options.Anywhere=copy.Anywhere;
+                    options.Close=copy.Close;
+                    options.Wheel=copy.Wheel;
+                    if(trailMenu!=null)trailMenu.Checked=copy.Trails;
+                    if(previewMenu!=null)previewMenu.Checked=copy.Preview;
+                    if(undoMenu!=null)undoMenu.Checked=copy.Undo;
+                    close.Checked=copy.Close;
+                    wheel.Checked=copy.Wheel;
+                    for(int i=0;i<3;i++)choices[i].Checked=i==(int)copy.Display;
+                    anywhere.Checked=copy.Anywhere;
+                }finally{
+                    applyingSettings=false;
+                }
                 Style.SetTheme(options.Theme);RefreshTheme();
                 ApplyQuickAssignHotkey(options.QuickAssignHotkey);
                 CancelGesture();
@@ -187,6 +199,7 @@ sealed partial class Flick
             options.Undo=undoMenu.Checked;Save();
         };
         anywhere.CheckedChanged+=delegate{
+            if(applyingSettings)return;
             if(!anywhere.Checked)SelectMode(Mode.Floating);
             Save();
         };
@@ -203,10 +216,12 @@ sealed partial class Flick
     }
     void Feedback(Command c)
     {
+        if(active==null)return;
         if(c==Command.Close && options.Undo && options.Display!=Mode.Invisible &&
            active.UsesBrowser && active.Map[3]=="Ctrl+W" && active.Map[2]=="Ctrl+Shift+T"){
             undoWindow=target;undoTime=Environment.TickCount;
             int tw=(int)(244*scale),th=(int)(40*scale);
+            toast.SetZoom(scale);
             toast.Bounds=new Rectangle(area.Left+(area.Width-tw)/2,area.Bottom-(int)(74*scale),tw,th);toast.Show();
         }
         if((c==Command.Previous || c==Command.Next) && options.Display!=Mode.Invisible && options.Preview && chord!=null)

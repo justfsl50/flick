@@ -348,7 +348,7 @@ sealed class Pocket : Form, IThemeAware
             if (Occupied && !String.IsNullOrEmpty(TagLabel)) {
                 var pill = new Rectangle(Width - 48, (Height - 19) / 2, 38, 19);
                 Style.FillAndStroke(g, pill, 5, Style.AccentTint, Style.AccentBorder, 1f);
-                Style.Label(g, TagLabel, pill, 9f, Style.Accent, true, true);
+                Style.Label(g, TagLabel, pill, 9f, Style.Blue, true, true);
             }
         }
     }

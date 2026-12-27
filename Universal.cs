@@ -173,7 +173,7 @@ sealed partial class Flick
     void CancelSwitch(){EndSwitch(true);}
     void CommitSwitch(){EndSwitch(false);}
     internal static void ShowHistory(){
-        Key(91,false);try{Key(86,false);Key(86,true);}finally{Key(91,true);}
+        SendKeyInput(91,1u);try{Key(86,false);Key(86,true);}finally{SendKeyInput(91,3u);}
     }
     void SystemGesture(string action){
         if(action=="Next window" || action=="Prev window"){

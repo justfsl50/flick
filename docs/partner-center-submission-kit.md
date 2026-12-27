@@ -13,7 +13,7 @@ Prepared for the first Microsoft Store submission (`1.10.0.0`, `x64`, Desktop Br
 | **Package version** | `1.10.0.0` |
 | **Architecture** | `x64` (`Windows.Desktop`, MinVersion `10.0.17763.0`, MaxVersionTested `10.0.26100.0`) |
 | **Exact MSIX file to upload** | `dist/Flick-1.10.0-x64.msix` (unsigned; Microsoft signs automatically after certification) |
-| **SHA-256** | `55f5a8f8d8143a3892827a4a5481f46e710a0aefadceae1178b842cae972bcfc` |
+| **SHA-256** | `06d979f37af320170e5e9516a87ed7836957f49839c17a1b6876ec79b5c5b6f9` |
 
 ## 2. Store Listing Copy
 
@@ -39,6 +39,7 @@ Flick runs locally as a standard-user desktop utility with no account, no ads, n
 - Context-aware right-click mouse gestures for browsers, editors, AI apps, terminals, and File Explorer
 - Normal right-click context menu preserved; return to the start point or press Escape to cancel a drag
 - Interactive radial compass with Dynamic, Floating, and Invisible display modes
+- Quiet Precision design system with live Dark, Light, and System themes synced with Windows plus keyboard-first Settings navigation
 - Hold right and scroll to switch windows or tap left first to switch tabs, chats, or channels
 - QuickAssign overlay to bind or clear any direction without leaving the current app
 - Configurable global QuickAssign shortcut (default Ctrl+Alt+F) with conflict detection
@@ -71,7 +72,7 @@ Flick runs locally as a standard-user desktop utility with no account, no ads, n
 - **Copyright:** `© 2026 Faisal Ansari`
 - **Release notes (v1.10.0):**
   ```text
-  Initial Microsoft Store release. Includes context-aware right-click mouse gestures, interactive Compass Map, QuickAssign, per-app exclusions, timed pause (15 min / 1 hr / manual), configurable global shortcut, About & Utilities page, and validated settings backup/reset safety.
+  Initial Microsoft Store release. Includes the Quiet Precision design system (Dark, Light, and System themes synced with Windows, adaptive charcoal/ceramic radial compass, keyboard-first Settings navigation), context-aware right-click mouse gestures, interactive Compass Map, QuickAssign, per-app exclusions, timed pause (15 min / 1 hr / manual), configurable global shortcut, About & Utilities page, and validated settings backup/reset safety.
   ```
 
 ## 3. Restricted Capability Justification (`runFullTrust`) & Certification Notes
@@ -90,6 +91,7 @@ Why `runFullTrust` is required:
 Store policy compliance:
 - The Microsoft Store package is compiled with `/define:FLICK_STORE`, which removes the GitHub update checker and `System.Net.WebClient` code path entirely. Updates are delivered exclusively through the Microsoft Store.
 - Auto-start is opt-in and declared via `windows.startupTask` (`TaskId="FlickStartup"`, `Enabled="false"`). No raw `HKCU\...\Run` registry entries are written.
+- Reads `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme` read-only when Appearance is set to System; never modified or transmitted.
 - No telemetry, analytics, ads, cloud sync, or background network traffic.
 
 How to test:
@@ -103,7 +105,7 @@ How to test:
 4. Right-click the Flick tray icon to test:
    - "Disable Flick in <App>" (re-enable anytime from the same menu or Settings → About → Excluded applications).
    - "Pause for" (15 minutes, 1 hour, Until resumed, Resume now) — tray icon switches to a dimmed icon with amber pause bars and shows remaining time in the tooltip.
-   - "Gesture settings" to open Settings (Gestures / Practice / Preferences / About).
+   - "Gesture settings" to open Settings (Gestures / Practice / Preferences / About). In Preferences, switch Appearance between Dark, Light, and System to confirm the UI and radial compass update cleanly (System follows Windows app mode).
    - "Quit Flick" to exit cleanly.
 ```
 
@@ -114,7 +116,7 @@ All screenshots are real Windows renders framed on clean `1920×1080` PNG canvas
 1. `store/Assets/StoreListing-1-Studio.png` — *Caption:* `Automatic gesture presets for browsers, editors, AI apps, and File Explorer.`
 2. `store/Assets/StoreListing-2-Compass.png` — *Caption:* `Transparent radial compass readable over dark editors and light web pages.`
 3. `store/Assets/StoreListing-3-QuickAssign.png` — *Caption:* `Practice safely and assign custom shortcuts without leaving the active app.`
-4. `store/Assets/StoreListing-4-Preferences.png` — *Caption:* `Configure display mode, scroll order, drag distance, and timing locally.`
+4. `store/Assets/StoreListing-4-Preferences.png` — *Caption:* `Quiet Precision Light theme with System, Dark, and Light appearance switching, display mode, scroll order, drag distance, and timing controls.`
 5. `store/Assets/StoreListing-5-About.png` — *Caption:* `Manage excluded apps, QuickAssign shortcut, backups, and settings reset.`
 6. Optional Store tile icon (`1:1`, `300×300` PNG): `store/Assets/StoreListing-300x300.png`
 

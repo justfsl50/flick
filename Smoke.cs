@@ -350,6 +350,8 @@ class Smoke {
 #if FLICK_STORE
  {
     if(!Settings.IsStoreBuild)throw new Exception("FLICK_STORE must set Settings.IsStoreBuild");
+    if(Settings.ConsumeInstallerSetupFlag())throw new Exception("Store build must return false from ConsumeInstallerSetupFlag");
+    if(String.IsNullOrEmpty(Settings.ResolvedDataFolder()))throw new Exception("Store build ResolvedDataFolder returned empty");
     if(Settings.StartWithWindows())throw new Exception("Store build must not report StartWithWindows");
     Settings.SetStartWithWindows(true);
     if(Settings.StartWithWindows())throw new Exception("Store build must not write HKCU Run");
@@ -368,6 +370,37 @@ class Smoke {
             if(c is Label && c.Text.StartsWith("Startup & updates are managed") && c.Visible)sawNote=true;
         }
         if(!sawNote)throw new Exception("Store build Studio must show Store startup note");
+        st.Page(3);Application.DoEvents();
+        bool sawStartupApps=false, sawStoreUpdates=false;
+        foreach(Control c in st.Controls){
+            if(c is Chip){
+                if(c.Text=="Check for updates" && c.Visible)throw new Exception("Store build Studio must hide Check for updates");
+                if(c.Text=="Startup Apps" && c.Visible)sawStartupApps=true;
+                if(c.Text=="Microsoft Store" && c.Visible)sawStoreUpdates=true;
+            }
+        }
+        if(!sawStartupApps || !sawStoreUpdates)throw new Exception("Store build Studio Page 3 must show Startup Apps and Microsoft Store buttons");
+        if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1"){
+            using(var aboutBmp=new System.Drawing.Bitmap(st.Width,st.Height)){
+                st.DrawToBitmap(aboutBmp,new System.Drawing.Rectangle(0,0,aboutBmp.Width,aboutBmp.Height));
+                aboutBmp.Save("bin/Store-About.png");
+            }
+        }
+    }
+    if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1"){
+        try{
+            Style.SetTheme(ThemeMode.Light);
+            using(var stLight=new Studio(new Settings{Theme=ThemeMode.Light})){
+                stLight.StartPosition=FormStartPosition.Manual;stLight.Location=new System.Drawing.Point(-30000,-30000);stLight.ShowInTaskbar=false;stLight.Show();
+                stLight.Page(2);Application.DoEvents();
+                using(var lightBmp=new System.Drawing.Bitmap(stLight.Width,stLight.Height)){
+                    stLight.DrawToBitmap(lightBmp,new System.Drawing.Rectangle(0,0,lightBmp.Width,lightBmp.Height));
+                    lightBmp.Save("bin/Store-Preferences-Light.png");
+                }
+            }
+        }finally{
+            Style.SetTheme(ThemeMode.Dark);
+        }
     }
     Console.WriteLine("FLICK_STORE policy compliance checks passed");
  }
@@ -592,6 +625,9 @@ class Smoke {
              bool saveFailed=false;
              try{importCfg.SaveTo(dirTarget);}catch(Exception){saveFailed=true;}
              if(!saveFailed)throw new Exception("SaveTo unexpectedly succeeded targeting a directory");
+             if(System.IO.File.Exists(dirTarget+".tmp"))throw new Exception("SaveTo leaked temp file after failure");
+             if(String.IsNullOrEmpty(Settings.ResolvedDataFolder()) || (!Settings.IsStoreBuild && Settings.ResolvedDataFolder()!=Settings.DataFolder))
+                 throw new Exception("ResolvedDataFolder mismatch");
              if(System.IO.File.ReadAllText(mainXml)!=origContent)
                  throw new Exception("settings.xml changed before explicit commit");
          }

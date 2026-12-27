@@ -281,6 +281,8 @@ public sealed class Settings
     }
     [DllImport("kernel32.dll", CharSet=CharSet.Unicode)]
     static extern int GetCurrentPackageFullName(ref int length, System.Text.StringBuilder fullName);
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode)]
+    static extern int GetCurrentPackageFamilyName(ref uint length, System.Text.StringBuilder familyName);
     const int ErrorInsufficientBuffer=122;
     public static readonly bool IsStoreBuild=DetectStoreBuild();
     static bool DetectStoreBuild(){
@@ -295,7 +297,7 @@ public sealed class Settings
 #endif
     }
     public static bool StartWithWindows(){
-#if FLICK_SMOKE
+#if FLICK_SMOKE || FLICK_STORE
         return false;
 #else
         if(IsStoreBuild)return false;
@@ -306,7 +308,7 @@ public sealed class Settings
 #endif
     }
     public static void SetStartWithWindows(bool enabled){
-#if !FLICK_SMOKE
+#if !FLICK_SMOKE && !FLICK_STORE
         if(IsStoreBuild)return;
         using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",true)){
             if(key==null)return;
@@ -416,6 +418,25 @@ public sealed class Settings
         else QuickAssignHotkey=QuickAssignHotkey.Trim();
     }
     public static string DataFolder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Flick"); } }
+    public static string ResolvedDataFolder(){
+        string logical=DataFolder;
+        if(!IsStoreBuild)return logical;
+        try {
+            uint len=0;
+            if(GetCurrentPackageFamilyName(ref len,null)==ErrorInsufficientBuffer && len>0){
+                var buf=new System.Text.StringBuilder((int)len);
+                if(GetCurrentPackageFamilyName(ref len,buf)==0){
+                    string family=buf.ToString();
+                    if(!String.IsNullOrEmpty(family)){
+                        string virt=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Packages",family,"LocalCache","Local","Flick");
+                        if(Directory.Exists(virt))return virt;
+                    }
+                }
+            }
+        } catch(EntryPointNotFoundException) {}
+        catch(Exception) {}
+        return logical;
+    }
     public static string FilePath { get { return Path.Combine(DataFolder,"settings.xml"); } }
     static string PathName { get { return FilePath; } }
     public static string CreateBackup(string path){
@@ -497,9 +518,14 @@ public sealed class Settings
         string dir=Path.GetDirectoryName(path);
         if(!String.IsNullOrEmpty(dir))Directory.CreateDirectory(dir);
         string tmp=path+".tmp";
-        using(var file=File.Create(tmp)) new XmlSerializer(typeof(Settings)).Serialize(file,this);
-        if(File.Exists(path)) File.Replace(tmp,path,null);
-        else File.Move(tmp,path);
+        try{
+            using(var file=File.Create(tmp)) new XmlSerializer(typeof(Settings)).Serialize(file,this);
+            if(File.Exists(path)) File.Replace(tmp,path,null);
+            else File.Move(tmp,path);
+        }catch(Exception){
+            try{if(File.Exists(tmp))File.Delete(tmp);}catch(Exception){}
+            throw;
+        }
     }
     public void Save()
     {

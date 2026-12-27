@@ -59,7 +59,7 @@ sealed class Guide : Form, IThemeAware
             showSetupControls
                 ? "Right-click the Flick tray icon anytime to pause, open settings, assign keys (Ctrl+Alt+F), or quit."
                 : "Safe practice area \u2014 opens a new tab in browsers or a new file in editors.",
-            new Rectangle(28, 356, 604, 24), 11.5f, Style.Muted);
+            showSetupControls ? new Rectangle(28, 356, 604, 24) : new Rectangle(28, 358, 484, 34), 11.5f, Style.Muted);
 
         if (showSetupControls) {
             showOnLaunch.Text = "Show Quick setup at launch";

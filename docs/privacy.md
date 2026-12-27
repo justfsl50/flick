@@ -1,6 +1,6 @@
 # Flick Gesture Control Privacy Policy
 
-**Effective date:** December 25, 2026
+**Effective date:** December 27, 2026
 
 Flick Gesture Control ("Flick") is a local desktop mouse-gesture utility for Windows published by Faisal Ansari. Flick is designed to work entirely on your device and does not collect, store, sell, or transmit personal data to the developer or any third party.
 
@@ -12,7 +12,8 @@ Flick Gesture Control ("Flick") is a local desktop mouse-gesture utility for Win
 
 ## Local data stored on your device
 Flick reads and stores the following data strictly on your own computer:
-- **Gesture settings (`%LOCALAPPDATA%\Flick\settings.xml`):** Your display mode, timing, scroll order, custom app gesture mappings, user-excluded process names, QuickAssign shortcut, and Quick setup launch preference.
+- **Gesture settings (`%LOCALAPPDATA%\Flick\settings.xml`):** Your display mode, appearance theme (`System` / `Dark` / `Light`), drag distance, timing, scroll order, custom app gesture mappings, user-excluded process names, QuickAssign shortcut, and Quick setup launch preference.
+- **Windows theme preference (read-only):** When **Appearance** is set to **System**, Flick reads `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme` locally to match your Windows dark or light mode. It is never modified or transmitted.
 - **Local settings backups (`%LOCALAPPDATA%\Flick\settings.backup-*.xml`):** Before importing or resetting settings, Flick saves a local copy of your existing `settings.xml` and retains up to the 5 most recent backups.
 - **Installed app list (read-only, in memory):** When you open Settings or click *Scan apps*, Flick reads Windows `App Paths` and `Uninstall` registry keys locally to help show installed apps in the profile picker. This list is never uploaded.
 - **Local editor keymaps (read-only):** For supported editors (such as VS Code, Cursor, Windsurf, Zed, and Windows Terminal), Flick may read local `keybindings.json` / `keymap.json` / `settings.json` files to mirror your existing shortcuts. It never modifies those files.

@@ -267,8 +267,8 @@ static class Glass
                 string caption = ShortLabel(full);
                 // First-principles magnetic focus: dim inactive labels gently so the target snaps immediately.
                 Color labelColor = light
-                    ? (on ? Style.Accent : hasSelection || cancelOnRelease ? Color.FromArgb(135, 20, 20, 28) : Color.FromArgb(235, 20, 20, 28))
-                    : (on ? Color.White : hasSelection || cancelOnRelease ? Color.FromArgb(150, 238, 238, 244) : Color.FromArgb(242, 243, 243, 246));
+                    ? (on ? Style.Accent : hasSelection || cancelOnRelease ? Color.FromArgb(175, 20, 20, 28) : Color.FromArgb(235, 20, 20, 28))
+                    : (on ? Color.White : hasSelection || cancelOnRelease ? Color.FromArgb(185, 238, 238, 244) : Color.FromArgb(242, 243, 243, 246));
                 var box = new RectangleF(lx - 22f, ly - 10f, 44f, 20f);
                 DrawText(g, caption, box, labelColor, caption.Length > 6 ? 9f : 10f, on);
             } else {
