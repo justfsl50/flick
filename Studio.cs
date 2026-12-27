@@ -65,7 +65,7 @@ sealed class Studio : Form
         "Calm ceramic light surfaces with crisp contrast."
     };
 
-    float ui = 1f;
+    float ui = 1f, rawUi = 1f;
     int sidebarW, contentX, contentW, dialW, listX, listW;
     int page, section, previous = -1;
     Profile inherited, current;
@@ -87,6 +87,12 @@ sealed class Studio : Form
 
     void ComputeMetrics()
     {
+        if (ClientSize.Width > 200 && ClientSize.Height > 200) {
+            float fit = Math.Min(ClientSize.Width / 960f, ClientSize.Height / 680f);
+            ui = Math.Max(0.85f, Math.Min(rawUi, fit));
+        } else {
+            ui = rawUi;
+        }
         sidebarW = S(212);
         int padX = S(24);
         int maxAvail = Math.Max(S(240), ClientSize.Width - sidebarW - padX * 2);
@@ -630,7 +636,7 @@ sealed class Studio : Form
         options = settings;
         Style.SetTheme(options.Theme);
         Style.ApplyChrome(this);
-        ui = Style.DpiScale(this);
+        rawUi = ui = Style.DpiScale(this);
         Text = "Flick — Settings";
         BackColor = Style.Paper;
         Font = Style.Font(13.5f * ui, false);
@@ -1339,7 +1345,7 @@ sealed class Studio : Form
 
     internal void ApplyUiScale(float scale, Rectangle workArea)
     {
-        ui = Math.Max(1f, Math.Min(2.0f, scale));
+        rawUi = ui = Math.Max(1f, Math.Min(2.0f, scale));
         int maxW = workArea.Width > 400 ? workArea.Width - 20 : S(1120);
         int maxH = workArea.Height > 300 ? workArea.Height - 20 : S(700);
         MinimumSize = new Size(Math.Min(S(920), maxW), Math.Min(S(640), maxH));

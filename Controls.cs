@@ -66,15 +66,15 @@ static class Style
     public static Color Muted { get { return isLight ? Color.FromArgb(90, 90, 104) : Color.FromArgb(160, 160, 173); } }
     public static Color Subtle { get { return isLight ? Color.FromArgb(132, 132, 148) : Color.FromArgb(112, 112, 126); } }
 
-    // Restrained violet accent tokens
-    public static Color Accent { get { return isLight ? Color.FromArgb(103, 73, 230) : Color.FromArgb(139, 116, 255); } }
-    public static Color AccentHover { get { return isLight ? Color.FromArgb(88, 59, 212) : Color.FromArgb(158, 138, 255); } }
-    public static Color AccentPressed { get { return isLight ? Color.FromArgb(74, 48, 188) : Color.FromArgb(116, 92, 232); } }
-    public static Color AccentTint { get { return isLight ? Color.FromArgb(240, 237, 255) : Color.FromArgb(34, 30, 56); } }
-    public static Color AccentTintHover { get { return isLight ? Color.FromArgb(230, 224, 255) : Color.FromArgb(44, 38, 72); } }
-    public static Color AccentBorder { get { return isLight ? Color.FromArgb(164, 146, 242) : Color.FromArgb(114, 96, 212); } }
+    // Restrained violet accent tokens (Dark button fill #6E52E8 gives 5.20:1 contrast with white text)
+    public static Color Accent { get { return isLight ? Color.FromArgb(103, 73, 230) : Color.FromArgb(110, 82, 232); } }
+    public static Color AccentHover { get { return isLight ? Color.FromArgb(88, 59, 212) : Color.FromArgb(126, 100, 242); } }
+    public static Color AccentPressed { get { return isLight ? Color.FromArgb(74, 48, 188) : Color.FromArgb(92, 66, 212); } }
+    public static Color AccentTint { get { return isLight ? Color.FromArgb(240, 237, 255) : Color.FromArgb(32, 28, 54); } }
+    public static Color AccentTintHover { get { return isLight ? Color.FromArgb(230, 224, 255) : Color.FromArgb(42, 36, 70); } }
+    public static Color AccentBorder { get { return isLight ? Color.FromArgb(164, 146, 242) : Color.FromArgb(118, 96, 218); } }
     public static Color FocusRing { get { return isLight ? Color.FromArgb(103, 73, 230) : Color.FromArgb(164, 146, 255); } }
-    public static Color Blue { get { return isLight ? Color.FromArgb(86, 56, 208) : Color.FromArgb(182, 168, 255); } }
+    public static Color Blue { get { return isLight ? Color.FromArgb(86, 56, 208) : Color.FromArgb(178, 162, 255); } }
 
     // Status & keycap tokens
     public static Color Success { get { return isLight ? Color.FromArgb(26, 152, 92) : Color.FromArgb(61, 214, 140); } }
@@ -542,7 +542,7 @@ sealed class Chip : Button
                 Style.Fill(g, rect, navRadius, Color.FromArgb((int)(255 * hoverT), Style.SurfaceHover));
             }
             Color ink = Chosen ? Style.Ink : hovered ? Style.Ink : Style.Muted;
-            Color iconInk = Chosen ? Style.Accent : hovered ? Style.Ink : Style.Subtle;
+            Color iconInk = Chosen ? Style.Blue : hovered ? Style.Ink : Style.Subtle;
             var state = g.Save();
             g.TranslateTransform(22f * navUi, Height / 2f);
             g.ScaleTransform(navUi, navUi);
@@ -858,7 +858,7 @@ sealed class Row : Panel
         var badge = new Rectangle((int)(8 * s), (Height - badgeSize) / 2, badgeSize, badgeSize);
         bool assigned = Input.Text.Length > 0;
         Style.FillAndStroke(g, badge, (int)(8 * s), active ? Style.Elevated : Style.Surface, assigned && active ? Style.AccentBorder : Style.Edge, 1f);
-        Style.DrawDirectionIcon(g, (int)Action, badge.X + badgeSize / 2, badge.Y + badgeSize / 2, 13.5f * s, assigned ? Style.Accent : Style.Subtle, 1.8f);
+        Style.DrawDirectionIcon(g, (int)Action, badge.X + badgeSize / 2, badge.Y + badgeSize / 2, 13.5f * s, assigned ? Style.Blue : Style.Subtle, 1.8f);
 
         int gx = GestureX;
         int ax = ActionX;
