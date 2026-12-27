@@ -115,6 +115,14 @@ sealed partial class Flick
         CancelSwitch();
         if (e.Mode == Microsoft.Win32.PowerModes.Resume) CheckTimedPause();
     }
+    void OnUserPreferenceChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category == Microsoft.Win32.UserPreferenceCategory.General && options.Theme == ThemeMode.System && Style.RefreshSystemTheme()) {
+            if (IsHandleCreated && !IsDisposed) {
+                try { BeginInvoke((Action)RefreshTheme); } catch (InvalidOperationException) { }
+            }
+        }
+    }
 #endif
     void HookSystemSafety()
     {
@@ -123,6 +131,7 @@ sealed partial class Flick
         safetyHooked = true;
         Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
         Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 #endif
     }
     void UnhookSystemSafety()
@@ -132,6 +141,7 @@ sealed partial class Flick
         safetyHooked = false;
         Microsoft.Win32.SystemEvents.SessionSwitch -= OnSessionSwitch;
         Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
 #endif
     }
     // A consumed right-down is paired with right-up in Filter. Native polling

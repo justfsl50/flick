@@ -1,16 +1,18 @@
-"""Generate crisp Microsoft Store MSIX PNG assets matching Flick's obsidian radial icon."""
+"""Generate crisp Microsoft Store MSIX PNG assets and root flick.ico matching Flick's Quiet Precision icon."""
 from math import cos, radians, sin
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parent / "Assets"
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def render_mark(size):
-    """Render Flick's supersampled Apple-style obsidian squircle icon with transparent corners."""
+    """Render Flick's supersampled neutral charcoal squircle icon with violet accent and transparent corners."""
     s = 4
     n = size * s
     img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    accent = (139, 116, 255, 255)
 
     # Rounded squircle mask
     pad = int(n * 0.06)
@@ -19,15 +21,15 @@ def render_mark(size):
     md = ImageDraw.Draw(mask)
     md.rounded_rectangle([pad, pad, n - pad - 1, n - pad - 1], radius=rad, fill=255)
 
-    # Vertical obsidian gradient fill
+    # Vertical neutral charcoal gradient fill (#1E1E24 -> #121216)
     grad = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     gd = ImageDraw.Draw(grad)
     span = max(1, n - pad * 2)
     for y in range(pad, n - pad):
         t = (y - pad) / span
-        r = int(34 - 16 * t)
-        g = int(34 - 16 * t)
-        b = int(38 - 18 * t)
+        r = int(round(30 - 12 * t))
+        g = int(round(30 - 12 * t))
+        b = int(round(36 - 14 * t))
         gd.line([(pad, y), (n - pad - 1, y)], fill=(r, g, b, 255))
     img = Image.composite(grad, img, mask)
 
@@ -37,7 +39,7 @@ def render_mark(size):
     d.rounded_rectangle(
         [pad, pad, n - pad - 1, n - pad - 1],
         radius=rad,
-        outline=(78, 78, 86, 220),
+        outline=(70, 70, 82, 220),
         width=rim_w,
     )
 
@@ -46,11 +48,11 @@ def render_mark(size):
     ring_w = max(2, int(n * 0.022))
     d.ellipse(
         [cx - ring_r, cy - ring_r, cx + ring_r, cy + ring_r],
-        outline=(68, 68, 76, 255),
+        outline=(62, 62, 74, 255),
         width=ring_w,
     )
 
-    # Smooth filled annulus for upper System Blue (#0A84FF) sweep (-140 to -40 deg)
+    # Smooth filled annulus for upper Quiet Precision violet (#8B74FF) sweep (-142 to -38 deg)
     arc_layer = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     ad = ImageDraw.Draw(arc_layer)
     half_t = n * 0.026
@@ -65,14 +67,14 @@ def render_mark(size):
     for i in range(steps, -1, -1):
         a = radians(start_deg + (end_deg - start_deg) * i / steps)
         pts.append((cx + cos(a) * r_in, cy + sin(a) * r_in))
-    ad.polygon(pts, fill=(10, 132, 255, 255))
+    ad.polygon(pts, fill=accent)
     for deg in (start_deg, end_deg):
         a = radians(deg)
         ex, ey = cx + cos(a) * ring_r, cy + sin(a) * ring_r
-        ad.ellipse([ex - half_t, ey - half_t, ex + half_t, ey + half_t], fill=(10, 132, 255, 255))
+        ad.ellipse([ex - half_t, ey - half_t, ex + half_t, ey + half_t], fill=accent)
     img = Image.alpha_composite(img, arc_layer)
 
-    # Center white pivot ring + blue dot + upward rounded arrow
+    # Center white pivot ring + violet dot + upward rounded arrow
     d = ImageDraw.Draw(img)
     white = (245, 245, 247, 255)
     stroke_w = max(2, int(n * 0.044))
@@ -91,11 +93,11 @@ def render_mark(size):
     for px, py in ((cx, tip_y + half_sw * 0.3), (cx - wing_dx, wing_dy), (cx + wing_dx, wing_dy)):
         d.ellipse([px - half_sw, py - half_sw, px + half_sw, py + half_sw], fill=white)
 
-    # Pivot outer ring + inner System Blue dot
+    # Pivot outer ring + inner violet dot
     pr_out = n * 0.078
     pr_in = n * 0.036
     d.ellipse([cx - pr_out, pivot_y - pr_out, cx + pr_out, pivot_y + pr_out], fill=white)
-    d.ellipse([cx - pr_in, pivot_y - pr_in, cx + pr_in, pivot_y + pr_in], fill=(10, 132, 255, 255))
+    d.ellipse([cx - pr_in, pivot_y - pr_in, cx + pr_in, pivot_y + pr_in], fill=accent)
 
     return img.resize((size, size), Image.Resampling.LANCZOS)
 
@@ -113,8 +115,15 @@ def center_on_canvas(mark, width, height, mark_fraction, bg):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     master = render_mark(512)
-    obsidian = (16, 16, 18, 255)
+    obsidian = (18, 18, 21, 255)
     transparent = (0, 0, 0, 0)
+
+    # Multi-size desktop/installer icon matching Store logos
+    master.save(
+        ROOT / "flick.ico",
+        format="ICO",
+        sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (256, 256)],
+    )
 
     # Required base package visual assets
     master.resize((50, 50), Image.Resampling.LANCZOS).save(OUT / "StoreLogo.png")
@@ -127,7 +136,7 @@ def main():
     # Helpful Partner Center listing icon (optional upload in Store listing step)
     master.resize((300, 300), Image.Resampling.LANCZOS).save(OUT / "StoreListing-300x300.png")
 
-    print("Generated Microsoft Store assets in", OUT)
+    print("Generated Microsoft Store assets in", OUT, "and", ROOT / "flick.ico")
 
 
 if __name__ == "__main__":

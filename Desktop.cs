@@ -103,6 +103,7 @@ sealed partial class Flick
             GuideSeen=options.GuideSeen,
             ShowSetupAtLaunch=options.ShowSetupAtLaunch,
             QuickAssignHotkey=options.QuickAssignHotkey,
+            Theme=options.Theme,
             ExcludedApps=options.ExcludedApps==null?new string[0]:(string[])options.ExcludedApps.Clone()
         };
         copy.Profiles=new Profile[options.Profiles.Length];
@@ -117,6 +118,7 @@ sealed partial class Flick
         form.ActiveAppName=lastApp;
         form.QuickAssignHotkeyError=quickHotkeyError;
         form.FormClosed+=delegate{
+            studio=null;
             if(form.Saved){
                 copy.Anywhere=(copy.Display!=Mode.Floating) || anywhere.Checked;
                 copy.Welcomed=true;
@@ -125,7 +127,8 @@ sealed partial class Flick
                     copy.Save();
                 }catch(Exception ex){
                     tray.ShowBalloonTip(5000,"Cannot save settings","Previous settings were preserved. "+ex.Message,ToolTipIcon.Warning);
-                    studio=null;checkedWindow=observed=IntPtr.Zero;focusEpoch++;
+                    Style.SetTheme(options.Theme);RefreshTheme();
+                    checkedWindow=observed=IntPtr.Zero;focusEpoch++;
                     return;
                 }
 #endif
@@ -143,14 +146,18 @@ sealed partial class Flick
                 options.ShowSetupAtLaunch=copy.ShowSetupAtLaunch;
                 options.ExcludedApps=copy.ExcludedApps==null?new string[0]:(string[])copy.ExcludedApps.Clone();
                 options.QuickAssignHotkey=copy.QuickAssignHotkey;
+                options.Theme=copy.Theme;
                 options.Display=copy.Display;
                 options.Anywhere=copy.Anywhere;
                 for(int i=0;i<3;i++)choices[i].Checked=i==(int)copy.Display;
                 anywhere.Checked=copy.Anywhere;
+                Style.SetTheme(options.Theme);RefreshTheme();
                 ApplyQuickAssignHotkey(options.QuickAssignHotkey);
                 CancelGesture();
+            }else{
+                Style.SetTheme(options.Theme);RefreshTheme();
             }
-            studio=null;checkedWindow=observed=IntPtr.Zero;focusEpoch++;
+            checkedWindow=observed=IntPtr.Zero;focusEpoch++;
         };
         form.Show();BringToFrontWindow(form);
     }

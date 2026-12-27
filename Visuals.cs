@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 
 static class Art
 {
-    public static readonly Color Ink = Color.FromArgb(16, 16, 18);
+    public static Color Ink { get { return Style.Paper; } }
     public static GraphicsPath Round(Rectangle r, int d)
     {
         var path = new GraphicsPath();
@@ -33,7 +33,7 @@ class Overlay : Form
     public Overlay(bool transparent)
     {
         pass = transparent; TopMost = true; ShowInTaskbar = false; FormBorderStyle = FormBorderStyle.None;
-        DoubleBuffered = true; BackColor = Art.Ink; StartPosition = FormStartPosition.Manual;
+        DoubleBuffered = true; BackColor = Style.Paper; StartPosition = FormStartPosition.Manual;
     }
     protected override bool ShowWithoutActivation { get { return true; } }
     protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000080 | (pass ? 0x80020 : 0); return p; } }
@@ -146,7 +146,7 @@ sealed class Radar : Layer
         g.SmoothingMode = SmoothingMode.AntiAlias;
         float r = Math.Max(0f, Math.Min(1f, Reveal));
         float animZoom = Zoom * (0.90f + 0.10f * r);
-        Color accent = CancelOnRelease ? Color.FromArgb(255, 69, 58) : Color.FromArgb(64, 156, 255);
+        Color accent = CancelOnRelease ? Style.Danger : Style.Accent;
 
         // Live 1:1 elastic magnetic tether and anchor bead drawn BEHIND the glass
         // so sector labels and hub text are never obstructed.
@@ -164,7 +164,8 @@ sealed class Radar : Layer
             float br = 3.8f * Zoom;
             using (var halo = new SolidBrush(Color.FromArgb((int)(96 * r), accent.R, accent.G, accent.B)))
                 g.FillEllipse(halo, Pointer.X - br * 1.9f, Pointer.Y - br * 1.9f, br * 3.8f, br * 3.8f);
-            using (var bead = new SolidBrush(Color.FromArgb((int)(235 * r), 255, 255, 255)))
+            Color beadBase = Style.IsLight ? Style.Ink : Color.White;
+            using (var bead = new SolidBrush(Color.FromArgb((int)(235 * r), beadBase.R, beadBase.G, beadBase.B)))
                 g.FillEllipse(bead, Pointer.X - br, Pointer.Y - br, br * 2f, br * 2f);
         }
 

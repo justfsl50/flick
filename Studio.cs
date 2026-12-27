@@ -11,6 +11,7 @@ sealed class Studio : Form
     readonly Switch enabled = new Switch();
     readonly PickerButton appButton = new PickerButton();
     readonly Chip[] nav = new Chip[6], tabs = new Chip[3], modes = new Chip[3];
+    readonly Chip[] themeChips = new Chip[3];
     readonly Chip[] dragChips = new Chip[3], delayChips = new Chip[3];
     readonly CheckBox updates = new DarkCheck();
     readonly CheckBox trail = new DarkCheck();
@@ -57,6 +58,11 @@ sealed class Studio : Form
         "Pause while holding right click to reveal the radial dial.",
         "Dock a subtle handle along any edge of the active window.",
         "Run gestures invisibly with all overlays hidden."
+    };
+    static readonly string[] themeHints = {
+        "Follows your Windows theme automatically.",
+        "Neutral charcoal surfaces with violet accents.",
+        "Calm ceramic light surfaces with crisp contrast."
     };
 
     float ui = 1f;
@@ -163,16 +169,20 @@ sealed class Studio : Form
         // Page 2: Preferences cards
         int cardPad = S(18);
         int innerW = cw - cardPad * 2;
-        int c1Top = S(106), c1H = S(130);
-        int segW = (innerW - S(8)) / 3;
+        int halfW = (innerW - S(20)) / 2;
+        int rightX = cx + cardPad + halfW + S(20);
+        int dSegW = (halfW - S(8)) / 3;
+        int c1Top = S(104), c1H = S(128);
         for (int i = 0; i < 3; i++) {
-            modes[i].Bounds = new Rectangle(cx + cardPad + S(4) + i * segW, c1Top + S(41), i == 2 ? innerW - S(8) - segW * 2 : segW, S(34));
+            int segItemW = i == 2 ? halfW - S(8) - dSegW * 2 : dSegW;
+            modes[i].Bounds = new Rectangle(cx + cardPad + S(4) + i * dSegW, c1Top + S(39), segItemW, S(34));
+            themeChips[i].Bounds = new Rectangle(rightX + S(4) + i * dSegW, c1Top + S(39), segItemW, S(34));
         }
         trail.Font = Style.Font(13f * ui, false);
-        trail.Bounds = new Rectangle(cx + cardPad, c1Top + S(101), innerW, S(24));
+        trail.Bounds = new Rectangle(cx + cardPad, c1Top + S(99), innerW, S(24));
 
-        int c2Top = c1Top + c1H + S(14), c2H = S(132);
-        scrollOrder.Bounds = new Rectangle(cx + cardPad, c2Top + S(38), innerW, S(34));
+        int c2Top = c1Top + c1H + S(12), c2H = S(126);
+        scrollOrder.Bounds = new Rectangle(cx + cardPad, c2Top + S(36), innerW, S(34));
         for (int i = 0; i < scrollOrder.Controls.Count; i++) {
             var rb = scrollOrder.Controls[i] as RadioButton;
             if (rb != null) {
@@ -181,18 +191,17 @@ sealed class Studio : Form
             }
         }
         plainScroll.Font = tappedScroll.Font = Style.Font(12.5f * ui, false);
-        plainScroll.Bounds = new Rectangle(cx + cardPad, c2Top + S(76), innerW, S(24));
-        tappedScroll.Bounds = new Rectangle(cx + cardPad, c2Top + S(100), innerW, S(24));
+        plainScroll.Bounds = new Rectangle(cx + cardPad, c2Top + S(74), innerW, S(22));
+        tappedScroll.Bounds = new Rectangle(cx + cardPad, c2Top + S(98), innerW, S(22));
 
-        int c3Top = c2Top + c2H + S(14), c3H = S(98);
-        int halfW = (innerW - S(20)) / 2;
-        int dSegW = (halfW - S(8)) / 3;
+        int c3Top = c2Top + c2H + S(12), c3H = S(96);
         for (int i = 0; i < 3; i++) {
-            dragChips[i].Bounds = new Rectangle(cx + cardPad + S(4) + i * dSegW, c3Top + S(44), i == 2 ? halfW - S(8) - dSegW * 2 : dSegW, S(34));
-            delayChips[i].Bounds = new Rectangle(cx + cardPad + halfW + S(20) + S(4) + i * dSegW, c3Top + S(44), i == 2 ? halfW - S(8) - dSegW * 2 : dSegW, S(34));
+            int segItemW = i == 2 ? halfW - S(8) - dSegW * 2 : dSegW;
+            dragChips[i].Bounds = new Rectangle(cx + cardPad + S(4) + i * dSegW, c3Top + S(42), segItemW, S(34));
+            delayChips[i].Bounds = new Rectangle(rightX + S(4) + i * dSegW, c3Top + S(42), segItemW, S(34));
         }
 
-        int c4Top = c3Top + c3H + S(14);
+        int c4Top = c3Top + c3H + S(12);
         int col2 = cx + cardPad + Math.Max(S(230), cw / 3);
         int col1W = col2 - (cx + cardPad) - S(12);
         int chkH = S(26);
@@ -264,6 +273,7 @@ sealed class Studio : Form
             tabs[i].Chosen = i == section;
             tabs[i].Invalidate();
             modes[i].Visible = page == 2;
+            themeChips[i].Visible = page == 2;
             dragChips[i].Visible = page == 2;
             delayChips[i].Visible = page == 2;
         }
@@ -340,7 +350,7 @@ sealed class Studio : Form
         box.Checked = initial;
         box.ForeColor = Style.Ink;
         box.Font = Style.Font(12.5f * ui, false);
-        box.Cursor = Cursors.Hand;
+        box.Cursor = Cursors.Default;
         Place(box, text);
         box.BackColor = Style.Surface;
     }
@@ -529,7 +539,7 @@ sealed class Studio : Form
 
             int rowH = refRow.Height;
             int rowTop = S(234);
-            string help = section == 0 ? "Click any slice on the dial or row on the right to rebind."
+            string help = section == 0 ? "Ctrl+K to search apps  \u00B7  Click any slice or row to rebind."
                 : section == 1 ? "Click any diagonal slice on the dial or row to rebind."
                 : options.WindowsFirst ? "Hold right click, tap left once, then scroll to cycle app items." : "Hold right click and scroll to cycle app items.";
             if (section != 2 && Array.TrueForAll(groups[section], i => String.IsNullOrEmpty(current.Map[i])))
@@ -549,25 +559,30 @@ sealed class Studio : Form
         } else if (page == 2) {
             int cardPad = S(18);
             int innerW = contentW - cardPad * 2;
-            int c1Top = S(106), c1H = S(130);
-            Style.GlassCard(g, new Rectangle(contentX, c1Top, contentW, c1H), S(10), false);
-            Style.Label(g, "Overlay display", new Rectangle(contentX + cardPad, c1Top + S(12), S(260), S(24)), 14f * ui, Style.Ink, true);
-            Style.FillAndStroke(g, new Rectangle(contentX + cardPad, c1Top + S(38), innerW, S(40)), S(8), Style.Paper, Style.Gray, 1f);
-            Style.Label(g, modeHints[(int)options.Display], new Rectangle(contentX + cardPad + S(2), c1Top + S(82), innerW, S(18)), 11.5f * ui, Style.Subtle, false);
-
-            int c2Top = c1Top + c1H + S(14), c2H = S(132);
-            Style.GlassCard(g, new Rectangle(contentX, c2Top, contentW, c2H), S(10), false);
-            Style.Label(g, "Scroll order", new Rectangle(contentX + cardPad, c2Top + S(12), S(260), S(24)), 14f * ui, Style.Ink, true);
-
-            int c3Top = c2Top + c2H + S(14), c3H = S(98);
             int halfW = (innerW - S(20)) / 2;
-            Style.GlassCard(g, new Rectangle(contentX, c3Top, contentW, c3H), S(10), false);
-            Style.Label(g, "Drag distance", new Rectangle(contentX + cardPad, c3Top + S(12), S(220), S(24)), 14f * ui, Style.Ink, true);
-            Style.Label(g, "Dial pause delay", new Rectangle(contentX + cardPad + halfW + S(20), c3Top + S(12), S(240), S(24)), 14f * ui, Style.Ink, true);
-            Style.FillAndStroke(g, new Rectangle(contentX + cardPad, c3Top + S(40), halfW, S(42)), S(8), Style.Paper, Style.Gray, 1f);
-            Style.FillAndStroke(g, new Rectangle(contentX + cardPad + halfW + S(20), c3Top + S(40), halfW, S(42)), S(8), Style.Paper, Style.Gray, 1f);
+            int rightX = contentX + cardPad + halfW + S(20);
+            int c1Top = S(104), c1H = S(128);
+            Style.GlassCard(g, new Rectangle(contentX, c1Top, contentW, c1H), S(10), false);
+            Style.Label(g, "Overlay display", new Rectangle(contentX + cardPad, c1Top + S(11), halfW, S(24)), 14f * ui, Style.Ink, true);
+            Style.FillAndStroke(g, new Rectangle(contentX + cardPad, c1Top + S(36), halfW, S(40)), S(8), Style.InputBg, Style.Gray, 1f);
+            Style.Label(g, modeHints[(int)options.Display], new Rectangle(contentX + cardPad + S(2), c1Top + S(78), halfW, S(18)), 11.5f * ui, Style.Subtle, false);
 
-            int c4Top = c3Top + c3H + S(14), c4H = S(108);
+            Style.Label(g, "Appearance", new Rectangle(rightX, c1Top + S(11), halfW, S(24)), 14f * ui, Style.Ink, true);
+            Style.FillAndStroke(g, new Rectangle(rightX, c1Top + S(36), halfW, S(40)), S(8), Style.InputBg, Style.Gray, 1f);
+            Style.Label(g, themeHints[(int)options.Theme], new Rectangle(rightX + S(2), c1Top + S(78), halfW, S(18)), 11.5f * ui, Style.Subtle, false);
+
+            int c2Top = c1Top + c1H + S(12), c2H = S(126);
+            Style.GlassCard(g, new Rectangle(contentX, c2Top, contentW, c2H), S(10), false);
+            Style.Label(g, "Scroll order", new Rectangle(contentX + cardPad, c2Top + S(10), S(260), S(24)), 14f * ui, Style.Ink, true);
+
+            int c3Top = c2Top + c2H + S(12), c3H = S(96);
+            Style.GlassCard(g, new Rectangle(contentX, c3Top, contentW, c3H), S(10), false);
+            Style.Label(g, "Drag distance", new Rectangle(contentX + cardPad, c3Top + S(11), S(220), S(24)), 14f * ui, Style.Ink, true);
+            Style.Label(g, "Dial pause delay", new Rectangle(rightX, c3Top + S(11), S(240), S(24)), 14f * ui, Style.Ink, true);
+            Style.FillAndStroke(g, new Rectangle(contentX + cardPad, c3Top + S(39), halfW, S(40)), S(8), Style.InputBg, Style.Gray, 1f);
+            Style.FillAndStroke(g, new Rectangle(rightX, c3Top + S(39), halfW, S(40)), S(8), Style.InputBg, Style.Gray, 1f);
+
+            int c4Top = c3Top + c3H + S(12), c4H = S(108);
             Style.GlassCard(g, new Rectangle(contentX, c4Top, contentW, c4H), S(10), false);
         } else if (page == 3) {
             int cardPad = S(18);
@@ -587,7 +602,7 @@ sealed class Studio : Form
             Style.Label(g, "Excluded applications", new Rectangle(contentX + cardPad, a2Top + S(14), S(280), S(22)), 14f * ui, Style.Ink, true);
             Style.Label(g, exSummary, new Rectangle(contentX + cardPad, a2Top + S(38), contentW - S(160), S(20)), 11.5f * ui, Style.Muted, false);
 
-            using (var div = new Pen(Color.FromArgb(40, 255, 255, 255), 1f))
+            using (var div = new Pen(Style.Hairline, 1f))
                 g.DrawLine(div, contentX + cardPad, a2Top + S(66), contentX + contentW - cardPad, a2Top + S(66));
 
             Style.Label(g, "QuickAssign global shortcut", new Rectangle(contentX + cardPad, a2Top + S(74), S(260), S(20)), 14f * ui, Style.Ink, true);
@@ -612,8 +627,9 @@ sealed class Studio : Form
 
     public Studio(Settings settings)
     {
-        Style.Dark(this);
         options = settings;
+        Style.SetTheme(options.Theme);
+        Style.ApplyChrome(this);
         ui = Style.DpiScale(this);
         Text = "Flick — Settings";
         BackColor = Style.Paper;
@@ -630,7 +646,7 @@ sealed class Studio : Form
 
         // Interactive spatial Compass card on Page 0
         dialPanel.BackColor = Style.Paper;
-        dialPanel.Cursor = Cursors.Hand;
+        dialPanel.Cursor = Cursors.Default;
         dialPanel.AccessibleName = "Interactive gesture compass";
         dialPanel.AccessibleDescription = "Click any direction slice on the compass or scroll pill below to edit its shortcut.";
         dialPanel.Paint += DrawSpatialDial;
@@ -684,7 +700,7 @@ sealed class Studio : Form
             var row = rows[i] = new Row(i, names[i]);
             boxes[i] = row.Input;
             Place(row, "");
-            row.Cursor = Cursors.Hand;
+            row.Cursor = Cursors.Default;
             row.Click += delegate { Edit(i); };
             row.MouseEnter += delegate {
                 if (i == 6 || i == 7) SetDialHover(Command.None, i);
@@ -727,13 +743,21 @@ sealed class Studio : Form
             };
         }
 
-        // Preferences: Display mode
-        Group(modes, Enum.GetNames(typeof(Mode)), Style.Paper, delegate(int i) {
+        // Preferences: Display mode & Appearance theme
+        Group(modes, Enum.GetNames(typeof(Mode)), Style.InputBg, delegate(int i) {
             options.Display = (Mode)i;
             SelectGroup(modes, i);
             Invalidate();
         });
         SelectGroup(modes, (int)options.Display);
+
+        Group(themeChips, new[] { "System", "Dark", "Light" }, Style.InputBg, delegate(int i) {
+            options.Theme = (ThemeMode)i;
+            Style.SetTheme(options.Theme);
+            SelectGroup(themeChips, i);
+            ApplyTheme();
+        });
+        SelectGroup(themeChips, (int)options.Theme);
 
         StyleCheck(trail, "Show gesture trail when Windows animations are enabled", options.Trails);
         trail.AccessibleDescription = "Follow the pointer while dragging when Windows animations are enabled.";
@@ -748,7 +772,7 @@ sealed class Studio : Form
             var choice = new DarkRadio {
                 ForeColor = Style.Ink,
                 BackColor = Style.Surface,
-                Cursor = Cursors.Hand,
+                Cursor = Cursors.Default,
                 Text = windowsFirst ? "Windows first" : "App first",
                 Checked = options.WindowsFirst == windowsFirst
             };
@@ -767,14 +791,14 @@ sealed class Studio : Form
         RefreshWheel();
 
         // Preferences: Sensitivity & timing
-        Group(dragChips, new[] { "Compact", "Standard", "Wide" }, Style.Paper, delegate(int i) {
+        Group(dragChips, new[] { "Compact", "Standard", "Wide" }, Style.InputBg, delegate(int i) {
             options.DragThreshold = dragValues[i];
             SelectGroup(dragChips, i);
             pad.Invalidate();
         });
         SelectGroup(dragChips, NearestIndex(dragValues, options.DragThreshold));
 
-        Group(delayChips, new[] { "120 ms", "300 ms", "500 ms" }, Style.Paper, delegate(int i) {
+        Group(delayChips, new[] { "120 ms", "300 ms", "500 ms" }, Style.InputBg, delegate(int i) {
             options.CompassDelayMs = delayValues[i];
             SelectGroup(delayChips, i);
         });
@@ -940,6 +964,7 @@ sealed class Studio : Form
         PopulatePicker();
         Follow("@shell");
         Page(0);
+        ApplyTheme();
 #if !FLICK_SMOKE
         Shown += delegate {
             float real = Style.DpiScale(this);
@@ -979,6 +1004,114 @@ sealed class Studio : Form
         base.Dispose(disposing);
     }
 
+    internal void ApplyTheme()
+    {
+        BackColor = Style.Paper;
+        ForeColor = Style.Ink;
+        Style.ApplyChromeNow(this);
+
+        for (int j = 0; j < nav.Length; j++) {
+            if (nav[j] != null) nav[j].BackColor = Style.Rail;
+        }
+        appButton.BackColor = scanBtn.BackColor = reset.BackColor = cancelBtn.BackColor =
+            saveBtn.BackColor = enabled.BackColor = pad.BackColor = dialPanel.BackColor = Style.Paper;
+
+        for (int i = 0; i < 3; i++) {
+            if (tabs[i] != null) tabs[i].BackColor = Style.Surface;
+            if (modes[i] != null) modes[i].BackColor = Style.InputBg;
+            if (themeChips[i] != null) themeChips[i].BackColor = Style.InputBg;
+            if (dragChips[i] != null) dragChips[i].BackColor = Style.InputBg;
+            if (delayChips[i] != null) delayChips[i].BackColor = Style.InputBg;
+        }
+
+        trail.BackColor = previewBox.BackColor = undoBox.BackColor = closeBox.BackColor =
+            wheelBox.BackColor = startupBox.BackColor = updates.BackColor = showSetupBox.BackColor = Style.Surface;
+        trail.ForeColor = previewBox.ForeColor = undoBox.ForeColor = closeBox.ForeColor =
+            wheelBox.ForeColor = startupBox.ForeColor = updates.ForeColor = showSetupBox.ForeColor = Style.Ink;
+
+        scrollOrder.BackColor = Style.Surface;
+        foreach (Control c in scrollOrder.Controls) {
+            c.BackColor = Style.Surface;
+            c.ForeColor = Style.Ink;
+        }
+        plainScroll.BackColor = tappedScroll.BackColor = Style.Surface;
+        plainScroll.ForeColor = tappedScroll.ForeColor = Style.Muted;
+        storeStartupNote.BackColor = Style.Surface;
+        storeStartupNote.ForeColor = Style.Subtle;
+
+        exportBtn.BackColor = importBtn.BackColor =
+            aboutUpdateBtn.BackColor = startupAppsBtn.BackColor = storeUpdatesBtn.BackColor =
+            excludedBtn.BackColor = hkChangeBtn.BackColor = hkDisableBtn.BackColor = hkDefaultBtn.BackColor =
+            openFolderBtn.BackColor = resetAllBtn.BackColor =
+            guideLinkBtn.BackColor = privacyLinkBtn.BackColor = issueLinkBtn.BackColor = Style.Surface;
+
+        for (int i = 1; i <= 10; i++) {
+            var r = rows[i];
+            if (r == null) continue;
+            r.ApplyTheme();
+            var menu = r.Input.ContextMenuStrip;
+            if (menu != null) {
+                menu.BackColor = Style.Surface;
+                menu.ForeColor = Style.Ink;
+                if (menu.Items.Count > 0) {
+                    var cmdItem = menu.Items[0] as ToolStripMenuItem;
+                    if (cmdItem != null && cmdItem.DropDown != null) {
+                        cmdItem.DropDown.BackColor = Style.Surface;
+                        cmdItem.DropDown.ForeColor = Style.Ink;
+                    }
+                }
+            }
+        }
+        Invalidate(true);
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == (Keys.Control | Keys.K) || (keyData == Keys.OemQuestion && !(ActiveControl is TextBox))) {
+            if (page != 0) Page(0);
+            OpenPicker();
+            return true;
+        }
+        if (keyData == (Keys.Control | Keys.D1)) { Page(0); return true; }
+        if (keyData == (Keys.Control | Keys.D2)) { Page(1); return true; }
+        if (keyData == (Keys.Control | Keys.D3)) { Page(2); return true; }
+        if (keyData == (Keys.Control | Keys.D4)) { Page(3); return true; }
+        if (keyData == (Keys.Control | Keys.S)) { saveBtn.PerformClick(); return true; }
+
+        if (page == 0) {
+            if (keyData == Keys.Escape) {
+                for (int i = 1; i <= 10; i++) {
+                    if (rows[i] != null && rows[i].Input.Visible) {
+                        Page(0, section);
+                        rows[i].Focus();
+                        return true;
+                    }
+                }
+            }
+            var activeRow = ActiveControl as Row;
+            if (activeRow != null && !activeRow.Input.Visible) {
+                if (keyData == Keys.Down || keyData == Keys.Up) {
+                    int[] grp = groups[section];
+                    int idx = Array.IndexOf(grp, (int)activeRow.Action);
+                    if (idx >= 0) {
+                        int next = keyData == Keys.Down ? Math.Min(grp.Length - 1, idx + 1) : Math.Max(0, idx - 1);
+                        rows[grp[next]].Focus();
+                        return true;
+                    }
+                }
+                if (keyData == Keys.Enter || keyData == Keys.Space) {
+                    Edit((int)activeRow.Action);
+                    return true;
+                }
+                if (keyData == Keys.Delete || keyData == Keys.Back) {
+                    if (!activeRow.Input.ReadOnly) activeRow.Input.Text = "";
+                    return true;
+                }
+            }
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
     void DrawPad(object sender, PaintEventArgs e)
     {
         var g = e.Graphics;
@@ -989,7 +1122,7 @@ sealed class Studio : Form
 
         // Faint engineering grid lines
         int gridStep = S(36);
-        using (var grid = new Pen(Color.FromArgb(18, 255, 255, 255), 1f)) {
+        using (var grid = new Pen(Style.GridLine, 1f)) {
             for (int x = gridStep; x < pad.Width; x += gridStep) g.DrawLine(grid, x, 12, x, pad.Height - 12);
             for (int y = gridStep; y < pad.Height; y += gridStep) g.DrawLine(grid, 12, y, pad.Width - 12, y);
         }
@@ -1006,7 +1139,7 @@ sealed class Studio : Form
         // Live drag vector + threshold ring
         if (demo != null) {
             int r = (int)(options.DragThreshold * ui);
-            using (var ring = new Pen(Color.FromArgb(115, 64, 156, 255), 1.2f) { DashStyle = DashStyle.Dash })
+            using (var ring = new Pen(Color.FromArgb(140, Style.Accent), 1.2f) { DashStyle = DashStyle.Dash })
                 g.DrawEllipse(ring, start.X - r, start.Y - r, r * 2, r * 2);
             using (var trailPen = new Pen(Style.Accent, 2.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                 g.DrawLine(trailPen, start, pointer);
@@ -1037,15 +1170,15 @@ sealed class Studio : Form
             using (var gp = new GraphicsPath()) {
                 gp.AddEllipse(glowRect);
                 using (var pgb = new PathGradientBrush(gp)) {
-                    pgb.CenterColor = enabled.Checked ? Color.FromArgb(26, 64, 156, 255) : Color.FromArgb(14, 180, 180, 196);
-                    pgb.SurroundColors = new[] { Color.FromArgb(0, 18, 18, 22) };
+                    pgb.CenterColor = enabled.Checked ? Color.FromArgb(Style.IsLight ? 18 : 26, Style.Accent) : Color.FromArgb(12, Style.Muted);
+                    pgb.SurroundColors = new[] { Color.FromArgb(0, Style.Surface) };
                     g.FillEllipse(pgb, glowRect);
                 }
             }
         }
 
         // Faint precision reticle ticks outside the glass ring.
-        using (var tick = new Pen(Color.FromArgb(30, 255, 255, 255), 1f)) {
+        using (var tick = new Pen(Style.Hairline, 1f)) {
             float rIn = 83f * dialScale, rOut = 91f * dialScale;
             for (int i = 0; i < 4; i++) {
                 double a = i * Math.PI / 2.0;
@@ -1074,7 +1207,7 @@ sealed class Studio : Form
             Glass.Draw(g, dialCenter, dialScale, current, shown, false);
 
         // Hairline separator above scroll wheel pills
-        using (var sep = new Pen(Color.FromArgb(38, 255, 255, 255), 1f))
+        using (var sep = new Pen(Style.Hairline, 1f))
             g.DrawLine(sep, S(16), scrollUpRect.Y - S(10), dialW - S(16), scrollUpRect.Y - S(10));
 
         DrawScrollPill(g, scrollUpRect, 6, "Scroll up");
@@ -1086,7 +1219,7 @@ sealed class Studio : Form
         bool assigned = current != null && !String.IsNullOrWhiteSpace(current.Map[id]);
         bool editing = rows[id] != null && rows[id].Input.Visible;
         bool on = dialScrollHover == id || editing;
-        Color fill = on ? Style.AccentTint : Color.FromArgb(20, 20, 26);
+        Color fill = on ? Style.AccentTint : Style.InputBg;
         Color border = on ? Style.AccentBorder : Style.Edge;
         Style.FillAndStroke(g, rect, S(8), fill, border, 1f);
 
@@ -1141,7 +1274,7 @@ sealed class Studio : Form
                 r.Invalidate();
             }
         }
-        dialPanel.Cursor = (cmd != Command.None || scrollId != 0) ? Cursors.Hand : Cursors.Default;
+        dialPanel.Cursor = Cursors.Default;
         dialPanel.Invalidate();
     }
 
@@ -1163,6 +1296,7 @@ sealed class Studio : Form
     {
         options.Profiles = loaded.Profiles;
         options.Display = loaded.Display;
+        options.Theme = loaded.Theme;
         options.WindowsFirst = loaded.WindowsFirst;
         options.Trails = loaded.Trails;
         options.Preview = loaded.Preview;
@@ -1177,6 +1311,7 @@ sealed class Studio : Form
         options.ExcludedApps = loaded.ExcludedApps == null ? new string[0] : (string[])loaded.ExcludedApps.Clone();
         QuickAssignHotkeyError = null;
 
+        Style.SetTheme(options.Theme);
         trail.Checked = options.Trails;
         previewBox.Checked = options.Preview;
         undoBox.Checked = options.Undo;
@@ -1187,6 +1322,7 @@ sealed class Studio : Form
         hkDisableBtn.Enabled = !String.IsNullOrWhiteSpace(options.QuickAssignHotkey);
         hkDefaultBtn.Enabled = !String.Equals(options.QuickAssignHotkey, Settings.DefaultQuickAssignHotkey, StringComparison.OrdinalIgnoreCase);
         SelectGroup(modes, (int)options.Display);
+        SelectGroup(themeChips, (int)options.Theme);
         SelectGroup(dragChips, NearestIndex(dragValues, options.DragThreshold));
         SelectGroup(delayChips, NearestIndex(delayValues, options.CompassDelayMs));
         foreach (Control c in scrollOrder.Controls) {
@@ -1198,6 +1334,7 @@ sealed class Studio : Form
         string app = current != null ? current.App : "@shell";
         current = null;
         Follow(app);
+        ApplyTheme();
     }
 
     internal void ApplyUiScale(float scale, Rectangle workArea)
@@ -1388,7 +1525,7 @@ sealed class Studio : Form
         {
             FlatStyle = FlatStyle.Flat;
             FlatAppearance.BorderSize = 0;
-            Cursor = Cursors.Hand;
+            Cursor = Cursors.Default;
             DoubleBuffered = true;
         }
 
@@ -1420,7 +1557,7 @@ sealed class Studio : Form
 
             if (badgeW > 0) {
                 var pill = new Rectangle(Width - chevArea - badgeW, (Height - (int)(22 * s)) / 2, badgeW - (int)(4 * s), (int)(22 * s));
-                Style.FillAndStroke(g, pill, (int)(6 * s), Color.FromArgb(44, 44, 54), Style.Gray, 1f);
+                Style.FillAndStroke(g, pill, (int)(6 * s), Style.Elevated, Style.Gray, 1f);
                 Style.Label(g, category, pill, 10.5f * s, Style.Muted, true, true);
             }
 
@@ -1450,7 +1587,7 @@ sealed class Studio : Form
             activeApp = currentApp;
             ui = Math.Max(1f, scale);
             onPick = callback;
-            Style.Dark(this);
+            Style.ApplyChrome(this);
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
@@ -1460,7 +1597,7 @@ sealed class Studio : Form
 
             int pad = (int)(12 * ui);
             search.BorderStyle = BorderStyle.None;
-            search.BackColor = Style.Paper;
+            search.BackColor = Style.InputBg;
             search.ForeColor = Style.Ink;
             search.Font = Style.Font(13.5f * ui, false);
             search.Bounds = new Rectangle(pad + (int)(26 * ui), pad + (int)(8 * ui), 300, (int)(22 * ui));
@@ -1505,7 +1642,7 @@ sealed class Studio : Form
 
             int pad = (int)(12 * ui);
             var searchBox = new Rectangle(pad, pad, Width - pad * 2, (int)(36 * ui));
-            Style.FillAndStroke(g, searchBox, (int)(8 * ui), Style.Paper, Style.AccentBorder, 1f);
+            Style.FillAndStroke(g, searchBox, (int)(8 * ui), Style.InputBg, Style.AccentBorder, 1f);
 
             // Search loupe icon
             int lx = searchBox.X + (int)(14 * ui);
@@ -1583,10 +1720,10 @@ sealed class Studio : Form
             var item = filtered[e.Index];
             int badgeW = (int)(84 * ui);
             Style.Label(g, item.Label, new Rectangle(e.Bounds.X + (int)(12 * ui), e.Bounds.Y, Math.Max(40, e.Bounds.Width - badgeW - (int)(22 * ui)), e.Bounds.Height),
-                13f * ui, selected ? Color.White : Style.Ink, selected);
+                13f * ui, selected ? Style.OnAccent : Style.Ink, selected);
             var pill = new Rectangle(e.Bounds.Right - badgeW - (int)(10 * ui), e.Bounds.Y + (e.Bounds.Height - (int)(22 * ui)) / 2, badgeW, (int)(22 * ui));
-            Style.Fill(g, pill, (int)(6 * ui), selected ? Color.FromArgb(48, 255, 255, 255) : Color.FromArgb(42, 42, 52));
-            Style.Label(g, item.Category, pill, 10.5f * ui, selected ? Color.White : Style.Muted, true, true);
+            Style.Fill(g, pill, (int)(6 * ui), selected ? Color.FromArgb(56, Style.OnAccent) : Style.Elevated);
+            Style.Label(g, item.Category, pill, 10.5f * ui, selected ? Style.OnAccent : Style.Muted, true, true);
         }
     }
 
@@ -1616,7 +1753,7 @@ sealed class Studio : Form
         public ExcludedAppsDialog(Settings settings, string activeApp)
         {
             options = settings;
-            Style.Dark(this);
+            Style.ApplyChrome(this);
             Text = "Excluded applications";
             ClientSize = new Size(420, 340);
             BackColor = Style.Paper;
@@ -1628,7 +1765,7 @@ sealed class Studio : Form
             Icon = Style.AppIcon;
 
             input.Bounds = new Rectangle(18, 18, 286, 26);
-            input.BackColor = Style.Surface;
+            input.BackColor = Style.InputBg;
             input.ForeColor = Style.Ink;
             input.BorderStyle = BorderStyle.FixedSingle;
             input.Font = Style.Mono(12.5f, false);
@@ -1712,7 +1849,7 @@ sealed class Studio : Form
         public HotkeyDialog(string current)
         {
             SelectedHotkey = current ?? "";
-            Style.Dark(this);
+            Style.ApplyChrome(this);
             Text = "QuickAssign global shortcut";
             ClientSize = new Size(380, 210);
             BackColor = Style.Paper;
@@ -1733,7 +1870,7 @@ sealed class Studio : Form
             Controls.Add(title);
 
             readout.Bounds = new Rectangle(20, 50, 340, 52);
-            readout.BackColor = Style.Surface;
+            readout.BackColor = Style.InputBg;
             readout.ForeColor = Style.Ink;
             readout.Font = Style.Mono(17f, true);
             readout.TextAlign = ContentAlignment.MiddleCenter;

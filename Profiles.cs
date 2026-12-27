@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 public enum Mode { Dynamic, Floating, Invisible }
+public enum ThemeMode { System, Dark, Light }
 public sealed class Profile
 {
     public string App;
@@ -178,6 +179,7 @@ public sealed class Profile
 public sealed class Settings
 {
     public Mode Display=Mode.Dynamic;
+    public ThemeMode Theme=ThemeMode.System;
     public bool WindowsFirst=true;
     public bool CheckUpdates=false, Welcomed=false, GuideSeen=false, ShowSetupAtLaunch=false;
     public string QuickAssignHotkey="Ctrl+Alt+F";
@@ -456,6 +458,7 @@ public sealed class Settings
         using(var file=File.OpenRead(path)){
             var s=(Settings)new XmlSerializer(typeof(Settings)).Deserialize(file);
             if(s.Profiles==null || s.Profiles.Length<3 || s.Edge<0 || s.Edge>3 || s.Offset<0 || s.Offset>1000) throw new InvalidDataException("Invalid settings file.");
+            if(!Enum.IsDefined(typeof(ThemeMode),s.Theme)) s.Theme=ThemeMode.System;
             s.DragThreshold=Math.Max(32,Math.Min(110,s.DragThreshold<=0?56:s.DragThreshold));
             s.CompassDelayMs=Math.Max(0,Math.Min(1000,s.CompassDelayMs<0?300:s.CompassDelayMs));
             if(s.QuickAssignHotkey==null)s.QuickAssignHotkey=DefaultQuickAssignHotkey;

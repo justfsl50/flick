@@ -185,8 +185,31 @@ sealed partial class Flick : Form
         return item;
     }
 
+    internal void RefreshTheme()
+    {
+        BackColor = Style.Paper;
+        menu.BackColor = Style.Surface;
+        menu.ForeColor = Style.Ink;
+        foreach (ToolStripItem item in menu.Items) {
+            var mi = item as ToolStripMenuItem;
+            if (mi != null && mi.HasDropDownItems) {
+                mi.DropDown.BackColor = Style.Surface;
+                mi.DropDown.ForeColor = Style.Ink;
+            }
+        }
+        Invalidate();
+        if (!preview.IsDisposed) preview.Invalidate();
+        if (!modeCue.IsDisposed) modeCue.Invalidate();
+        if (!toast.IsDisposed) toast.Invalidate();
+        if (studio != null && !studio.IsDisposed) studio.ApplyTheme();
+        if (pocket != null && !pocket.IsDisposed) pocket.ApplyTheme();
+    }
+
     Flick()
     {
+        Style.SetTheme(options.Theme);
+        menu.BackColor = Style.Surface;
+        menu.ForeColor = Style.Ink;
         Text = "Flick";
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
@@ -656,6 +679,7 @@ sealed partial class Flick : Form
         {
             try { SetProcessDpiAwarenessContext((IntPtr)(-4)); } catch (EntryPointNotFoundException) { }
             Application.EnableVisualStyles();
+            Style.SetTheme(ThemeMode.System);
             if (!first)
             {
                 System.Threading.EventWaitHandle signal;
