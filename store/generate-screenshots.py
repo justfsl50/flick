@@ -24,19 +24,19 @@ def load_font(candidates, size):
 
 
 def backdrop():
-    """Obsidian vertical gradient with subtle top-center blue atmospheric glow."""
-    img = Image.new("RGBA", (W, H), (14, 15, 20, 255))
+    """Neutral charcoal vertical gradient with subtle top-center violet atmospheric glow."""
+    img = Image.new("RGBA", (W, H), (14, 14, 17, 255))
     d = ImageDraw.Draw(img)
     for y in range(H):
         t = y / float(H)
-        r = int(18 - 6 * t)
-        g = int(19 - 6 * t)
-        b = int(28 - 8 * t)
+        r = int(round(18 - 4 * t))
+        g = int(round(18 - 4 * t))
+        b = int(round(21 - 4 * t))
         d.line([(0, y), (W - 1, y)], fill=(r, g, b, 255))
     glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
-    gd.ellipse([W // 2 - 580, 160, W // 2 + 580, 1020], fill=(10, 132, 255, 28))
-    gd.ellipse([W // 2 - 340, 280, W // 2 + 340, 860], fill=(64, 156, 255, 22))
+    gd.ellipse([W // 2 - 580, 160, W // 2 + 580, 1020], fill=(139, 116, 255, 24))
+    gd.ellipse([W // 2 - 340, 280, W // 2 + 340, 860], fill=(158, 138, 255, 18))
     glow = glow.filter(ImageFilter.GaussianBlur(90))
     return Image.alpha_composite(img, glow)
 
@@ -46,7 +46,7 @@ def add_header(canvas, eyebrow, title, subtitle):
     f_eye = load_font(BOLD_CANDIDATES, 22)
     f_title = load_font(BOLD_CANDIDATES, 58)
     f_sub = load_font(REG_CANDIDATES, 27)
-    d.text((W // 2, 76), eyebrow.upper(), font=f_eye, fill=(84, 166, 255, 255), anchor="mm")
+    d.text((W // 2, 76), eyebrow.upper(), font=f_eye, fill=(182, 168, 255, 255), anchor="mm")
     d.text((W // 2, 136), title, font=f_title, fill=(248, 249, 252, 255), anchor="mm")
     d.text((W // 2, 194), subtitle, font=f_sub, fill=(176, 182, 198, 255), anchor="mm")
 
@@ -82,15 +82,15 @@ def main():
     renders = Path(args.renders)
     OUT.mkdir(parents=True, exist_ok=True)
 
-    # 1. Studio
+    # 1. Studio (Dark)
     c = backdrop()
     add_header(c, "Flick for Windows", "Every app, mapped automatically.", "Pre-tuned shortcuts for browsers, IDEs, AI assistants, and File Explorer.")
     place_framed(c, Image.open(renders / "Studio.png"), 1260, 790, W // 2, 636, radius=18)
     c.convert("RGB").save(OUT / "StoreListing-1-Studio.png", optimize=True)
 
-    # 2. Liquid Glass Compass
+    # 2. Adaptive Compass (Dark + Light)
     c = backdrop()
-    add_header(c, "Liquid Glass Compass", "A transparent compass right at your cursor.", "Readable over dark editors and light pages, with clear directional labels.")
+    add_header(c, "Adaptive Compass", "A razor-sharp compass right at your cursor.", "Adapts cleanly to dark editors and light pages with restrained violet highlights.")
     place_framed(c, Image.open(renders / "Compass.png"), 1660, 620, W // 2, 610, radius=24)
     d = ImageDraw.Draw(c)
     f_cap = load_font(REG_CANDIDATES, 22)
@@ -99,21 +99,28 @@ def main():
         d.text((W // 2 + (idx - 1) * 552, 926), text, font=f_cap, fill=(166, 174, 192, 255), anchor="mm")
     c.convert("RGB").save(OUT / "StoreListing-2-Compass.png", optimize=True)
 
-    # 3. Quick Assign + Practice
+    # 3. Quick Assign + Practice (Dark)
     c = backdrop()
     add_header(c, "Quick Customization", "Rebind any key without leaving your app.", "Hold right-click and press E on the dial, or use the configurable shortcut.")
     place_framed(c, Image.open(renders / "Page1.png"), 920, 700, 660, 626, radius=18)
     place_framed(c, Image.open(renders / "QuickAssign.png"), 580, 600, 1445, 626, radius=22)
     c.convert("RGB").save(OUT / "StoreListing-3-QuickAssign.png", optimize=True)
 
-    # 4. Preferences
+    # 4. Preferences (Store Light ceramic theme when available)
+    prefs_path = renders / "Store-Preferences-Light.png"
+    if not prefs_path.exists():
+        prefs_path = renders / "Preferences-Light.png"
+    if not prefs_path.exists():
+        prefs_path = renders / "Page2.png"
     c = backdrop()
-    add_header(c, "Local-First Utility", "Compact controls in Settings and the tray.", "No account, no ads, no telemetry, and full control over timing and scroll order.")
-    place_framed(c, Image.open(renders / "Page2.png"), 1260, 790, W // 2, 636, radius=18)
+    add_header(c, "Quiet Precision", "Dark, Light, and System themes built in.", "Neutral charcoal and ceramic surfaces, violet accents, and full control over timing.")
+    place_framed(c, Image.open(prefs_path), 1260, 790, W // 2, 636, radius=18)
     c.convert("RGB").save(OUT / "StoreListing-4-Preferences.png", optimize=True)
 
-    # 5. About & Utilities (v1.10.0)
-    about_path = renders / "About.png"
+    # 5. About & Utilities (Store build render when available)
+    about_path = renders / "Store-About.png"
+    if not about_path.exists():
+        about_path = renders / "About.png"
     if about_path.exists():
         c = backdrop()
         add_header(c, "Controls & Recovery", "Exclusions, shortcuts, and settings backups.", "Manage excluded apps, customize QuickAssign, reset safely, or open your settings folder.")

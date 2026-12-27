@@ -45,7 +45,7 @@ To override an action, click its row, press the shortcut and choose Save & close
 
 ## Exclusions, timed pause, and backups
 
-Double-click the tray icon to open Settings. Practice previews a movement without sending its shortcut. Preferences controls the compass, scroll order, and (in standalone builds) startup and update checks. Turn off Enabled to turn off gestures for the current profile, or click **Disable Flick in \<App\>** from the tray menu to exclude a process completely.
+Double-click the tray icon to open Settings. Practice previews a movement without sending its shortcut. Preferences controls **Appearance** (**System**, **Dark**, or **Light**, matching Windows in **System** mode), overlay display mode, gesture trail, scroll order, drag distance, dial pause delay, and (in standalone builds) startup and update checks. In Settings, use `Ctrl+K` or `/` to open the app picker, `Ctrl+1`–`4` to switch pages, `Ctrl+S` to save and close, `Esc` to cancel an inline row edit, `Up`/`Down` to move between rows, `Enter`/`Space` to edit, and `Delete`/`Backspace` to clear an editable binding. Turn off Enabled to turn off gestures for the current profile, or click **Disable Flick in \<App\>** from the tray menu to exclude a process completely.
 
 Use **Pause for** in the tray menu to pause Flick for **15 minutes**, **1 hour**, or **Until resumed**. The tray icon dims with amber pause bars and the tooltip shows the remaining time. Timed pause uses UTC wall-clock time so sleep and wake are handled accurately.
 
@@ -61,7 +61,7 @@ Open Pocket from settings or the tray. Drop text, an image or file references in
 
 Flick matches process names and window classes to preset shortcuts. For unrecognized apps, Flick checks standard menus and UI Automation for recognized English commands when focus changes. Custom controls and collapsed menus may hide shortcuts. Unsupported gestures stay off. It cannot discover arbitrary app commands. Windows Settings and elevated Task Manager sessions may restrict gestures. Games, maps, Explorer right-drag menus and 3D tools can conflict with gestures. Pause Flick or disable it for that app. Secure desktops and some password managers are excluded. Exclusions cannot cover every app or individual field.
 
-Mouse gestures run locally. No analytics, automatic clipboard capture or input history. Settings and automatic backups are in `%LOCALAPPDATA%\Flick` (`settings.xml` and `settings.backup-*.xml`). The Microsoft Store build makes no network requests; standalone builds only check `raw.githubusercontent.com` when you manually check for updates or opt in to launch checks. Windows clipboard history has its own settings.
+Mouse gestures run locally. No analytics, automatic clipboard capture or input history. Settings and automatic backups are in `%LOCALAPPDATA%\Flick` (`settings.xml` and `settings.backup-*.xml`). In **System** appearance mode, Flick reads Windows `AppsUseLightTheme` locally (read-only) to match dark or light mode. The Microsoft Store build makes no network requests; standalone builds only check `raw.githubusercontent.com` when you manually check for updates or opt in to launch checks. Windows clipboard history has its own settings.
 
 
 ## Build and test

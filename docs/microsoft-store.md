@@ -14,7 +14,7 @@ These exact values are configured in [store/AppxManifest.xml](../store/AppxManif
 ## 2. Store policy & security compliance already built in
 When built with `store/build-msix.ps1` (`/define:FLICK_STORE`) or running with MSIX package identity (`GetCurrentPackageFullName`):
 - **No self-updater (Store Policy 10.2.5):** The *Check for updates* tray item, launch-time GitHub update check, Settings checkbox, and `System.Net.WebClient` code path are compiled out so updates come exclusively from the Microsoft Store.
-- **Clean startup handling:** Raw `HKCU\...\Run` and `Software\Flick` registry writes/reads are disabled for packaged/Store builds. Auto-start is declared via `uap5:StartupTask` (`TaskId="FlickStartup"`, `Enabled="false"`, `DisplayName="Flick Gesture Control"`) in [store/AppxManifest.xml](../store/AppxManifest.xml) so uninstall leaves zero orphaned registry entries.
+- **Clean startup handling:** Raw `HKCU\...\Run` and `Software\Flick` registry writes/reads are disabled for packaged/Store builds (only a read-only lookup of `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme` is used when **Appearance** is set to **System**). Auto-start is declared via `uap5:StartupTask` (`TaskId="FlickStartup"`, `Enabled="false"`, `DisplayName="Flick Gesture Control"`) in [store/AppxManifest.xml](../store/AppxManifest.xml) so uninstall leaves zero orphaned registry entries.
 - **Zero telemetry & offline-first:** No analytics, no ads, no accounts, and no network traffic in the Store build.
 - **Defender & AV compatibility (without disabling protections):**
   - Full PE `VersionInfo` metadata (`AssemblyTitle`, `AssemblyProduct`, `AssemblyCompany`, `AssemblyDescription`, `AssemblyCopyright`, `AssemblyFileVersion`).

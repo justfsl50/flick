@@ -37,7 +37,7 @@ The scroll gestures above use the default **Windows first** setting. To rehearse
 
 ## What's new in 1.10.0
 
-Flick 1.10.0 adds one-click **Disable Flick in \<App\>** from the tray with a managed exclusion list, **timed pause** (15 minutes, 1 hour, or until resumed) with a distinct paused tray icon and remaining-time tooltip, a configurable **QuickAssign global shortcut** (default `Ctrl+Alt+F`), a compact **About & Utilities** page, validated imports with automatic local backups before import or reset, and improved 100%–200% DPI scaling.
+Flick 1.10.0 introduces the **Quiet Precision** design system (live Dark, Light, and System themes, restrained WCAG AA violet accents, `Segoe UI Variable` + `Cascadia Mono` typography, an adaptive charcoal/ceramic radial compass, and keyboard-first Settings navigation), along with one-click **Disable Flick in \<App\>** from the tray with a managed exclusion list, **timed pause** (15 minutes, 1 hour, or until resumed) with a distinct paused tray icon and remaining-time tooltip, a configurable **QuickAssign global shortcut** (default `Ctrl+Alt+F`), a compact **About & Utilities** page, validated imports with automatic local backups before import or reset, and improved 100%–200% DPI scaling.
 
 [AI shortcuts and keymap notes](docs/ai-apps.md) · [All Windows shortcuts](docs/shortcuts.md)
 

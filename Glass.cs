@@ -13,32 +13,34 @@ static class Glass
 
     static void DialShell(Graphics g)
     {
-        // Whisper-soft dual-layer ambient lift shadow without clouding transparency.
-        using (var outer = new SolidBrush(Color.FromArgb(12, 0, 0, 0)))
+        bool light = Style.IsLight;
+
+        // Whisper-soft dual-layer ambient lift shadow.
+        using (var outer = new SolidBrush(Color.FromArgb(light ? 18 : 16, 0, 0, 0)))
             g.FillEllipse(outer, -84f, -80f, 168f, 168f);
-        using (var soft = new SolidBrush(Color.FromArgb(22, 0, 0, 0)))
+        using (var soft = new SolidBrush(Color.FromArgb(28, 0, 0, 0)))
             g.FillEllipse(soft, -81f, -78f, 162f, 162f);
 
         var bounds = new RectangleF(-OuterRadius, -OuterRadius, OuterRadius * 2f, OuterRadius * 2f);
-        // Crystal-translucent Apple Liquid Glass body (true per-pixel alpha ~35-47%).
+        // Adaptive translucent glass body: frosted ceramic (Light) or smoked charcoal (Dark).
         using (var fill = new LinearGradientBrush(bounds,
-            Color.FromArgb(88, 32, 34, 46),
-            Color.FromArgb(120, 16, 18, 26), 90f))
+            light ? Color.FromArgb(228, 255, 255, 255) : Color.FromArgb(174, 24, 24, 30),
+            light ? Color.FromArgb(238, 242, 242, 248) : Color.FromArgb(196, 16, 16, 21), 90f))
             g.FillEllipse(fill, bounds);
 
-        // Subtle curved upper-dome caustic sheen and etched optical sector dividers.
+        // Subtle curved upper-dome sheen and etched optical sector dividers.
         var saved = g.Save();
         using (var clip = new GraphicsPath()) {
             clip.AddEllipse(bounds);
             g.SetClip(clip);
             var sheenBox = new RectangleF(-OuterRadius * 0.90f, -OuterRadius * 1.05f, OuterRadius * 1.80f, OuterRadius * 1.12f);
             using (var sheen = new LinearGradientBrush(sheenBox,
-                Color.FromArgb(62, 255, 255, 255),
+                Color.FromArgb(light ? 80 : 24, 255, 255, 255),
                 Color.FromArgb(0, 255, 255, 255), 90f))
                 g.FillEllipse(sheen, sheenBox);
 
             // Delicate etched glass hairlines between the 8 radial sectors.
-            using (var divider = new Pen(Color.FromArgb(22, 255, 255, 255), 0.75f)) {
+            using (var divider = new Pen(light ? Color.FromArgb(22, 20, 20, 32) : Color.FromArgb(20, 255, 255, 255), 0.75f)) {
                 for (int i = 0; i < 8; i++) {
                     double a = (i * 45.0 - 22.5) * Math.PI / 180.0;
                     float cos = (float)Math.Cos(a), sin = (float)Math.Sin(a);
@@ -48,23 +50,28 @@ static class Glass
         }
         g.Restore(saved);
 
-        // Multi-stop optical refraction rim (bright top-left specular + soft bottom-right bounce).
-        using (var rimBrush = new LinearGradientBrush(bounds, Color.White, Color.White, 128f)) {
-            var blend = new ColorBlend(3);
-            blend.Colors = new[] {
-                Color.FromArgb(192, 255, 255, 255),
-                Color.FromArgb(34, 255, 255, 255),
-                Color.FromArgb(96, 210, 232, 255)
-            };
-            blend.Positions = new[] { 0f, 0.52f, 1f };
-            rimBrush.InterpolationColors = blend;
-            using (var rim = new Pen(rimBrush, 1.35f))
+        // Outer rim: crisp hairline (Light) or multi-stop optical refraction rim (Dark).
+        if (light) {
+            using (var rim = new Pen(Color.FromArgb(52, 20, 20, 32), 1.25f))
                 g.DrawEllipse(rim, bounds);
+        } else {
+            using (var rimBrush = new LinearGradientBrush(bounds, Color.White, Color.White, 128f)) {
+                var blend = new ColorBlend(3);
+                blend.Colors = new[] {
+                    Color.FromArgb(120, 255, 255, 255),
+                    Color.FromArgb(32, 255, 255, 255),
+                    Color.FromArgb(46, 255, 255, 255)
+                };
+                blend.Positions = new[] { 0f, 0.52f, 1f };
+                rimBrush.InterpolationColors = blend;
+                using (var rim = new Pen(rimBrush, 1.25f))
+                    g.DrawEllipse(rim, bounds);
+            }
         }
 
         // Recessed inner specular glass bevel.
         float innerBevel = OuterRadius - 1.8f;
-        using (var innerRim = new Pen(Color.FromArgb(38, 255, 255, 255), 0.8f))
+        using (var innerRim = new Pen(Color.FromArgb(light ? 18 : 28, 255, 255, 255), 0.8f))
             g.DrawEllipse(innerRim, -innerBevel, -innerBevel, innerBevel * 2f, innerBevel * 2f);
     }
 
@@ -82,10 +89,13 @@ static class Glass
     static void DrawText(Graphics g, string text, RectangleF bounds, Color color, float size, bool semibold)
     {
         var font = Style.Font(size, semibold);
-        // Subtle optical shadow keeps translucent Liquid Glass labels legible over light & dark apps.
-        var shadowBox = new RectangleF(bounds.X, bounds.Y + 0.9f, bounds.Width, bounds.Height);
-        using (var shadow = new SolidBrush(Color.FromArgb(Math.Min(160, (int)color.A), 0, 0, 0)))
-            g.DrawString(text, font, shadow, shadowBox, Style.CenterFormat);
+        bool light = Style.IsLight;
+        if (!light) {
+            // Subtle optical shadow keeps dark-mode translucent labels legible over varied apps.
+            var shadowBox = new RectangleF(bounds.X, bounds.Y + 0.8f, bounds.Width, bounds.Height);
+            using (var shadow = new SolidBrush(Color.FromArgb(Math.Min(140, (int)color.A), 0, 0, 0)))
+                g.DrawString(text, font, shadow, shadowBox, Style.CenterFormat);
+        }
         using (var brush = new SolidBrush(color))
             g.DrawString(text, font, brush, bounds, Style.CenterFormat);
     }
@@ -93,9 +103,12 @@ static class Glass
     static void DrawMono(Graphics g, string text, RectangleF bounds, Color color, float size)
     {
         var font = Style.Mono(size, true);
-        var shadowBox = new RectangleF(bounds.X, bounds.Y + 0.8f, bounds.Width, bounds.Height);
-        using (var shadow = new SolidBrush(Color.FromArgb(Math.Min(150, (int)color.A), 0, 0, 0)))
-            g.DrawString(text, font, shadow, shadowBox, Style.CenterFormat);
+        bool light = Style.IsLight;
+        if (!light) {
+            var shadowBox = new RectangleF(bounds.X, bounds.Y + 0.8f, bounds.Width, bounds.Height);
+            using (var shadow = new SolidBrush(Color.FromArgb(Math.Min(140, (int)color.A), 0, 0, 0)))
+                g.DrawString(text, font, shadow, shadowBox, Style.CenterFormat);
+        }
         using (var brush = new SolidBrush(color))
             g.DrawString(text, font, brush, bounds, Style.CenterFormat);
     }
@@ -178,6 +191,7 @@ static class Glass
 
     public static void DrawHintPill(Graphics g, float cx, float topY, float scale, string text)
     {
+        bool light = Style.IsLight;
         var state = g.Save();
         g.TranslateTransform(cx, topY);
         g.ScaleTransform(scale, scale);
@@ -187,17 +201,18 @@ static class Glass
         float h = 21f;
         var rect = new RectangleF(-w / 2f, 0f, w, h);
         using (var path = Art.Round(new Rectangle((int)rect.X, (int)rect.Y, (int)rect.Width, (int)rect.Height), (int)h)) {
-            using (var fill = new SolidBrush(Color.FromArgb(118, 22, 24, 34)))
+            using (var fill = new SolidBrush(light ? Color.FromArgb(238, 255, 255, 255) : Color.FromArgb(206, 20, 20, 26)))
                 g.FillPath(fill, path);
-            using (var rim = new Pen(Color.FromArgb(88, 255, 255, 255), 0.9f))
+            using (var rim = new Pen(light ? Color.FromArgb(46, 20, 20, 32) : Color.FromArgb(64, 255, 255, 255), 0.9f))
                 g.DrawPath(rim, path);
         }
-        DrawText(g, text, rect, Color.FromArgb(238, 245, 245, 248), 8.6f, true);
+        DrawText(g, text, rect, light ? Style.Ink : Color.FromArgb(243, 243, 246), 8.6f, true);
         g.Restore(state);
     }
 
     public static void Draw(Graphics g, Point center, float scale, Profile profile, Command selected, bool cancelOnRelease = false)
     {
+        bool light = Style.IsLight;
         var state = g.Save();
         g.TranslateTransform(center.X, center.Y);
         g.ScaleTransform(scale, scale);
@@ -225,15 +240,15 @@ static class Glass
                 selectedAngle = deg;
                 using (var wedge = Sector(InnerRadius + 1.5f, OuterRadius - 2.2f, deg - 22.5f, 45f)) {
                     if (assigned) {
-                        using (var fill = new SolidBrush(Color.FromArgb(82, 10, 132, 255)))
+                        using (var fill = new SolidBrush(light ? Color.FromArgb(34, 103, 73, 230) : Color.FromArgb(92, 139, 116, 255)))
                             g.FillPath(fill, wedge);
-                        // Crisp optical blue sweep arc along the glass outer edge.
-                        using (var rimArc = new Pen(Color.FromArgb(240, 64, 156, 255), 2.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                        // Crisp violet sweep arc along the glass outer edge.
+                        using (var rimArc = new Pen(light ? Color.FromArgb(235, 103, 73, 230) : Color.FromArgb(240, 158, 138, 255), 2.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                             g.DrawArc(rimArc, -(OuterRadius - 2.5f), -(OuterRadius - 2.5f), (OuterRadius - 2.5f) * 2f, (OuterRadius - 2.5f) * 2f, deg - 18f, 36f);
                     } else {
-                        using (var mutedFill = new SolidBrush(Color.FromArgb(38, 120, 180, 255)))
+                        using (var mutedFill = new SolidBrush(light ? Color.FromArgb(20, 103, 73, 230) : Color.FromArgb(44, 139, 116, 255)))
                             g.FillPath(mutedFill, wedge);
-                        using (var rimArc = new Pen(Color.FromArgb(145, 118, 192, 255), 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                        using (var rimArc = new Pen(light ? Color.FromArgb(185, 139, 116, 255) : Color.FromArgb(165, 182, 168, 255), 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                             g.DrawArc(rimArc, -(OuterRadius - 2.5f), -(OuterRadius - 2.5f), (OuterRadius - 2.5f) * 2f, (OuterRadius - 2.5f) * 2f, deg - 18f, 36f);
                     }
                 }
@@ -251,14 +266,17 @@ static class Glass
                 }
                 string caption = ShortLabel(full);
                 // First-principles magnetic focus: dim inactive labels gently so the target snaps immediately.
-                Color labelColor = on ? Color.White
-                    : hasSelection || cancelOnRelease ? Color.FromArgb(150, 240, 242, 248)
-                    : Color.FromArgb(242, 248, 249, 252);
+                Color labelColor = light
+                    ? (on ? Style.Accent : hasSelection || cancelOnRelease ? Color.FromArgb(175, 20, 20, 28) : Color.FromArgb(235, 20, 20, 28))
+                    : (on ? Color.White : hasSelection || cancelOnRelease ? Color.FromArgb(185, 238, 238, 244) : Color.FromArgb(242, 243, 243, 246));
                 var box = new RectangleF(lx - 22f, ly - 10f, 44f, 20f);
                 DrawText(g, caption, box, labelColor, caption.Length > 6 ? 9f : 10f, on);
             } else {
                 // Unassigned slots stay whisper-quiet until hovered.
-                using (var dot = new SolidBrush(Color.FromArgb(on ? 210 : hasSelection ? 48 : 88, on ? 140 : 225, on ? 202 : 228, on ? 255 : 238)))
+                Color dotColor = light
+                    ? Color.FromArgb(on ? 220 : hasSelection ? 42 : 76, on ? 103 : 90, on ? 73 : 90, on ? 230 : 108)
+                    : Color.FromArgb(on ? 210 : hasSelection ? 48 : 88, on ? 182 : 225, on ? 168 : 225, on ? 255 : 235);
+                using (var dot = new SolidBrush(dotColor))
                     g.FillEllipse(dot, lx - (on ? 2.4f : 1.7f), ly - (on ? 2.4f : 1.7f), on ? 4.8f : 3.4f, on ? 4.8f : 3.4f);
                 if (on) {
                     activeTitle = "+ Assign";
@@ -268,18 +286,18 @@ static class Glass
             }
         }
 
-        // Translucent frosted inner glass hub circle (~45-57% opacity).
+        // Translucent frosted inner glass hub circle.
         var hub = new RectangleF(-InnerRadius, -InnerRadius, InnerRadius * 2f, InnerRadius * 2f);
         using (var hubFill = new LinearGradientBrush(hub,
-            Color.FromArgb(114, 26, 28, 38),
-            Color.FromArgb(146, 14, 16, 22), 90f))
+            light ? Color.FromArgb(242, 255, 255, 255) : Color.FromArgb(196, 22, 22, 28),
+            light ? Color.FromArgb(246, 244, 244, 250) : Color.FromArgb(218, 14, 14, 19), 90f))
             g.FillEllipse(hubFill, hub);
-        using (var hubRim = new Pen(cancelOnRelease ? Style.Danger : hasSelection && !String.IsNullOrEmpty(activeKey) ? Color.FromArgb(185, 64, 156, 255) : Color.FromArgb(92, 255, 255, 255), 1.15f))
+        using (var hubRim = new Pen(cancelOnRelease ? Style.Danger : hasSelection && !String.IsNullOrEmpty(activeKey) ? Style.Accent : (light ? Color.FromArgb(42, 20, 20, 32) : Color.FromArgb(72, 255, 255, 255)), 1.2f))
             g.DrawEllipse(hubRim, hub);
 
         // Directional arc indicator along the hub perimeter facing the active sector.
         if (hasSelection && !String.IsNullOrEmpty(activeKey)) {
-            using (var ptr = new Pen(activeEmpty ? Color.FromArgb(190, 118, 192, 255) : Style.AccentHover, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            using (var ptr = new Pen(activeEmpty ? Style.AccentBorder : Style.AccentHover, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                 g.DrawArc(ptr, -InnerRadius, -InnerRadius, InnerRadius * 2f, InnerRadius * 2f, selectedAngle - 16f, 32f);
         }
 
@@ -288,17 +306,17 @@ static class Glass
             DrawText(g, "release", new RectangleF(-26f, 1f, 52f, 13f), Style.Ink, 8.5f, false);
         } else if (!haveActions) {
             DrawText(g, "+ Assign", new RectangleF(-26f, -13f, 52f, 15f), Style.Blue, 9.5f, true);
-            DrawText(g, "press E", new RectangleF(-26f, 1f, 52f, 13f), Color.FromArgb(225, 240, 242, 248), 8.5f, false);
+            DrawText(g, "press E", new RectangleF(-26f, 1f, 52f, 13f), Style.Muted, 8.5f, false);
         } else if (activeTitle != null) {
             if (!String.IsNullOrEmpty(activeKey)) {
-                DrawText(g, activeTitle, new RectangleF(-26f, -15f, 52f, 17f), activeEmpty ? Style.Blue : Color.White, activeTitle.Length > 9 ? 8.5f : 10f, true);
-                DrawMono(g, activeKey, new RectangleF(-24f, 3f, 48f, 13f), activeEmpty ? Color.FromArgb(225, 232, 240, 252) : Style.Blue, activeEmpty ? 7.8f : 8.5f);
+                DrawText(g, activeTitle, new RectangleF(-26f, -15f, 52f, 17f), activeEmpty ? Style.Blue : (light ? Style.Ink : Color.White), activeTitle.Length > 9 ? 8.5f : 10f, true);
+                DrawMono(g, activeKey, new RectangleF(-24f, 3f, 48f, 13f), activeEmpty ? Style.Muted : Style.Blue, activeEmpty ? 7.8f : 8.5f);
             } else {
                 DrawText(g, activeTitle, new RectangleF(-26f, -14f, 52f, 28f), Style.Muted, 10f, true);
             }
         } else {
             // Minimal optical pivot matching flick.ico.
-            using (var pivot = new Pen(Color.FromArgb(230, 248, 250, 252), 1.6f))
+            using (var pivot = new Pen(Style.Ink, 1.6f))
                 g.DrawEllipse(pivot, -5.2f, -5.2f, 10.4f, 10.4f);
             using (var core = new SolidBrush(Style.Accent))
                 g.FillEllipse(core, -2.1f, -2.1f, 4.2f, 4.2f);

@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 
 static class Art
 {
-    public static readonly Color Ink = Color.FromArgb(16, 16, 18);
+    public static Color Ink { get { return Style.Paper; } }
     public static GraphicsPath Round(Rectangle r, int d)
     {
         var path = new GraphicsPath();
@@ -33,7 +33,7 @@ class Overlay : Form
     public Overlay(bool transparent)
     {
         pass = transparent; TopMost = true; ShowInTaskbar = false; FormBorderStyle = FormBorderStyle.None;
-        DoubleBuffered = true; BackColor = Art.Ink; StartPosition = FormStartPosition.Manual;
+        DoubleBuffered = true; BackColor = Style.Paper; StartPosition = FormStartPosition.Manual;
     }
     protected override bool ShowWithoutActivation { get { return true; } }
     protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000080 | (pass ? 0x80020 : 0); return p; } }
@@ -146,7 +146,7 @@ sealed class Radar : Layer
         g.SmoothingMode = SmoothingMode.AntiAlias;
         float r = Math.Max(0f, Math.Min(1f, Reveal));
         float animZoom = Zoom * (0.90f + 0.10f * r);
-        Color accent = CancelOnRelease ? Color.FromArgb(255, 69, 58) : Color.FromArgb(64, 156, 255);
+        Color accent = CancelOnRelease ? Style.Danger : Style.Accent;
 
         // Live 1:1 elastic magnetic tether and anchor bead drawn BEHIND the glass
         // so sector labels and hub text are never obstructed.
@@ -164,7 +164,8 @@ sealed class Radar : Layer
             float br = 3.8f * Zoom;
             using (var halo = new SolidBrush(Color.FromArgb((int)(96 * r), accent.R, accent.G, accent.B)))
                 g.FillEllipse(halo, Pointer.X - br * 1.9f, Pointer.Y - br * 1.9f, br * 3.8f, br * 3.8f);
-            using (var bead = new SolidBrush(Color.FromArgb((int)(235 * r), 255, 255, 255)))
+            Color beadBase = Style.IsLight ? Style.Ink : Color.White;
+            using (var bead = new SolidBrush(Color.FromArgb((int)(235 * r), beadBase.R, beadBase.G, beadBase.B)))
                 g.FillEllipse(bead, Pointer.X - br, Pointer.Y - br, br * 2f, br * 2f);
         }
 
@@ -191,7 +192,7 @@ sealed class Preview : Overlay
     [DllImport("dwmapi.dll")] static extern int DwmUnregisterThumbnail(IntPtr id);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder b, int n);
     readonly System.Text.StringBuilder titleBuf = new System.Text.StringBuilder(200);
-    IntPtr thumb, thumbSource;
+    IntPtr thumb, thumbSource, thumbFailedSource;
     Rectangle lastArea;
     string caption;
     float headZoom = 1f;
@@ -213,20 +214,25 @@ sealed class Preview : Overlay
         int totalH = showThumbnail ? height + head + 8 : head;
         var targetBounds = new Rectangle(area.Left + (area.Width - w) / 2, area.Top + topOffset, w, totalH);
 
-        if (Visible && lastArea == area && thumbSource == h && thumbActive == showThumbnail) return;
+        bool wantThumb = showThumbnail && thumbFailedSource != h;
+        if (Visible && lastArea == area && thumbSource == h && thumbActive == wantThumb) return;
+        if (thumbFailedSource != h) thumbFailedSource = IntPtr.Zero;
         lastArea = area;
         headZoom = zoom;
         thumbSource = h;
-        thumbActive = showThumbnail;
+        thumbActive = wantThumb;
 
         if (thumb != IntPtr.Zero) { DwmUnregisterThumbnail(thumb); thumb = IntPtr.Zero; }
         Bounds = targetBounds;
         if (!Visible) Show();
-        if (showThumbnail && DwmRegisterThumbnail(Handle, h, out thumb) == 0) {
-            var p = new Props { flags = 9, left = 8, top = head, right = w - 8, bottom = head + height, visible = 1 };
-            if (DwmUpdateThumbnailProperties(thumb, ref p) == 0) return;
-            DwmUnregisterThumbnail(thumb);
-            thumb = IntPtr.Zero;
+        if (wantThumb) {
+            if (DwmRegisterThumbnail(Handle, h, out thumb) == 0) {
+                var p = new Props { flags = 9, left = 8, top = head, right = w - 8, bottom = head + height, visible = 1 };
+                if (DwmUpdateThumbnailProperties(thumb, ref p) == 0) return;
+                DwmUnregisterThumbnail(thumb);
+                thumb = IntPtr.Zero;
+            }
+            thumbFailedSource = h;
         }
         Height = head;
         thumbActive = false;
@@ -253,6 +259,7 @@ sealed class Preview : Overlay
     {
         if (thumb != IntPtr.Zero) { DwmUnregisterThumbnail(thumb); thumb = IntPtr.Zero; }
         thumbSource = IntPtr.Zero;
+        thumbFailedSource = IntPtr.Zero;
         lastArea = Rectangle.Empty;
         thumbActive = false;
         Hide();
@@ -330,6 +337,12 @@ sealed class ModeCue : Overlay
 
 sealed class Toast : Overlay
 {
+    float zoom = 1f;
+    public void SetZoom(float scale)
+    {
+        float next = Math.Max(1f, scale);
+        if (Math.Abs(zoom - next) > 0.01f) { zoom = next; if (Visible) Invalidate(); }
+    }
     public Toast() : base(false) { Cursor = Cursors.Hand; Opacity = .90; }
     protected override void OnSizeChanged(EventArgs e)
     {
@@ -349,11 +362,17 @@ sealed class Toast : Overlay
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         Style.GlassCard(g, new Rectangle(0, 0, Width - 1, Height - 1), Height, true);
+        int dotSize = Math.Max(6, (int)(7 * zoom));
+        int leftPad = (int)(16 * zoom);
         using (var dot = new SolidBrush(Style.Accent))
-            g.FillEllipse(dot, 16, (Height - 7) / 2, 7, 7);
-        Style.Label(g, "Reopen tab", new Rectangle(30, 0, Width - 122, Height), 12.5f, Style.Ink, true);
-        var keyPill = new Rectangle(Width - 94, (Height - 22) / 2, 82, 22);
-        Style.FillAndStroke(g, keyPill, 6, Style.Elevated, Style.Edge, 1f);
-        Style.Label(g, "Ctrl+Shift+T", keyPill, 10f, Style.Muted, true, true);
+            g.FillEllipse(dot, leftPad, (Height - dotSize) / 2, dotSize, dotSize);
+        int pillW = (int)(82 * zoom);
+        int pillH = (int)(22 * zoom);
+        int pillX = Width - pillW - (int)(12 * zoom);
+        int textX = leftPad + dotSize + (int)(7 * zoom);
+        Style.Label(g, "Reopen tab", new Rectangle(textX, 0, Math.Max(10, pillX - textX - (int)(6 * zoom)), Height), 12.5f * zoom, Style.Ink, true);
+        var keyPill = new Rectangle(pillX, (Height - pillH) / 2, pillW, pillH);
+        Style.FillAndStroke(g, keyPill, Math.Max(4, (int)(6 * zoom)), Style.Elevated, Style.Edge, 1f);
+        Style.Label(g, "Ctrl+Shift+T", keyPill, 10f * zoom, Style.Muted, true, true);
     }
 }

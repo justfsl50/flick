@@ -1,31 +1,152 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
+interface IThemeAware
+{
+    void ApplyTheme();
+}
+
 static class Style
 {
-    // High-contrast Apple HIG Dark Mode obsidian palette with crisp optical separation.
-    public static readonly Color
-        Rail = Color.FromArgb(24, 24, 30),
-        Paper = Color.FromArgb(18, 18, 22),
-        Surface = Color.FromArgb(30, 30, 36),
-        Elevated = Color.FromArgb(46, 46, 56),
-        Gray = Color.FromArgb(52, 52, 62),
-        Edge = Color.FromArgb(74, 74, 88),
-        Ink = Color.FromArgb(250, 250, 252),
-        Muted = Color.FromArgb(188, 188, 200),
-        Subtle = Color.FromArgb(146, 146, 162),
-        Accent = Color.FromArgb(10, 132, 255),
-        AccentHover = Color.FromArgb(64, 156, 255),
-        AccentTint = Color.FromArgb(24, 48, 76),
-        AccentBorder = Color.FromArgb(56, 118, 192),
-        Success = Color.FromArgb(48, 209, 88),
-        SuccessTint = Color.FromArgb(18, 46, 28),
-        Danger = Color.FromArgb(255, 69, 58),
-        Blue = Color.FromArgb(118, 192, 255);
+    // "Quiet Precision" design tokens: neutral charcoal (Dark) / calm ceramic (Light)
+    // with restrained violet accents and crisp 1px hairlines.
+    static ThemeMode themeMode = ThemeMode.System;
+    static bool isLight = ResolveSystemLight();
+
+    public static ThemeMode Theme { get { return themeMode; } }
+    public static bool IsLight { get { return isLight; } }
+
+    public static bool SetTheme(ThemeMode mode)
+    {
+        bool prev = isLight;
+        themeMode = mode;
+        isLight = mode == ThemeMode.Light ? true : mode == ThemeMode.Dark ? false : ResolveSystemLight();
+        return isLight != prev;
+    }
+
+    public static bool RefreshSystemTheme()
+    {
+        if (themeMode != ThemeMode.System) return false;
+        bool prev = isLight;
+        isLight = ResolveSystemLight();
+        return isLight != prev;
+    }
+
+    public static void RefreshOpenForms()
+    {
+        var open = new List<Form>();
+        foreach (Form f in Application.OpenForms) open.Add(f);
+        for (int i = 0; i < open.Count; i++) {
+            var f = open[i];
+            if (f == null || f.IsDisposed) continue;
+            var aware = f as IThemeAware;
+            if (aware != null) aware.ApplyTheme();
+        }
+    }
+
+    static bool ResolveSystemLight()
+    {
+#if FLICK_SMOKE
+        return false;
+#else
+        try {
+            using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", false)) {
+                if (key == null) return false;
+                object val = key.GetValue("AppsUseLightTheme");
+                return val != null && Convert.ToInt32(val) == 1;
+            }
+        } catch (Exception) {
+            return false;
+        }
+#endif
+    }
+
+    // Semantic surface & border tokens
+    public static Color Paper { get { return isLight ? Color.FromArgb(246, 246, 249) : Color.FromArgb(18, 18, 21); } }
+    public static Color Rail { get { return isLight ? Color.FromArgb(238, 238, 243) : Color.FromArgb(22, 22, 26); } }
+    public static Color Surface { get { return isLight ? Color.FromArgb(255, 255, 255) : Color.FromArgb(27, 27, 32); } }
+    public static Color SurfaceHover { get { return isLight ? Color.FromArgb(242, 242, 247) : Color.FromArgb(33, 33, 40); } }
+    public static Color Elevated { get { return isLight ? Color.FromArgb(234, 234, 242) : Color.FromArgb(39, 39, 47); } }
+    public static Color InputBg { get { return isLight ? Color.FromArgb(239, 239, 244) : Color.FromArgb(15, 15, 18); } }
+    public static Color Gray { get { return isLight ? Color.FromArgb(224, 224, 232) : Color.FromArgb(42, 42, 50); } }
+    public static Color Edge { get { return isLight ? Color.FromArgb(202, 202, 214) : Color.FromArgb(58, 58, 70); } }
+    public static Color Hairline { get { return isLight ? Color.FromArgb(22, 20, 20, 32) : Color.FromArgb(24, 255, 255, 255); } }
+    public static Color GridLine { get { return isLight ? Color.FromArgb(18, 20, 20, 32) : Color.FromArgb(14, 255, 255, 255); } }
+
+    // Semantic ink tokens
+    public static Color Ink { get { return isLight ? Color.FromArgb(20, 20, 26) : Color.FromArgb(243, 243, 246); } }
+    public static Color Muted { get { return isLight ? Color.FromArgb(90, 90, 104) : Color.FromArgb(160, 160, 173); } }
+    public static Color Subtle { get { return isLight ? Color.FromArgb(106, 106, 122) : Color.FromArgb(136, 136, 152); } }
+
+    // Restrained violet accent tokens (Dark button fill #6E52E8 gives 5.20:1 contrast with white text)
+    public static Color Accent { get { return isLight ? Color.FromArgb(103, 73, 230) : Color.FromArgb(110, 82, 232); } }
+    public static Color AccentHover { get { return isLight ? Color.FromArgb(88, 59, 212) : Color.FromArgb(120, 92, 236); } }
+    public static Color AccentPressed { get { return isLight ? Color.FromArgb(74, 48, 188) : Color.FromArgb(92, 66, 212); } }
+    public static Color AccentTint { get { return isLight ? Color.FromArgb(240, 237, 255) : Color.FromArgb(32, 28, 54); } }
+    public static Color AccentTintHover { get { return isLight ? Color.FromArgb(230, 224, 255) : Color.FromArgb(42, 36, 70); } }
+    public static Color AccentBorder { get { return isLight ? Color.FromArgb(164, 146, 242) : Color.FromArgb(118, 96, 218); } }
+    public static Color FocusRing { get { return isLight ? Color.FromArgb(103, 73, 230) : Color.FromArgb(164, 146, 255); } }
+    public static Color Blue { get { return isLight ? Color.FromArgb(86, 56, 208) : Color.FromArgb(178, 162, 255); } }
+
+    // Status & keycap tokens
+    public static Color Success { get { return isLight ? Color.FromArgb(18, 118, 67) : Color.FromArgb(61, 214, 140); } }
+    public static Color SuccessTint { get { return isLight ? Color.FromArgb(230, 247, 238) : Color.FromArgb(20, 46, 34); } }
+    public static Color Danger { get { return isLight ? Color.FromArgb(194, 40, 46) : Color.FromArgb(245, 92, 98); } }
+    public static Color DangerTint { get { return isLight ? Color.FromArgb(253, 237, 238) : Color.FromArgb(52, 24, 28); } }
+    public static Color DangerPressed { get { return isLight ? Color.FromArgb(249, 220, 222) : Color.FromArgb(68, 28, 32); } }
+    public static Color KeyCapShadow { get { return isLight ? Color.FromArgb(216, 216, 226) : Color.FromArgb(10, 10, 13); } }
+    public static Color KeyCapInk { get { return isLight ? Color.FromArgb(34, 34, 44) : Color.FromArgb(232, 232, 240); } }
+    public static Color OnAccent { get { return Color.White; } }
+
+    static readonly string DisplayRegular;
+    static readonly string DisplaySemi;
+    static readonly bool DisplaySemiBoldFlag;
+    static readonly string TextRegular;
+    static readonly string TextSemi;
+    static readonly bool TextSemiBoldFlag;
+    static readonly string MonoFamily;
+
+    static Style()
+    {
+        var installed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try {
+            using (var col = new InstalledFontCollection()) {
+                FontFamily[] fams = col.Families;
+                for (int i = 0; i < fams.Length; i++) installed.Add(fams[i].Name);
+            }
+        } catch (Exception) { }
+
+        DisplayRegular = installed.Contains("Segoe UI Variable Display") ? "Segoe UI Variable Display" : "Segoe UI";
+        if (installed.Contains("Segoe UI Variable Display Semib")) {
+            DisplaySemi = "Segoe UI Variable Display Semib";
+            DisplaySemiBoldFlag = false;
+        } else if (installed.Contains("Segoe UI Semibold")) {
+            DisplaySemi = "Segoe UI Semibold";
+            DisplaySemiBoldFlag = false;
+        } else {
+            DisplaySemi = DisplayRegular;
+            DisplaySemiBoldFlag = true;
+        }
+
+        TextRegular = installed.Contains("Segoe UI Variable Text") ? "Segoe UI Variable Text" : "Segoe UI";
+        if (installed.Contains("Segoe UI Variable Text Semib")) {
+            TextSemi = "Segoe UI Variable Text Semib";
+            TextSemiBoldFlag = false;
+        } else if (installed.Contains("Segoe UI Semibold")) {
+            TextSemi = "Segoe UI Semibold";
+            TextSemiBoldFlag = false;
+        } else {
+            TextSemi = TextRegular;
+            TextSemiBoldFlag = true;
+        }
+
+        MonoFamily = installed.Contains("Cascadia Mono") ? "Cascadia Mono" : "Consolas";
+    }
 
     [DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr hwnd, int key, ref int value, int size);
@@ -52,64 +173,76 @@ static class Style
         return c.R | (c.G << 8) | (c.B << 16);
     }
 
+    public static void ApplyChromeNow(Form f)
+    {
+        if (f == null || f.IsDisposed) return;
+        f.ForeColor = Ink;
+        if (!f.IsHandleCreated) return;
+        try {
+            int dark = isLight ? 0 : 1;
+            if (DwmSetWindowAttribute(f.Handle, 20, ref dark, 4) != 0)
+                DwmSetWindowAttribute(f.Handle, 19, ref dark, 4);
+            // Windows 11 rounded corners, hairline border, matching caption & Mica backdrop.
+            int corner = 2;
+            DwmSetWindowAttribute(f.Handle, 33, ref corner, 4);
+            int border = ColorRef(Edge);
+            DwmSetWindowAttribute(f.Handle, 34, ref border, 4);
+            int caption = ColorRef(Rail);
+            DwmSetWindowAttribute(f.Handle, 35, ref caption, 4);
+            int text = ColorRef(Ink);
+            DwmSetWindowAttribute(f.Handle, 36, ref text, 4);
+            int backdrop = 2; // DWMSBT_MAINWINDOW (Mica)
+            DwmSetWindowAttribute(f.Handle, 38, ref backdrop, 4);
+        } catch (Exception) { }
+    }
+
+    public static void ApplyChrome(Form f)
+    {
+        if (f == null) return;
+        f.ForeColor = Ink;
+        if (f.IsHandleCreated) ApplyChromeNow(f);
+        f.HandleCreated += delegate { ApplyChromeNow(f); };
+    }
+
     public static void Dark(Form f)
     {
-        f.ForeColor = Ink;
-        f.HandleCreated += delegate {
-            try {
-                int on = 1;
-                if (DwmSetWindowAttribute(f.Handle, 20, ref on, 4) != 0)
-                    DwmSetWindowAttribute(f.Handle, 19, ref on, 4);
-                // Windows 11 rounded corners + crisp contrasting border & matching caption chrome.
-                int corner = 2;
-                DwmSetWindowAttribute(f.Handle, 33, ref corner, 4);
-                int border = ColorRef(Edge);
-                DwmSetWindowAttribute(f.Handle, 34, ref border, 4);
-                int caption = ColorRef(Rail);
-                DwmSetWindowAttribute(f.Handle, 35, ref caption, 4);
-                int text = ColorRef(Ink);
-                DwmSetWindowAttribute(f.Handle, 36, ref text, 4);
-                // Native Windows 11 frosted Mica/Acrylic backdrop (safely ignored on older builds).
-                int backdrop = 3; // DWMSBT_TRANSIENTWINDOW (Acrylic)
-                if (DwmSetWindowAttribute(f.Handle, 38, ref backdrop, 4) != 0) {
-                    backdrop = 2; // DWMSBT_MAINWINDOW (Mica fallback)
-                    DwmSetWindowAttribute(f.Handle, 38, ref backdrop, 4);
-                }
-            } catch (Exception) { }
-        };
+        ApplyChrome(f);
+    }
+
+    public static Color Lerp(Color a, Color b, float t)
+    {
+        if (t <= 0f) return a;
+        if (t >= 1f) return b;
+        return Color.FromArgb(
+            (int)(a.A + (b.A - a.A) * t),
+            (int)(a.R + (b.R - a.R) * t),
+            (int)(a.G + (b.G - a.G) * t),
+            (int)(a.B + (b.B - a.B) * t));
+    }
+
+    public static void DrawFocusRing(Graphics g, Rectangle rect, int radius)
+    {
+        if (rect.Width <= 2 || rect.Height <= 2) return;
+        Stroke(g, rect, radius, FocusRing, 1.8f);
     }
 
     public static void GlassCard(Graphics g, Rectangle rect, int d, bool elevated = false)
     {
         if (rect.Width <= 1 || rect.Height <= 1) return;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using (var path = Art.Round(rect, d)) {
-            Color top = elevated ? Color.FromArgb(245, 42, 42, 52) : Color.FromArgb(245, 33, 33, 40);
-            Color bot = elevated ? Color.FromArgb(245, 34, 34, 42) : Color.FromArgb(245, 28, 28, 34);
-            using (var fill = new LinearGradientBrush(rect, top, bot, 90f))
-                g.FillPath(fill, path);
-            // Crisp hairline border so cards pop clearly against the obsidian canvas.
-            using (var border = new Pen(Color.FromArgb(elevated ? 72 : 50, 255, 255, 255), 1f))
-                g.DrawPath(border, path);
-        }
-        // Apple-style specular top-edge glass bevel line.
-        int inset = Math.Max(4, d / 2);
-        if (rect.Width > inset * 2 + 2) {
-            var lineRect = new Rectangle(rect.X + inset, rect.Y + 1, rect.Width - inset * 2, 1);
-            using (var sheen = new LinearGradientBrush(lineRect,
-                Color.FromArgb(14, 255, 255, 255),
-                Color.FromArgb(88, 255, 255, 255), 0f)) {
-                var blend = new ColorBlend(3);
-                blend.Colors = new[] { Color.FromArgb(12, 255, 255, 255), Color.FromArgb(82, 255, 255, 255), Color.FromArgb(12, 255, 255, 255) };
-                blend.Positions = new[] { 0f, 0.5f, 1f };
-                sheen.InterpolationColors = blend;
-                using (var pen = new Pen(sheen, 1f))
+        Color fill = elevated ? Elevated : Surface;
+        Color border = elevated ? Edge : Gray;
+        FillAndStroke(g, rect, d, fill, border, 1f);
+        if (!isLight) {
+            int inset = Math.Max(4, d / 2);
+            if (rect.Width > inset * 2 + 2) {
+                using (var pen = new Pen(Color.FromArgb(20, 255, 255, 255), 1f))
                     g.DrawLine(pen, rect.X + inset, rect.Y + 1, rect.Right - inset, rect.Y + 1);
             }
         }
     }
 
-    static readonly System.Collections.Generic.Dictionary<int, Font> FontCache = new System.Collections.Generic.Dictionary<int, Font>();
+    static readonly Dictionary<int, Font> FontCache = new Dictionary<int, Font>();
     static readonly object FontGate = new object();
     static Icon cachedAppIcon;
     public static readonly StringFormat LeftFormat = new StringFormat {
@@ -147,13 +280,13 @@ static class Style
                     using (var g = Graphics.FromImage(bmp)) {
                         g.SmoothingMode = SmoothingMode.AntiAlias;
                         g.Clear(Color.Transparent);
-                        // Dimmed slate compass badge so paused state is unmistakable at 16px in the tray.
-                        using (var bg = new SolidBrush(Color.FromArgb(235, 36, 36, 44)))
+                        // Dimmed neutral slate badge so paused state reads clearly at 16px in the tray.
+                        using (var bg = new SolidBrush(Color.FromArgb(238, 32, 32, 40)))
                             g.FillEllipse(bg, 1, 1, 30, 30);
-                        using (var rim = new Pen(Color.FromArgb(180, 146, 146, 162), 2.2f))
+                        using (var rim = new Pen(Color.FromArgb(190, 150, 150, 168), 2.2f))
                             g.DrawEllipse(rim, 3, 3, 26, 26);
                         // Crisp amber pause bars centered.
-                        using (var bar = new SolidBrush(Color.FromArgb(255, 196, 61))) {
+                        using (var bar = new SolidBrush(Color.FromArgb(245, 185, 66))) {
                             g.FillRectangle(bar, 10, 9, 4.5f, 14);
                             g.FillRectangle(bar, 17.5f, 9, 4.5f, 14);
                         }
@@ -173,13 +306,23 @@ static class Style
         }
     }
 
+    static float QuantizeFontSize(float size)
+    {
+        float clamped = Math.Max(6f, Math.Min(72f, size));
+        return (float)Math.Round(clamped * 2f) / 2f;
+    }
+
     public static Font Font(float size, bool semibold)
     {
-        int key = ((int)Math.Round(size * 10f) << 2) | (semibold ? 1 : 0);
+        float q = QuantizeFontSize(size);
+        bool display = q >= 18f;
+        int key = ((int)Math.Round(q * 2f) << 3) | (display ? 4 : 0) | (semibold ? 1 : 0);
         lock (FontGate) {
             Font f;
             if (!FontCache.TryGetValue(key, out f)) {
-                f = new Font(semibold ? "Segoe UI Semibold" : "Segoe UI", size, FontStyle.Regular, GraphicsUnit.Pixel);
+                string family = display ? (semibold ? DisplaySemi : DisplayRegular) : (semibold ? TextSemi : TextRegular);
+                FontStyle style = semibold && (display ? DisplaySemiBoldFlag : TextSemiBoldFlag) ? FontStyle.Bold : FontStyle.Regular;
+                f = new Font(family, q, style, GraphicsUnit.Pixel);
                 FontCache[key] = f;
             }
             return f;
@@ -188,11 +331,12 @@ static class Style
 
     public static Font Mono(float size, bool bold)
     {
-        int key = ((int)Math.Round(size * 10f) << 2) | (bold ? 3 : 2);
+        float q = QuantizeFontSize(size);
+        int key = ((int)Math.Round(q * 2f) << 3) | (bold ? 3 : 2);
         lock (FontGate) {
             Font f;
             if (!FontCache.TryGetValue(key, out f)) {
-                f = new Font("Consolas", size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+                f = new Font(MonoFamily, q, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
                 FontCache[key] = f;
             }
             return f;
@@ -242,13 +386,13 @@ static class Style
         float ks = Math.Max(1f, Math.Min(1.5f, area.Height / 58f));
         bool isSystem = Profile.SystemAction(shortcut) || shortcut == "Duplicate URL";
         if (isSystem) {
-            var f = Font(12f * ks, true);
+            var f = Font(11.5f * ks, true);
             int w = Math.Min(area.Width, (int)Math.Ceiling(g.MeasureString(shortcut, f).Width) + (int)(20 * ks));
-            int h = (int)(26 * ks);
+            int h = (int)(25 * ks);
             int x = rightAlign ? area.Right - w : area.X;
             int y = area.Y + (area.Height - h) / 2;
             var pill = new Rectangle(x, y, w, h);
-            FillAndStroke(g, pill, (int)(7 * ks), AccentTint, AccentBorder, 1f);
+            FillAndStroke(g, pill, (int)(6 * ks), AccentTint, AccentBorder, 1f);
             using (var b = new SolidBrush(Blue))
                 g.DrawString(shortcut, f, b, pill, CenterFormat);
             return;
@@ -257,11 +401,11 @@ static class Style
         int gap = Math.Max(3, (int)((parts.Length >= 3 ? 3.5f : 5f) * ks));
         int total = 0;
         int[] widths = new int[parts.Length];
-        Font mf = Mono(12f * ks, true);
+        Font mf = null;
         for (int attempt = 0; attempt < 2; attempt++) {
             float padX = (parts.Length >= 3 ? 10f : 14f) * ks;
             float minW = (parts.Length >= 3 ? 21f : 26f) * ks;
-            mf = Mono(Math.Max(9.5f, 12f * ks), true);
+            mf = Mono(Math.Max(9.5f, 11.5f * ks), true);
             gap = Math.Max(3, (int)((parts.Length >= 3 ? 3.5f : 5f) * ks));
             total = 0;
             for (int i = 0; i < parts.Length; i++) {
@@ -278,15 +422,15 @@ static class Style
             break;
         }
         int px = rightAlign ? Math.Max(area.X, area.Right - total) : area.X;
-        int ph = (int)(26 * Math.Max(0.9f, ks));
+        int ph = (int)(25 * Math.Max(0.9f, ks));
         int py = area.Y + (area.Height - ph) / 2;
-        using (var brush = new SolidBrush(active ? Ink : Color.FromArgb(236, 236, 242))) {
+        using (var brush = new SolidBrush(active ? Ink : KeyCapInk)) {
             for (int i = 0; i < parts.Length; i++) {
                 int avail = area.Right - px;
                 if (avail < 12) break;
                 int w = Math.Min(widths[i], avail);
                 var cap = new Rectangle(px, py, w, ph);
-                Fill(g, new Rectangle(px, py + 1, w, ph), (int)(6 * ks), Color.FromArgb(12, 12, 16));
+                Fill(g, new Rectangle(px, py + 1, w, ph), (int)(6 * ks), KeyCapShadow);
                 FillAndStroke(g, cap, (int)(6 * ks), active ? Elevated : Surface, active ? AccentBorder : Edge, 1f);
                 g.DrawString(parts[i].Trim(), mf, brush, cap, CenterFormat);
                 px += w + gap;
@@ -325,12 +469,13 @@ static class Style
     public static void DrawAppBadge(Graphics g, int x, int y, int size)
     {
         var box = new Rectangle(x, y, size, size);
-        FillAndStroke(g, box, size / 2, Color.FromArgb(24, 24, 28), Edge, 1f);
+        int radius = Math.Max(6, (int)Math.Round(size * 0.48f));
+        FillAndStroke(g, box, radius, Surface, Edge, 1f);
         float cx = x + size / 2f;
         float cy = y + size / 2f;
         float r = size * 0.30f;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using (var ring = new Pen(Color.FromArgb(72, 72, 82), 1.5f))
+        using (var ring = new Pen(Gray, 1.5f))
             g.DrawEllipse(ring, cx - r, cy - r, r * 2, r * 2);
         using (var arc = new Pen(Accent, 2.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
             g.DrawArc(arc, cx - r, cy - r, r * 2, r * 2, -135, 90);
@@ -344,19 +489,63 @@ sealed class Chip : Button
     public int Nav = -1;
     public bool Primary, Chosen, Segment, Danger, Compact;
     bool hovered, pressed;
+    float hoverT, hoverFrom, hoverTarget;
+    int hoverStart;
+    Timer hoverTimer;
+    const int HoverDurationMs = 90;
 
     public Chip()
     {
         FlatStyle = FlatStyle.Flat;
         FlatAppearance.BorderSize = 0;
-        Cursor = Cursors.Hand;
+        Cursor = Cursors.Default;
         DoubleBuffered = true;
     }
 
-    protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovered = true; Invalidate(); }
-    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = false; pressed = false; Invalidate(); }
+    void StartHoverAnim(float target)
+    {
+        hoverTarget = target;
+        if (!Visible || !IsHandleCreated || !Radar.WindowsAnimationsEnabled()) {
+            if (hoverTimer != null) hoverTimer.Stop();
+            hoverT = target;
+            Invalidate();
+            return;
+        }
+        if (hoverTimer == null) {
+            hoverTimer = new Timer { Interval = 15 };
+            hoverTimer.Tick += delegate {
+                float raw = unchecked((uint)(Environment.TickCount - hoverStart)) / (float)HoverDurationMs;
+                if (raw >= 1f) {
+                    hoverT = hoverTarget;
+                    hoverTimer.Stop();
+                } else {
+                    float ease = 1f - (1f - raw) * (1f - raw) * (1f - raw);
+                    hoverT = hoverFrom + (hoverTarget - hoverFrom) * ease;
+                }
+                Invalidate();
+            };
+        }
+        hoverFrom = hoverT;
+        hoverStart = Environment.TickCount;
+        hoverTimer.Start();
+    }
+
+    protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovered = true; StartHoverAnim(1f); }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = false; pressed = false; StartHoverAnim(0f); }
     protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button == MouseButtons.Left) { pressed = true; Invalidate(); } }
     protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); pressed = false; Invalidate(); }
+    protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+    protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && hoverTimer != null) {
+            hoverTimer.Stop();
+            hoverTimer.Dispose();
+            hoverTimer = null;
+        }
+        base.Dispose(disposing);
+    }
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -369,16 +558,16 @@ sealed class Chip : Button
         if (Nav >= 0) {
             float navUi = Math.Max(1f, Math.Min(2.0f, Height / 40f));
             int pad2 = (int)Math.Round(2 * navUi);
-            if (Chosen || hovered)
-                Style.Fill(g, rect, (int)Math.Round(8 * navUi), Chosen ? Style.Surface : Color.FromArgb(24, 24, 28));
+            int navRadius = (int)Math.Round(8 * navUi);
             if (Chosen) {
-                Style.Stroke(g, rect, (int)Math.Round(8 * navUi), Style.Gray, 1f);
-                // Crisp accent left indicator bar.
+                Style.Fill(g, rect, navRadius, Style.AccentTint);
                 int barH = (int)Math.Round(18 * navUi);
                 Style.Fill(g, new Rectangle(pad2, (Height - barH) / 2, Math.Max(3, (int)Math.Round(3 * navUi)), barH), 3, Style.Accent);
+            } else if (hoverT > 0.01f) {
+                Style.Fill(g, rect, navRadius, Color.FromArgb((int)(255 * hoverT), Style.SurfaceHover));
             }
             Color ink = Chosen ? Style.Ink : hovered ? Style.Ink : Style.Muted;
-            Color iconInk = Chosen ? Style.Accent : hovered ? Style.Ink : Style.Subtle;
+            Color iconInk = Chosen ? Style.Blue : hovered ? Style.Ink : Style.Subtle;
             var state = g.Save();
             g.TranslateTransform(22f * navUi, Height / 2f);
             g.ScaleTransform(navUi, navUi);
@@ -420,34 +609,39 @@ sealed class Chip : Button
             g.Restore(state);
             int labelX = (int)Math.Round(39 * navUi);
             Style.Label(g, Text, new Rectangle(labelX, 0, Math.Max(10, Width - labelX - (int)Math.Round(4 * navUi)), Height), 13.5f * navUi, ink, Chosen);
-            if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, new Rectangle(3, 3, Width - 6, Height - 6));
+            if (Focused && ShowFocusCues) Style.DrawFocusRing(g, new Rectangle(2, 2, Width - 5, Height - 5), navRadius);
             return;
         }
 
         Color fill, border, textColor;
         if (Primary) {
-            fill = !Enabled ? Style.Gray : pressed ? Color.FromArgb(0, 108, 222) : hovered ? Style.AccentHover : Style.Accent;
+            fill = !Enabled ? Style.Gray : pressed ? Style.AccentPressed : Style.Lerp(Style.Accent, Style.AccentHover, hoverT);
             border = !Enabled ? Style.Gray : fill;
-            textColor = !Enabled ? Style.Subtle : Color.White;
+            textColor = !Enabled ? Style.Subtle : Style.OnAccent;
         } else if (Danger) {
-            fill = pressed ? Color.FromArgb(68, 24, 24) : hovered ? Color.FromArgb(52, 22, 22) : Style.Surface;
+            fill = pressed ? Style.DangerPressed : Style.Lerp(Style.Surface, Style.DangerTint, hoverT);
             border = hovered || pressed ? Style.Danger : Style.Gray;
             textColor = hovered || pressed ? Style.Danger : Style.Muted;
         } else if (Segment) {
-            fill = Chosen ? (pressed ? Color.FromArgb(38, 38, 48) : Style.Elevated) : pressed ? Color.FromArgb(30, 30, 36) : hovered ? Color.FromArgb(34, 34, 38) : Color.Transparent;
+            fill = Chosen ? (pressed ? Style.SurfaceHover : Style.Elevated)
+                : pressed ? Style.SurfaceHover
+                : hoverT > 0.01f ? Color.FromArgb((int)(255 * hoverT), Style.SurfaceHover)
+                : Color.Transparent;
             border = Chosen ? Style.Edge : Color.Transparent;
             textColor = Chosen ? Style.Ink : hovered || pressed ? Style.Ink : Style.Muted;
         } else if (Chosen) {
-            fill = pressed ? Color.FromArgb(20, 42, 68) : hovered ? Color.FromArgb(34, 66, 104) : Style.AccentTint;
-            border = hovered || pressed ? Style.AccentHover : Style.AccentBorder;
-            textColor = Color.White;
+            fill = pressed ? Style.AccentTintHover : Style.Lerp(Style.AccentTint, Style.AccentTintHover, hoverT);
+            border = hovered || pressed ? Style.Accent : Style.AccentBorder;
+            textColor = Style.Blue;
         } else {
-            fill = pressed ? Color.FromArgb(26, 26, 32) : hovered ? Style.Surface : Color.Transparent;
-            border = pressed ? Style.AccentBorder : hovered ? Style.Edge : Style.Gray;
+            fill = pressed ? Style.Elevated
+                : hoverT > 0.01f ? Color.FromArgb((int)(255 * hoverT), Style.SurfaceHover)
+                : Color.Transparent;
+            border = pressed ? Style.AccentBorder : Style.Lerp(Style.Gray, Style.Edge, hoverT);
             textColor = hovered || pressed ? Style.Ink : Style.Muted;
         }
 
-        int radius = Segment ? 6 : 7;
+        int radius = Segment ? 6 : 8;
         if (fill.A > 0 && border.A > 0)
             Style.FillAndStroke(g, rect, radius, fill, border, 1f);
         else if (fill.A > 0)
@@ -460,7 +654,7 @@ sealed class Chip : Button
         float fontSize = (Compact ? 12.2f : Segment ? 13f : 13.5f) * Math.Min(2.0f, ui);
         var textRect = pressed && Enabled ? new Rectangle(rect.X, rect.Y + 1, rect.Width, rect.Height) : rect;
         Style.Label(g, Text, textRect, fontSize, textColor, Primary || Chosen || Segment, true);
-        if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, new Rectangle(4, 4, Width - 8, Height - 8));
+        if (Focused && ShowFocusCues) Style.DrawFocusRing(g, rect, radius);
     }
 }
 
@@ -472,18 +666,9 @@ sealed class Switch : CheckBox
     readonly Timer anim = new Timer { Interval = 15 };
     const int DurationMs = 140;
 
-    static Color Lerp(Color a, Color b, float t)
-    {
-        return Color.FromArgb(
-            (int)(a.A + (b.A - a.A) * t),
-            (int)(a.R + (b.R - a.R) * t),
-            (int)(a.G + (b.G - a.G) * t),
-            (int)(a.B + (b.B - a.B) * t));
-    }
-
     public Switch()
     {
-        Cursor = Cursors.Hand;
+        Cursor = Cursors.Default;
         DoubleBuffered = true;
         pos = targetPos = 0f;
         anim.Tick += delegate {
@@ -516,6 +701,9 @@ sealed class Switch : CheckBox
         anim.Start();
     }
 
+    protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+    protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+
     protected override void Dispose(bool disposing)
     {
         if (disposing) { anim.Stop(); anim.Dispose(); }
@@ -535,15 +723,16 @@ sealed class Switch : CheckBox
         int ty = (Height - trackH) / 2;
         Style.Label(g, Checked ? "Active" : "Paused", new Rectangle(0, 0, tx - (int)(10 * s), Height), 13.5f * s, Checked ? Style.Success : Style.Subtle, true);
         var track = new Rectangle(tx, ty, trackW, trackH);
-        Color trackFill = Lerp(Style.Surface, Style.Accent, pos);
-        Color trackBorder = Lerp(Style.Edge, Style.Accent, pos);
+        Color trackFill = Style.Lerp(Style.Elevated, Style.Accent, pos);
+        Color trackBorder = Style.Lerp(Style.Edge, Style.Accent, pos);
         Style.FillAndStroke(g, track, trackH, trackFill, trackBorder, 1f);
         int knobSize = trackH - (int)(6 * s);
         int pad = (trackH - knobSize) / 2;
         float kx = tx + pad + (trackW - knobSize - pad * 2) * pos;
-        using (var knob = new SolidBrush(Lerp(Style.Muted, Color.White, pos)))
+        Color offKnob = Style.IsLight ? Style.Surface : Style.Muted;
+        using (var knob = new SolidBrush(Style.Lerp(offKnob, Style.OnAccent, pos)))
             g.FillEllipse(knob, kx, ty + pad, knobSize, knobSize);
-        if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, ClientRectangle);
+        if (Focused && ShowFocusCues) Style.DrawFocusRing(g, new Rectangle(track.X - 2, track.Y - 2, track.Width + 4, track.Height + 4), trackH + 4);
     }
 }
 
@@ -593,6 +782,18 @@ sealed class Row : Panel
         Invalidate();
     }
 
+    public void ApplyTheme()
+    {
+        BackColor = Style.Paper;
+        Input.BackColor = Style.InputBg;
+        Input.ForeColor = Style.Ink;
+        editorHint.ForeColor = Style.Muted;
+        editorHint.BackColor = Style.Surface;
+        edit.BackColor = hover || ExternalHighlight || Input.Visible || Focused ? Style.Surface : Style.Paper;
+        edit.Invalidate();
+        Invalidate();
+    }
+
     public void LayoutRow()
     {
         float s = Math.Max(1f, UiScale);
@@ -613,18 +814,34 @@ sealed class Row : Panel
         LayoutRow();
     }
 
+    protected override void OnGotFocus(EventArgs e)
+    {
+        base.OnGotFocus(e);
+        edit.BackColor = Style.Surface;
+        Invalidate();
+    }
+
+    protected override void OnLostFocus(EventArgs e)
+    {
+        base.OnLostFocus(e);
+        edit.BackColor = hover || ExternalHighlight || Input.Visible ? Style.Surface : Style.Paper;
+        Invalidate();
+    }
+
     public Row(int id, string caption)
     {
         Action = (Command)id;
         Caption = caption;
         DoubleBuffered = true;
-        Cursor = Cursors.Hand;
+        SetStyle(ControlStyles.Selectable, true);
+        TabStop = true;
+        Cursor = Cursors.Default;
         Input.BorderStyle = BorderStyle.None;
         Input.Font = Style.Mono(13f, true);
         Input.TextAlign = HorizontalAlignment.Center;
         Input.ForeColor = Style.Ink;
         Input.AccessibleName = caption + " shortcut";
-        Input.BackColor = Color.FromArgb(14, 14, 18);
+        Input.BackColor = Style.InputBg;
         Input.MaxLength = 38;
         Input.GotFocus += delegate { Input.SelectAll(); Invalidate(); };
         Input.LostFocus += delegate { Invalidate(); };
@@ -641,7 +858,7 @@ sealed class Row : Panel
         Controls.Add(editorHint);
         Controls.Add(edit);
         MouseEnter += delegate { hover = true; edit.BackColor = Style.Surface; Invalidate(); };
-        MouseLeave += delegate { hover = false; edit.BackColor = Input.Visible || Focused ? Style.Surface : Style.Paper; Invalidate(); };
+        MouseLeave += delegate { hover = false; edit.BackColor = Input.Visible || Focused || ExternalHighlight ? Style.Surface : Style.Paper; Invalidate(); };
         LayoutRow();
         SetEditing(false);
     }
@@ -654,9 +871,11 @@ sealed class Row : Panel
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         float s = Math.Max(1f, UiScale);
         bool active = hover || ExternalHighlight || Input.Visible || Focused;
+        var cardRect = new Rectangle(0, 2, Width - 1, Height - 4);
+        int cardRadius = (int)(10 * s);
         if (active) {
             Color border = Input.Visible || ExternalHighlight ? Style.AccentBorder : Style.Edge;
-            Style.FillAndStroke(g, new Rectangle(0, 2, Width - 1, Height - 4), (int)(10 * s), Style.Surface, border, 1f);
+            Style.FillAndStroke(g, cardRect, cardRadius, Style.Surface, border, 1f);
         }
 
         // Direction badge keycap
@@ -664,7 +883,7 @@ sealed class Row : Panel
         var badge = new Rectangle((int)(8 * s), (Height - badgeSize) / 2, badgeSize, badgeSize);
         bool assigned = Input.Text.Length > 0;
         Style.FillAndStroke(g, badge, (int)(8 * s), active ? Style.Elevated : Style.Surface, assigned && active ? Style.AccentBorder : Style.Edge, 1f);
-        Style.DrawDirectionIcon(g, (int)Action, badge.X + badgeSize / 2, badge.Y + badgeSize / 2, 13.5f * s, assigned ? Style.AccentHover : Style.Subtle, 1.8f);
+        Style.DrawDirectionIcon(g, (int)Action, badge.X + badgeSize / 2, badge.Y + badgeSize / 2, 13.5f * s, assigned ? Style.Blue : Style.Subtle, 1.8f);
 
         int gx = GestureX;
         int ax = ActionX;
@@ -679,14 +898,16 @@ sealed class Row : Panel
 
         if (Input.Visible) {
             var field = new Rectangle(fieldX, (int)(6 * s), fieldW, (int)(28 * s));
-            Style.FillAndStroke(g, field, (int)(7 * s), Color.FromArgb(14, 14, 18), Input.Focused ? Style.Accent : Style.Edge, Input.Focused ? 1.8f : 1.1f);
+            Style.FillAndStroke(g, field, (int)(7 * s), Style.InputBg, Input.Focused ? Style.FocusRing : Style.Edge, Input.Focused ? 1.8f : 1.1f);
         } else {
             Style.KeyCaps(g, Input.Text, new Rectangle(capsLeft, 0, Math.Max(56, capRight - capsLeft - (int)(8 * s)), Height), true, active);
         }
 
         if (!active) {
-            using (var p = new Pen(Color.FromArgb(44, 44, 54)))
+            using (var p = new Pen(Style.Hairline))
                 g.DrawLine(p, (int)(10 * s), Height - 1, Width - (int)(10 * s), Height - 1);
+        } else if (Focused && ShowFocusCues && !Input.Visible) {
+            Style.DrawFocusRing(g, new Rectangle(1, 3, Width - 3, Height - 6), cardRadius);
         }
     }
 }
@@ -762,13 +983,13 @@ sealed class DarkMenu : ToolStripProfessionalRenderer
 
     protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
     {
-        e.ArrowColor = e.Item.Selected ? Color.White : Style.Muted;
+        e.ArrowColor = e.Item.Selected ? Style.OnAccent : Style.Muted;
         base.OnRenderArrow(e);
     }
 
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
-        e.TextColor = e.Item.Selected && e.Item.Enabled ? Color.White : e.Item.Enabled ? Style.Ink : Style.Subtle;
+        e.TextColor = e.Item.Selected && e.Item.Enabled ? Style.OnAccent : e.Item.Enabled ? Style.Ink : Style.Subtle;
         TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, e.TextRectangle, e.TextColor, e.TextFormat);
     }
 
@@ -789,13 +1010,15 @@ sealed class DarkCheck : CheckBox
     bool hovered, pressed;
     public DarkCheck()
     {
-        Cursor = Cursors.Hand;
+        Cursor = Cursors.Default;
         DoubleBuffered = true;
     }
     protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovered = true; Invalidate(); }
     protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = false; pressed = false; Invalidate(); }
     protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button == MouseButtons.Left) { pressed = true; Invalidate(); } }
     protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); pressed = false; Invalidate(); }
+    protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+    protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -806,11 +1029,11 @@ sealed class DarkCheck : CheckBox
         int sz = Math.Max(15, Math.Min(18, Height - 6));
         int by = (Height - sz) / 2;
         var box = new Rectangle(1, by, sz, sz);
-        Color fill = Checked ? (pressed ? Color.FromArgb(0, 108, 222) : hovered ? Style.AccentHover : Style.Accent) : (hovered ? Style.Elevated : Style.Paper);
+        Color fill = Checked ? (pressed ? Style.AccentPressed : hovered ? Style.AccentHover : Style.Accent) : (hovered ? Style.Elevated : Style.InputBg);
         Color border = Checked ? fill : (hovered || Focused ? Style.AccentBorder : Style.Edge);
         Style.FillAndStroke(g, box, 5, fill, border, 1.2f);
         if (Checked) {
-            using (var pen = new Pen(Color.White, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round }) {
+            using (var pen = new Pen(Style.OnAccent, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round }) {
                 g.DrawLines(pen, new[] {
                     new PointF(box.X + sz * 0.24f, box.Y + sz * 0.52f),
                     new PointF(box.X + sz * 0.43f, box.Y + sz * 0.72f),
@@ -821,7 +1044,7 @@ sealed class DarkCheck : CheckBox
         int tx = sz + 10;
         using (var br = new SolidBrush(Enabled ? (hovered || Checked ? Style.Ink : ForeColor) : Style.Subtle))
             g.DrawString(Text, Font, br, new RectangleF(tx, 0, Math.Max(10, Width - tx), Height), Style.LeftFormat);
-        if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, new Rectangle(0, 0, Width, Height));
+        if (Focused && ShowFocusCues) Style.DrawFocusRing(g, new Rectangle(box.X - 1, box.Y - 1, box.Width + 2, box.Height + 2), 6);
     }
 }
 
@@ -830,11 +1053,13 @@ sealed class DarkRadio : RadioButton
     bool hovered;
     public DarkRadio()
     {
-        Cursor = Cursors.Hand;
+        Cursor = Cursors.Default;
         DoubleBuffered = true;
     }
     protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovered = true; Invalidate(); }
     protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = false; Invalidate(); }
+    protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+    protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -845,18 +1070,17 @@ sealed class DarkRadio : RadioButton
         int sz = Math.Max(15, Math.Min(18, Height - 8));
         int by = (Height - sz) / 2;
         var ring = new Rectangle(1, by, sz, sz);
-        Color fill = Checked ? Style.Accent : (hovered ? Style.Elevated : Style.Paper);
+        Color fill = Checked ? Style.Accent : (hovered ? Style.Elevated : Style.InputBg);
         Color border = Checked ? Style.Accent : (hovered || Focused ? Style.AccentBorder : Style.Edge);
         Style.FillAndStroke(g, ring, sz, fill, border, 1.2f);
         if (Checked) {
             float dot = sz * 0.40f;
-            using (var b = new SolidBrush(Color.White))
+            using (var b = new SolidBrush(Style.OnAccent))
                 g.FillEllipse(b, ring.X + (sz - dot) / 2f, ring.Y + (sz - dot) / 2f, dot, dot);
         }
         int tx = sz + 10;
         using (var br = new SolidBrush(Enabled ? (Checked || hovered ? Style.Ink : Style.Muted) : Style.Subtle))
             g.DrawString(Text, Font, br, new RectangleF(tx, 0, Math.Max(10, Width - tx), Height), Style.LeftFormat);
-        if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, new Rectangle(0, 0, Width, Height));
+        if (Focused && ShowFocusCues) Style.DrawFocusRing(g, new Rectangle(ring.X - 1, ring.Y - 1, ring.Width + 2, ring.Height + 2), sz + 2);
     }
 }
-

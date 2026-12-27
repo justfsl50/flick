@@ -5,7 +5,7 @@ using System.Drawing.Text;
 using System.Windows.Forms;
 
 // Practice uses the same recognizer as the hook without dispatching input.
-sealed class Guide : Form
+sealed class Guide : Form, IThemeAware
 {
     readonly int threshold;
     readonly Pad practice = new Pad();
@@ -13,7 +13,9 @@ sealed class Guide : Form
     readonly Chip skip = new Chip { Text = "Hide to tray" };
     readonly Chip openSettings = new Chip { Text = "Open settings", Primary = true };
     readonly CheckBox showOnLaunch = new DarkCheck();
+    readonly Label titleLabel, subtitleLabel;
     readonly Label feedback;
+    bool feedbackActive;
     Chord chord;
     Point start, pointer;
     bool completed;
@@ -28,7 +30,7 @@ sealed class Guide : Form
     {
         threshold = Math.Max(32, Math.Min(110, dragThreshold));
         ShowAtLaunch = showAtLaunch;
-        Style.Dark(this);
+        Style.ApplyChrome(this);
         Text = "Flick \u2014 Quick setup";
         Icon = Style.AppIcon;
         AutoScaleMode = AutoScaleMode.None;
@@ -41,10 +43,10 @@ sealed class Guide : Form
         StartPosition = showSetupControls ? FormStartPosition.CenterScreen : FormStartPosition.CenterParent;
         DoubleBuffered = true;
 
-        AddLabel(showSetupControls ? "Quick setup" : "Try an upward flick", new Rectangle(28, 22, 604, 38), 24, Style.Ink, true);
-        AddLabel(
+        titleLabel = AddLabel(showSetupControls ? "Quick setup" : "Try an upward flick", new Rectangle(28, 22, 604, 38), 24, Style.Ink, true);
+        subtitleLabel = AddLabel(
             showSetupControls
-                ? "Hold right click in the pad and drag up \u2014 it triggers the active app's shortcut."
+                ? "Safe practice pad \u2014 hold right click and drag up to rehearse without affecting your apps."
                 : "Hold right click inside the pad, drag straight up, then release.",
             new Rectangle(28, 60, 604, 24), 12.5f, Style.Muted);
 
@@ -57,7 +59,7 @@ sealed class Guide : Form
             showSetupControls
                 ? "Right-click the Flick tray icon anytime to pause, open settings, assign keys (Ctrl+Alt+F), or quit."
                 : "Safe practice area \u2014 opens a new tab in browsers or a new file in editors.",
-            new Rectangle(28, 356, 604, 24), 11.5f, Style.Muted);
+            showSetupControls ? new Rectangle(28, 356, 604, 24) : new Rectangle(28, 358, 484, 34), 11.5f, Style.Muted);
 
         if (showSetupControls) {
             showOnLaunch.Text = "Show Quick setup at launch";
@@ -164,9 +166,30 @@ sealed class Guide : Form
 
     void UpdateFeedback(string text)
     {
+        feedbackActive = true;
         feedback.ForeColor = completed ? Style.Success : Style.Ink;
         if (feedback.Text != text) feedback.Text = text;
         practice.Invalidate();
+    }
+
+    public void ApplyTheme()
+    {
+        BackColor = Style.Paper;
+        ForeColor = Style.Ink;
+        Style.ApplyChromeNow(this);
+        if (titleLabel != null) { titleLabel.BackColor = Style.Paper; titleLabel.ForeColor = Style.Ink; }
+        if (subtitleLabel != null) { subtitleLabel.BackColor = Style.Paper; subtitleLabel.ForeColor = Style.Muted; }
+        if (feedback != null) {
+            feedback.BackColor = Style.Paper;
+            feedback.ForeColor = !feedbackActive ? Style.Muted : (completed ? Style.Success : Style.Ink);
+        }
+        showOnLaunch.BackColor = Style.Paper;
+        showOnLaunch.ForeColor = Style.Muted;
+        finish.BackColor = Style.Paper;
+        skip.BackColor = Style.Paper;
+        openSettings.BackColor = Style.Paper;
+        practice.BackColor = Style.Paper;
+        Invalidate(true);
     }
 
     void DrawPractice(object sender, PaintEventArgs e)
@@ -178,7 +201,7 @@ sealed class Guide : Form
         Style.FillAndStroke(g, new Rectangle(0, 0, practice.Width - 1, practice.Height - 1), 10, Style.Surface, Style.Gray, 1f);
 
         // Subtle engineering crosshair grid
-        using (var grid = new Pen(Color.FromArgb(14, 255, 255, 255), 1f)) {
+        using (var grid = new Pen(Style.GridLine, 1f)) {
             for (int x = 32; x < practice.Width; x += 32) g.DrawLine(grid, x, 12, x, practice.Height - 12);
             for (int y = 32; y < practice.Height; y += 32) g.DrawLine(grid, 12, y, practice.Width - 12, y);
         }
@@ -194,7 +217,7 @@ sealed class Guide : Form
             Style.Label(g, "New tab in browsers  ·  New file in editors  ·  New chat in assistants", new Rectangle(0, cy + 52, practice.Width, 22), 12f, Style.Muted, false, true);
         } else if (chord == null) {
             // Clean minimal target dial ring on the left, precision mouse silhouette beside it.
-            using (var ring = new Pen(Color.FromArgb(55, 255, 255, 255), 1.2f) { DashStyle = DashStyle.Dash })
+            using (var ring = new Pen(Style.Edge, 1.2f) { DashStyle = DashStyle.Dash })
                 g.DrawEllipse(ring, cx - 54, cy - 54, 108, 108);
             using (var arc = Stroke(Style.Accent, 2.6f))
                 g.DrawArc(arc, cx - 54, cy - 54, 108, 108, -125, 70);

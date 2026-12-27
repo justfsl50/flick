@@ -5,7 +5,7 @@ using System.Drawing.Text;
 using System.IO;
 using System.Windows.Forms;
 
-sealed class Pocket : Form
+sealed class Pocket : Form, IThemeAware
 {
     readonly Label status = new Label();
     readonly object[] slots = new object[4];
@@ -13,22 +13,26 @@ sealed class Pocket : Form
     readonly Chip[] clear = new Chip[4];
     readonly Chip[] paste = new Chip[4];
     readonly Chip clean = new Chip { Compact = true, Danger = true };
+    readonly Chip add = new Chip { Text = "Save clipboard", Primary = true, Compact = true, Bounds = new Rectangle(16, 14, 124, 32) };
+    readonly Chip history = new Chip { Text = "Win + V", Chosen = true, Compact = true, Bounds = new Rectangle(148, 14, 84, 32) };
+    readonly Label[] indexBadges = new Label[4];
     bool dragging;
 
     public Pocket()
     {
-        Style.Dark(this);
+        Style.ApplyChrome(this);
         Text = "Flick — Pocket";
         ClientSize = new Size(424, 344);
         BackColor = Style.Paper;
+        ForeColor = Style.Ink;
         TopMost = true;
         FormBorderStyle = FormBorderStyle.FixedToolWindow;
         StartPosition = FormStartPosition.CenterScreen;
         Font = Style.Font(12.5f, false);
         DoubleBuffered = true;
 
-        var add = new Chip { Text = "Save clipboard", Primary = true, Compact = true, Bounds = new Rectangle(16, 14, 124, 32), BackColor = Style.Paper };
-        var history = new Chip { Text = "Win + V", Chosen = true, Compact = true, Bounds = new Rectangle(148, 14, 84, 32), BackColor = Style.Paper };
+        add.BackColor = Style.Paper;
+        history.BackColor = Style.Paper;
         clean.Text = "Clear all";
         clean.Bounds = new Rectangle(324, 14, 84, 32);
         clean.BackColor = Style.Paper;
@@ -51,9 +55,10 @@ sealed class Pocket : Form
         for (int j = 0; j < 4; j++) {
             int i = j;
             int top = 60 + j * 56;
-            var indexBadge = new Label {
+            var indexBadge = indexBadges[i] = new Label {
                 Text = (i + 1).ToString(),
                 Bounds = new Rectangle(16, top, 24, 48),
+                BackColor = Style.Paper,
                 ForeColor = Style.Subtle,
                 Font = Style.Mono(12f, true),
                 TextAlign = ContentAlignment.MiddleCenter
@@ -66,7 +71,6 @@ sealed class Pocket : Form
                 ForeColor = Style.Muted,
                 FlatStyle = FlatStyle.Flat,
                 AllowDrop = true,
-                Cursor = Cursors.Hand,
                 BackgroundImageLayout = ImageLayout.Zoom,
                 AutoEllipsis = true,
                 UseMnemonic = false
@@ -270,13 +274,35 @@ sealed class Pocket : Form
         base.Dispose(disposing);
     }
 
+    public void ApplyTheme()
+    {
+        BackColor = Style.Paper;
+        ForeColor = Style.Ink;
+        Style.ApplyChromeNow(this);
+        add.BackColor = Style.Paper;
+        history.BackColor = Style.Paper;
+        clean.BackColor = Style.Paper;
+        status.BackColor = Style.Paper;
+        status.ForeColor = Style.Subtle;
+        for (int i = 0; i < 4; i++) {
+            if (paste[i] != null) paste[i].BackColor = Style.Paper;
+            if (clear[i] != null) clear[i].BackColor = Style.Paper;
+            if (buttons[i] != null) buttons[i].BackColor = Style.Paper;
+            if (indexBadges[i] != null) {
+                indexBadges[i].BackColor = Style.Paper;
+                indexBadges[i].ForeColor = Style.Subtle;
+            }
+        }
+        Invalidate(true);
+    }
+
     sealed class SlotButton : Button
     {
         public bool Occupied;
         public string TagLabel;
         bool hovered;
 
-        public SlotButton() { DoubleBuffered = true; }
+        public SlotButton() { DoubleBuffered = true; Cursor = Cursors.Default; }
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovered = true; Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = false; Invalidate(); }
 
@@ -287,7 +313,7 @@ sealed class Pocket : Form
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             var rect = new Rectangle(0, 1, Width - 1, Height - 3);
-            Color fill = Occupied ? (hovered ? Style.Elevated : Style.Surface) : (hovered ? Color.FromArgb(24, 24, 28) : Style.Paper);
+            Color fill = Occupied ? (hovered ? Style.Elevated : Style.Surface) : (hovered ? Style.SurfaceHover : Style.Paper);
             Color border = hovered ? (Occupied ? Style.AccentBorder : Style.Edge) : (Occupied ? Style.Edge : Style.Gray);
             if (!Occupied) {
                 Style.Fill(g, rect, 8, fill);
@@ -303,7 +329,7 @@ sealed class Pocket : Form
                 using (var path = Art.Round(frame, 6)) {
                     var state = g.Save();
                     g.SetClip(path);
-                    using (var bg = new SolidBrush(Color.FromArgb(14, 14, 18)))
+                    using (var bg = new SolidBrush(Style.InputBg))
                         g.FillRectangle(bg, frame);
                     float aspect = (float)BackgroundImage.Width / Math.Max(1, BackgroundImage.Height);
                     int w = frame.Width, h = (int)(w / aspect);
@@ -311,7 +337,7 @@ sealed class Pocket : Form
                     g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                     g.DrawImage(BackgroundImage, frame.X + (frame.Width - w) / 2, frame.Y + (frame.Height - h) / 2, w, h);
                     g.Restore(state);
-                    using (var rim = new Pen(Color.FromArgb(42, 255, 255, 255), 1f))
+                    using (var rim = new Pen(Style.Hairline, 1f))
                         g.DrawPath(rim, path);
                 }
             } else {
@@ -322,7 +348,7 @@ sealed class Pocket : Form
             if (Occupied && !String.IsNullOrEmpty(TagLabel)) {
                 var pill = new Rectangle(Width - 48, (Height - 19) / 2, 38, 19);
                 Style.FillAndStroke(g, pill, 5, Style.AccentTint, Style.AccentBorder, 1f);
-                Style.Label(g, TagLabel, pill, 9f, Style.Accent, true, true);
+                Style.Label(g, TagLabel, pill, 9f, Style.Blue, true, true);
             }
         }
     }

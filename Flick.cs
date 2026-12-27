@@ -185,8 +185,33 @@ sealed partial class Flick : Form
         return item;
     }
 
+    internal void RefreshTheme()
+    {
+        BackColor = Style.Paper;
+        menu.BackColor = Style.Surface;
+        menu.ForeColor = Style.Ink;
+        foreach (ToolStripItem item in menu.Items) {
+            var mi = item as ToolStripMenuItem;
+            if (mi != null && mi.HasDropDownItems) {
+                mi.DropDown.BackColor = Style.Surface;
+                mi.DropDown.ForeColor = Style.Ink;
+            }
+        }
+        Invalidate();
+        if (!preview.IsDisposed) { preview.BackColor = Style.Paper; preview.Invalidate(); }
+        if (!modeCue.IsDisposed) { modeCue.BackColor = Style.Paper; modeCue.Invalidate(); }
+        if (!toast.IsDisposed) { toast.BackColor = Style.Paper; toast.Invalidate(); }
+        if (!radar.IsDisposed && radar.Visible) radar.Present();
+        Style.RefreshOpenForms();
+        if (studio != null && !studio.IsDisposed && !studio.Visible) studio.ApplyTheme();
+        if (pocket != null && !pocket.IsDisposed && !pocket.Visible) pocket.ApplyTheme();
+    }
+
     Flick()
     {
+        Style.SetTheme(options.Theme);
+        menu.BackColor = Style.Surface;
+        menu.ForeColor = Style.Ink;
         Text = "Flick";
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
@@ -222,7 +247,7 @@ sealed partial class Flick : Form
         menu.Items.Add(new ToolStripSeparator());
         pause=Toggle("Pause gestures",false);
         pause.CheckedChanged+=delegate{
-            if(!pause.Checked)pausedUntilUtc=null;
+            if(!pause.Checked){pausedUntilUtc=null;if(clock.Interval>IdleInterval)clock.Interval=IdleInterval;}
             UpdateTrayStatus();
         };
         var pauseFor=new ToolStripMenuItem("Pause for");
@@ -308,12 +333,14 @@ sealed partial class Flick : Form
     // Observe focus separately from pointer routing. Crossing the taskbar
     // to open the tray should never replace the user's editing target.
     volatile int focusEpoch;
+    IntPtr lastShellObserved;
     void Observe(IntPtr h){
-        if(h==observed || h==IntPtr.Zero)return;
+        if(h==observed || h==lastShellObserved || h==IntPtr.Zero)return;
         windowClass.Length=0;
         GetClassName(h,windowClass,windowClass.Capacity);
         string cls=windowClass.ToString();
-        if(cls.StartsWith("Shell_"))return;
+        if(cls.StartsWith("Shell_")){lastShellObserved=h;return;}
+        lastShellObserved=IntPtr.Zero;
         observed=h;int epoch=++focusEpoch;checkedWindow=IntPtr.Zero;
         int pid;GetWindowThreadProcessId(h,out pid);
         try{
@@ -418,31 +445,32 @@ sealed partial class Flick : Form
     }
 
     Point idlePointer;
-    int lastGeometry;
+    int lastGeometry, lastIdleEpoch = -1;
+    IntPtr lastIdleFg, lastIdleChecked;
     void Tick(object sender, EventArgs args)
     {
         if(reopen.WaitOne(0)){OpenStudio();return;}
         CheckTimedPause();
         if(CancelRequested())return;
         int interval=chord!=null || switching || held!=MouseButtons.None ? 16 :
-                     pause.Checked ? 250 : Pill ? 32 : IdleInterval;
+                     pause.Checked ? (pausedUntilUtc.HasValue ? 1000 : 5000) : Pill ? 32 : IdleInterval;
         if(clock.Interval!=interval)clock.Interval=interval;
         if(switching){
             if(pause.Checked || menu.Visible || SwitchExpired(consumeRightUp && chord!=null && chord.WindowMode,Environment.TickCount,lastSwitch))CancelChord();
             return;
         }
         IntPtr h = GetForegroundWindow();
-        if(pause.Checked){observed=IntPtr.Zero;focusEpoch++;}else Observe(h);
+        if(pause.Checked){observed=IntPtr.Zero;lastShellObserved=IntPtr.Zero;focusEpoch++;}else Observe(h);
         // Check focus every tick. Skip repeated window geometry and shell lookups
         // while stationary. Inside() still validates the actual target on press.
         var pointer=Cursor.Position;
         int now=Environment.TickCount;
-        if(chord==null && h==target && h!=IntPtr.Zero && hook!=IntPtr.Zero &&
+        if(chord==null && h==lastIdleFg && focusEpoch==lastIdleEpoch && checkedWindow==lastIdleChecked &&
            !Pill && !pause.Checked && !menu.Visible && !radar.Visible &&
-           !toast.Visible && !preview.Visible && held==MouseButtons.None &&
-           checkedWindow!=IntPtr.Zero && pointer==idlePointer &&
+           !toast.Visible && !preview.Visible && !modeCue.Visible &&
+           held==MouseButtons.None && pointer==idlePointer &&
            unchecked((uint)(now-lastGeometry))<500)return;
-        idlePointer=pointer;lastGeometry=now;
+        lastIdleFg=h;lastIdleEpoch=focusEpoch;lastIdleChecked=checkedWindow;idlePointer=pointer;lastGeometry=now;
         // Bind to the shell under the pointer, without giving it foreground focus.
         // Never route a desktop shortcut to an unrelated foreground application.
         var nextShell=anywhere.Checked && !pause.Checked && !menu.Visible && h!=IntPtr.Zero
@@ -656,6 +684,7 @@ sealed partial class Flick : Form
         {
             try { SetProcessDpiAwarenessContext((IntPtr)(-4)); } catch (EntryPointNotFoundException) { }
             Application.EnableVisualStyles();
+            Style.SetTheme(ThemeMode.System);
             if (!first)
             {
                 System.Threading.EventWaitHandle signal;

@@ -22,6 +22,8 @@ Use a disposable document and two test windows. Save any Pocket items before clo
 | Tray → **Disable Flick in \<App\>** | Normal right-click returns in that app; tray shows **Re-enable Flick in \<App\>** |
 | Tray → **Pause for → 15 minutes** (and test sleep/wake) | Tray icon dims with amber bars and tooltip shows remaining time; resumes accurately after expiry |
 | **About & Utilities → QuickAssign global shortcut** | Change, conflict warning, disable, and restore default (`Ctrl+Alt+F`) all work; **Hold right-click + E** still works |
+| **Preferences → Appearance** (`System` / `Dark` / `Light`) | UI, dialogs, and radial compass switch cleanly between Dark and Light; `System` follows Windows `AppsUseLightTheme` changes live and persists across restart |
+| Settings keyboard navigation | `Ctrl+K` or `/` opens app picker, `Ctrl+1`–`4` switches pages, `Up`/`Down` moves rows, `Enter`/`Space` edits, `Esc` cancels edit, `Delete`/`Backspace` clears, and `Ctrl+S` saves and closes |
 | Import invalid XML / cancel reset / confirm reset | Invalid XML is rejected cleanly; confirmed reset backs up `settings.xml` into `%LOCALAPPDATA%\Flick\settings.backup-*.xml` first |
 | Upgrade from `v1.9.2` with custom mappings | Existing mappings, scroll order, and preferences are preserved |
 | Multi-monitor, mixed DPI (125%–200%), elevated app, RDP, mouse unplug | No off-screen UI, no stuck right-button state, and normal mouse behavior preserved |

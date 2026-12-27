@@ -5,7 +5,7 @@ using System.Drawing.Text;
 using System.Windows.Forms;
 
 // Compact frosted popover to bind a shortcut for the foreground app without opening Start menu.
-sealed class QuickAssign : Form
+sealed class QuickAssign : Form, IThemeAware
 {
     readonly Settings options;
     readonly string appId;
@@ -110,7 +110,7 @@ sealed class QuickAssign : Form
         appTitle = working.Title;
 
         ui = Style.DpiScale(this);
-        Style.Dark(this);
+        Style.ApplyChrome(this);
         Text = "Assign key — " + appTitle;
         Icon = Style.AppIcon;
         AutoScaleMode = AutoScaleMode.None;
@@ -134,7 +134,7 @@ sealed class QuickAssign : Form
         closeBtn.Font = Style.Font(18f * ui, false);
         closeBtn.ForeColor = Style.Muted;
         closeBtn.TextAlign = ContentAlignment.MiddleCenter;
-        closeBtn.Cursor = Cursors.Hand;
+        closeBtn.Cursor = Cursors.Default;
         closeBtn.BackColor = Color.Transparent;
         closeBtn.Bounds = new Rectangle(w - S(40), S(10), S(28), S(28));
         closeBtn.MouseEnter += delegate { closeBtn.ForeColor = Style.Ink; };
@@ -152,7 +152,7 @@ sealed class QuickAssign : Form
             var chip = new Chip {
                 Text = ShortDir[i],
                 Compact = true,
-                BackColor = Style.Paper,
+                BackColor = Style.Surface,
                 Bounds = new Rectangle(pad + (i % 5) * (chipW + gap), S(78) + (i / 5) * (chipH + gap), chipW, chipH)
             };
             chip.Click += delegate { SelectDirection(idx); };
@@ -162,7 +162,7 @@ sealed class QuickAssign : Form
 
         // Key recorder input box
         keyBox.BorderStyle = BorderStyle.None;
-        keyBox.BackColor = Style.Surface;
+        keyBox.BackColor = Style.InputBg;
         keyBox.ForeColor = Style.Ink;
         keyBox.Font = Style.Mono(13f * ui, true);
         keyBox.TextAlign = HorizontalAlignment.Center;
@@ -190,7 +190,7 @@ sealed class QuickAssign : Form
             var pc = new Chip {
                 Text = PresetNames[i],
                 Compact = true,
-                BackColor = Style.Paper,
+                BackColor = Style.Surface,
                 Bounds = new Rectangle(px, py, pw, ph)
             };
             pc.Click += delegate {
@@ -207,19 +207,19 @@ sealed class QuickAssign : Form
         // Footer actions
         int btnY = h - S(46);
         moreBtn.Text = "All settings\u2026";
-        moreBtn.BackColor = Style.Paper;
+        moreBtn.BackColor = Style.Surface;
         moreBtn.Bounds = new Rectangle(pad, btnY, S(112), S(32));
         moreBtn.Click += delegate { OpenAllSettings = true; Close(); };
         Controls.Add(moreBtn);
 
         saveBtn.Text = "Save";
-        saveBtn.BackColor = Style.Paper;
+        saveBtn.BackColor = Style.Surface;
         saveBtn.Bounds = new Rectangle(w - pad - S(76), btnY, S(76), S(32));
         saveBtn.Click += delegate { TrySave(); };
         Controls.Add(saveBtn);
 
         cancelBtn.Text = "Cancel";
-        cancelBtn.BackColor = Style.Paper;
+        cancelBtn.BackColor = Style.Surface;
         cancelBtn.Bounds = new Rectangle(saveBtn.Left - S(80), btnY, S(72), S(32));
         cancelBtn.Click += delegate { Close(); };
         Controls.Add(cancelBtn);
@@ -306,6 +306,29 @@ sealed class QuickAssign : Form
         }
     }
 
+    public void ApplyTheme()
+    {
+        BackColor = Style.Paper;
+        ForeColor = Style.Ink;
+        Style.ApplyChromeNow(this);
+        closeBtn.ForeColor = Style.Muted;
+        for (int i = 0; i < dirChips.Length; i++) {
+            if (dirChips[i] != null) dirChips[i].BackColor = Style.Surface;
+        }
+        if (presetChips != null) {
+            for (int i = 0; i < presetChips.Length; i++) {
+                if (presetChips[i] != null) presetChips[i].BackColor = Style.Surface;
+            }
+        }
+        moreBtn.BackColor = Style.Surface;
+        saveBtn.BackColor = Style.Surface;
+        cancelBtn.BackColor = Style.Surface;
+        keyBox.BackColor = Style.InputBg;
+        keyBox.ForeColor = Style.Ink;
+        UpdateStatus();
+        Invalidate(true);
+    }
+
     void TrySave()
     {
         string val = keyBox.Text.Trim();
@@ -345,7 +368,7 @@ sealed class QuickAssign : Form
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
         // Crisp translucent outer glass shell
-        Style.GlassCard(g, new Rectangle(0, 0, Width - 1, Height - 1), S(18), true);
+        Style.GlassCard(g, new Rectangle(0, 0, Width - 1, Height - 1), S(18), false);
 
         int pad = S(18);
         int dot = S(8);
@@ -356,13 +379,13 @@ sealed class QuickAssign : Form
         Style.Label(g, "Quick assign  \u00B7  Pick a direction and press your shortcut",
             new Rectangle(pad, S(40), Width - pad * 2 - S(30), S(18)), 10.5f * ui, Style.Muted, false);
 
-        using (var line = new Pen(Color.FromArgb(30, 255, 255, 255), 1f)) {
+        using (var line = new Pen(Style.Hairline, 1f)) {
             g.DrawLine(line, pad, S(66), Width - pad, S(66));
             g.DrawLine(line, pad, Height - S(58), Width - pad, Height - S(58));
         }
 
         // Keycap input frame
         var boxRect = new Rectangle(pad, S(155), Width - pad * 2, S(40));
-        Style.FillAndStroke(g, boxRect, S(10), Style.Surface, Style.AccentBorder, 1.2f);
+        Style.FillAndStroke(g, boxRect, S(10), Style.InputBg, Style.AccentBorder, 1.2f);
     }
 }

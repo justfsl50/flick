@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 public enum Mode { Dynamic, Floating, Invisible }
+public enum ThemeMode { System, Dark, Light }
 public sealed class Profile
 {
     public string App;
@@ -178,6 +179,7 @@ public sealed class Profile
 public sealed class Settings
 {
     public Mode Display=Mode.Dynamic;
+    public ThemeMode Theme=ThemeMode.System;
     public bool WindowsFirst=true;
     public bool CheckUpdates=false, Welcomed=false, GuideSeen=false, ShowSetupAtLaunch=false;
     public string QuickAssignHotkey="Ctrl+Alt+F";
@@ -279,6 +281,8 @@ public sealed class Settings
     }
     [DllImport("kernel32.dll", CharSet=CharSet.Unicode)]
     static extern int GetCurrentPackageFullName(ref int length, System.Text.StringBuilder fullName);
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode)]
+    static extern int GetCurrentPackageFamilyName(ref uint length, System.Text.StringBuilder familyName);
     const int ErrorInsufficientBuffer=122;
     public static readonly bool IsStoreBuild=DetectStoreBuild();
     static bool DetectStoreBuild(){
@@ -293,7 +297,7 @@ public sealed class Settings
 #endif
     }
     public static bool StartWithWindows(){
-#if FLICK_SMOKE
+#if FLICK_SMOKE || FLICK_STORE
         return false;
 #else
         if(IsStoreBuild)return false;
@@ -304,7 +308,7 @@ public sealed class Settings
 #endif
     }
     public static void SetStartWithWindows(bool enabled){
-#if !FLICK_SMOKE
+#if !FLICK_SMOKE && !FLICK_STORE
         if(IsStoreBuild)return;
         using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",true)){
             if(key==null)return;
@@ -414,6 +418,25 @@ public sealed class Settings
         else QuickAssignHotkey=QuickAssignHotkey.Trim();
     }
     public static string DataFolder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Flick"); } }
+    public static string ResolvedDataFolder(){
+        string logical=DataFolder;
+        if(!IsStoreBuild)return logical;
+        try {
+            uint len=0;
+            if(GetCurrentPackageFamilyName(ref len,null)==ErrorInsufficientBuffer && len>0){
+                var buf=new System.Text.StringBuilder((int)len);
+                if(GetCurrentPackageFamilyName(ref len,buf)==0){
+                    string family=buf.ToString();
+                    if(!String.IsNullOrEmpty(family)){
+                        string virt=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Packages",family,"LocalCache","Local","Flick");
+                        if(Directory.Exists(virt))return virt;
+                    }
+                }
+            }
+        } catch(EntryPointNotFoundException) {}
+        catch(Exception) {}
+        return logical;
+    }
     public static string FilePath { get { return Path.Combine(DataFolder,"settings.xml"); } }
     static string PathName { get { return FilePath; } }
     public static string CreateBackup(string path){
@@ -456,6 +479,7 @@ public sealed class Settings
         using(var file=File.OpenRead(path)){
             var s=(Settings)new XmlSerializer(typeof(Settings)).Deserialize(file);
             if(s.Profiles==null || s.Profiles.Length<3 || s.Edge<0 || s.Edge>3 || s.Offset<0 || s.Offset>1000) throw new InvalidDataException("Invalid settings file.");
+            if(!Enum.IsDefined(typeof(ThemeMode),s.Theme)) s.Theme=ThemeMode.System;
             s.DragThreshold=Math.Max(32,Math.Min(110,s.DragThreshold<=0?56:s.DragThreshold));
             s.CompassDelayMs=Math.Max(0,Math.Min(1000,s.CompassDelayMs<0?300:s.CompassDelayMs));
             if(s.QuickAssignHotkey==null)s.QuickAssignHotkey=DefaultQuickAssignHotkey;
@@ -494,9 +518,14 @@ public sealed class Settings
         string dir=Path.GetDirectoryName(path);
         if(!String.IsNullOrEmpty(dir))Directory.CreateDirectory(dir);
         string tmp=path+".tmp";
-        using(var file=File.Create(tmp)) new XmlSerializer(typeof(Settings)).Serialize(file,this);
-        if(File.Exists(path)) File.Replace(tmp,path,null);
-        else File.Move(tmp,path);
+        try{
+            using(var file=File.Create(tmp)) new XmlSerializer(typeof(Settings)).Serialize(file,this);
+            if(File.Exists(path)) File.Replace(tmp,path,null);
+            else File.Move(tmp,path);
+        }catch(Exception){
+            try{if(File.Exists(tmp))File.Delete(tmp);}catch(Exception){}
+            throw;
+        }
     }
     public void Save()
     {

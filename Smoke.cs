@@ -350,6 +350,8 @@ class Smoke {
 #if FLICK_STORE
  {
     if(!Settings.IsStoreBuild)throw new Exception("FLICK_STORE must set Settings.IsStoreBuild");
+    if(Settings.ConsumeInstallerSetupFlag())throw new Exception("Store build must return false from ConsumeInstallerSetupFlag");
+    if(String.IsNullOrEmpty(Settings.ResolvedDataFolder()))throw new Exception("Store build ResolvedDataFolder returned empty");
     if(Settings.StartWithWindows())throw new Exception("Store build must not report StartWithWindows");
     Settings.SetStartWithWindows(true);
     if(Settings.StartWithWindows())throw new Exception("Store build must not write HKCU Run");
@@ -368,6 +370,37 @@ class Smoke {
             if(c is Label && c.Text.StartsWith("Startup & updates are managed") && c.Visible)sawNote=true;
         }
         if(!sawNote)throw new Exception("Store build Studio must show Store startup note");
+        st.Page(3);Application.DoEvents();
+        bool sawStartupApps=false, sawStoreUpdates=false;
+        foreach(Control c in st.Controls){
+            if(c is Chip){
+                if(c.Text=="Check for updates" && c.Visible)throw new Exception("Store build Studio must hide Check for updates");
+                if(c.Text=="Startup Apps" && c.Visible)sawStartupApps=true;
+                if(c.Text=="Microsoft Store" && c.Visible)sawStoreUpdates=true;
+            }
+        }
+        if(!sawStartupApps || !sawStoreUpdates)throw new Exception("Store build Studio Page 3 must show Startup Apps and Microsoft Store buttons");
+        if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1"){
+            using(var aboutBmp=new System.Drawing.Bitmap(st.Width,st.Height)){
+                st.DrawToBitmap(aboutBmp,new System.Drawing.Rectangle(0,0,aboutBmp.Width,aboutBmp.Height));
+                aboutBmp.Save("bin/Store-About.png");
+            }
+        }
+    }
+    if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1"){
+        try{
+            Style.SetTheme(ThemeMode.Light);
+            using(var stLight=new Studio(new Settings{Theme=ThemeMode.Light})){
+                stLight.StartPosition=FormStartPosition.Manual;stLight.Location=new System.Drawing.Point(-30000,-30000);stLight.ShowInTaskbar=false;stLight.Show();
+                stLight.Page(2);Application.DoEvents();
+                using(var lightBmp=new System.Drawing.Bitmap(stLight.Width,stLight.Height)){
+                    stLight.DrawToBitmap(lightBmp,new System.Drawing.Rectangle(0,0,lightBmp.Width,lightBmp.Height));
+                    lightBmp.Save("bin/Store-Preferences-Light.png");
+                }
+            }
+        }finally{
+            Style.SetTheme(ThemeMode.Dark);
+        }
     }
     Console.WriteLine("FLICK_STORE policy compliance checks passed");
  }
@@ -395,36 +428,43 @@ class Smoke {
  }
  using(var sheet=new System.Drawing.Bitmap(900,310)){
  using(var g=System.Drawing.Graphics.FromImage(sheet)){
- g.Clear(System.Drawing.Color.FromArgb(20,23,34));
- using(var ink=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(72,130,150,190)))
+ g.Clear(System.Drawing.Color.FromArgb(18,18,22));
+ using(var ink=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(72,118,120,140)))
      for(int y=24;y<300;y+=22)g.FillRectangle(ink,20,y,240,7);
  g.FillRectangle(System.Drawing.Brushes.White,300,0,300,310);
- using(var lightInk=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(190,200,214)))
+ using(var lightInk=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(198,202,214)))
      for(int y=24;y<300;y+=22)g.FillRectangle(lightInk,320,y,260,7);
  using(var grad=new System.Drawing.Drawing2D.LinearGradientBrush(new System.Drawing.Rectangle(600,0,300,310),
-     System.Drawing.Color.FromArgb(46,72,126),System.Drawing.Color.FromArgb(28,36,58),45f))
+     System.Drawing.Color.FromArgb(38,34,58),System.Drawing.Color.FromArgb(20,19,28),45f))
      g.FillRectangle(grad,600,0,300,310);
- using(var gInk=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(65,255,255,255)))
+ using(var gInk=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(52,255,255,255)))
      for(int y=24;y<300;y+=22)g.FillRectangle(gInk,620,y,240,7);
  g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
- // Panel 1: Dark IDE + live upward tether behind glass pulling into "New file"
- using(var t1=new System.Drawing.Pen(System.Drawing.Color.FromArgb(185,64,156,255),2.8f){StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round})
+ try{
+ // Panel 1: Dark IDE + live upward violet tether behind glass pulling into "New file"
+ Style.SetTheme(ThemeMode.Dark);
+ using(var t1=new System.Drawing.Pen(System.Drawing.Color.FromArgb(185,139,116,255),2.8f){StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round})
      g.DrawLine(t1,150,140,150,70);
- using(var h1=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(100,64,156,255)))g.FillEllipse(h1,142,62,16,16);
+ using(var h1=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(100,139,116,255)))g.FillEllipse(h1,142,62,16,16);
  g.FillEllipse(System.Drawing.Brushes.White,146,66,8,8);
  Glass.Draw(g,new System.Drawing.Point(150,140),1,Profile.Defaults("Code"),Command.Open,false);
  Glass.DrawHintPill(g,150,228,1,"VS Code  \u00B7  E assign");
- // Panel 2: Light page + live downward tether behind glass pulling into "Close"
- using(var t2=new System.Drawing.Pen(System.Drawing.Color.FromArgb(185,64,156,255),2.8f){StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round})
+ // Panel 2: Light page + live downward deep-violet tether behind glass pulling into "Close"
+ Style.SetTheme(ThemeMode.Light);
+ using(var t2=new System.Drawing.Pen(System.Drawing.Color.FromArgb(185,103,73,230),2.8f){StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round})
      g.DrawLine(t2,450,140,450,210);
- using(var h2=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(100,64,156,255)))g.FillEllipse(h2,442,202,16,16);
- g.FillEllipse(System.Drawing.Brushes.White,446,206,8,8);
+ using(var h2=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(88,103,73,230)))g.FillEllipse(h2,442,202,16,16);
+ using(var b2=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(20,20,26)))g.FillEllipse(b2,446,206,8,8);
  Glass.Draw(g,new System.Drawing.Point(450,140),1,Profile.Defaults("brave"),Command.Close,false);
  Glass.DrawHintPill(g,450,228,1,"Brave  \u00B7  E assign");
  // Panel 3: Sparse app + unassigned Left slot showing "+ Assign / press E"
+ Style.SetTheme(ThemeMode.Dark);
  var sparse=new Profile("MyApp",true,"|Ctrl+T||Ctrl+W|||||||");
  Glass.Draw(g,new System.Drawing.Point(750,140),1,sparse,Command.Back,false);
  Glass.DrawHintPill(g,750,228,1,"MyApp  \u00B7  E assign");
+ }finally{
+ Style.SetTheme(ThemeMode.Dark);
+ }
  }
  if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1")sheet.Save("bin/Compass.png");
  }
@@ -585,6 +625,9 @@ class Smoke {
              bool saveFailed=false;
              try{importCfg.SaveTo(dirTarget);}catch(Exception){saveFailed=true;}
              if(!saveFailed)throw new Exception("SaveTo unexpectedly succeeded targeting a directory");
+             if(System.IO.File.Exists(dirTarget+".tmp"))throw new Exception("SaveTo leaked temp file after failure");
+             if(String.IsNullOrEmpty(Settings.ResolvedDataFolder()) || (!Settings.IsStoreBuild && Settings.ResolvedDataFolder()!=Settings.DataFolder))
+                 throw new Exception("ResolvedDataFolder mismatch");
              if(System.IO.File.ReadAllText(mainXml)!=origContent)
                  throw new Exception("settings.xml changed before explicit commit");
          }
@@ -714,6 +757,105 @@ class Smoke {
      }
      Console.WriteLine("v1.10.0 exclusions, timed pause, hotkey, backup failure/recovery, v1.9.2 compat, stress, and 100-200% DPI checks passed");
  }
+ // Quiet Precision theme, keyboard shortcut, and Light-mode render checks.
+ {
+     try{
+         string themeTmp=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"flick-theme-"+Guid.NewGuid().ToString("N")+".xml");
+         try{
+             foreach(ThemeMode tm in new[]{ThemeMode.Light,ThemeMode.Dark,ThemeMode.System}){
+                 var ts=new Settings{Theme=tm};
+                 ts.SaveTo(themeTmp);
+                 var tl=Settings.LoadFrom(themeTmp);
+                 if(tl.Theme!=tm)throw new Exception("Settings.Theme XML roundtrip mismatch for "+tm);
+             }
+             var lightSaved=new Settings{Theme=ThemeMode.Light};
+             lightSaved.SaveTo(themeTmp);
+             string noThemeXml=System.Text.RegularExpressions.Regex.Replace(System.IO.File.ReadAllText(themeTmp),@"<Theme>.*?</Theme>","");
+             System.IO.File.WriteAllText(themeTmp,noThemeXml);
+             var compatLoaded=Settings.LoadFrom(themeTmp);
+             if(compatLoaded.Theme!=ThemeMode.System)throw new Exception("Missing <Theme> XML did not default to ThemeMode.System");
+         }finally{
+             if(System.IO.File.Exists(themeTmp))System.IO.File.Delete(themeTmp);
+         }
+
+         Style.SetTheme(ThemeMode.Light);
+         if(!Style.IsLight || Style.Paper.GetBrightness()<=0.85f || Style.Ink.GetBrightness()>=0.2f)
+             throw new Exception("Quiet Precision Light theme luminance check failed");
+         Style.SetTheme(ThemeMode.Dark);
+         if(Style.IsLight || Style.Theme!=ThemeMode.Dark || Style.Paper.GetBrightness()>=0.15f || Style.Ink.GetBrightness()<=0.85f)
+             throw new Exception("Quiet Precision Dark theme luminance check failed");
+
+         using(var kbStudio=new Studio(new Settings{Theme=ThemeMode.Dark})){
+             kbStudio.StartPosition=FormStartPosition.Manual;
+             kbStudio.Location=new System.Drawing.Point(-30000,-30000);
+             kbStudio.ShowInTaskbar=false;
+             kbStudio.Show();
+             Application.DoEvents();
+             var cmdKey=typeof(Studio).GetMethod("ProcessCmdKey",
+                 System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,
+                 null,
+                 new Type[]{typeof(Message).MakeByRefType(),typeof(Keys)},
+                 null);
+             var pageField=typeof(Studio).GetField("page",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+             if(cmdKey==null || pageField==null)
+                 throw new Exception("Studio ProcessCmdKey or page field not found");
+             var msg=new Message();
+             msg.HWnd=kbStudio.Handle;
+             msg.Msg=0x0100;
+             bool handled2=(bool)cmdKey.Invoke(kbStudio,new object[]{msg,Keys.Control|Keys.D2});
+             if(!handled2 || (int)pageField.GetValue(kbStudio)!=1)
+                 throw new Exception("Studio Ctrl+2 shortcut failed to select Practice page");
+             bool handled1=(bool)cmdKey.Invoke(kbStudio,new object[]{msg,Keys.Control|Keys.D1});
+             if(!handled1 || (int)pageField.GetValue(kbStudio)!=0)
+                 throw new Exception("Studio Ctrl+1 shortcut failed to select Gestures page");
+         }
+
+         if(Environment.GetEnvironmentVariable("FLICK_TEST_RENDER")=="1"){
+             Style.SetTheme(ThemeMode.Light);
+             var lightCfg=new Settings{Theme=ThemeMode.Light};
+             using(var ls=new Studio(lightCfg)){
+                 ls.StartPosition=FormStartPosition.Manual;
+                 ls.Location=new System.Drawing.Point(-30000,-30000);
+                 ls.ShowInTaskbar=false;
+                 ls.Show();
+                 ls.Page(0);
+                 Application.DoEvents();
+                 using(var b=new System.Drawing.Bitmap(ls.Width,ls.Height)){
+                     ls.DrawToBitmap(b,new System.Drawing.Rectangle(0,0,b.Width,b.Height));
+                     b.Save("bin/Studio-Light.png");
+                 }
+                 ls.Page(2);
+                 Application.DoEvents();
+                 using(var b=new System.Drawing.Bitmap(ls.Width,ls.Height)){
+                     ls.DrawToBitmap(b,new System.Drawing.Rectangle(0,0,b.Width,b.Height));
+                     b.Save("bin/Preferences-Light.png");
+                 }
+                 ls.Page(3);
+                 Application.DoEvents();
+                 using(var b=new System.Drawing.Bitmap(ls.Width,ls.Height)){
+                     ls.DrawToBitmap(b,new System.Drawing.Rectangle(0,0,b.Width,b.Height));
+                     b.Save("bin/About-Light.png");
+                 }
+             }
+             using(var lqa=new QuickAssign(lightCfg,"MyQuickApp",lightCfg.Find("@all"),Command.Open,new System.Drawing.Point(500,400),new System.Drawing.Rectangle(0,0,1280,720))){
+                 lqa.StartPosition=FormStartPosition.Manual;
+                 lqa.Location=new System.Drawing.Point(-30000,-30000);
+                 lqa.ShowInTaskbar=false;
+                 lqa.Show();
+                 var lkb=System.Linq.Enumerable.Single(System.Linq.Enumerable.OfType<TextBox>(lqa.Controls));
+                 lkb.Text="Ctrl+Shift+K";
+                 Application.DoEvents();
+                 using(var b=new System.Drawing.Bitmap(lqa.Width,lqa.Height)){
+                     lqa.DrawToBitmap(b,new System.Drawing.Rectangle(0,0,b.Width,b.Height));
+                     b.Save("bin/QuickAssign-Light.png");
+                 }
+             }
+         }
+         Console.WriteLine("Quiet Precision theme roundtrip, luminance, shortcuts and Light renders passed");
+     }finally{
+         Style.SetTheme(ThemeMode.Dark);
+     }
+ }
  Console.WriteLine("Tray, QuickSetup, QuickAssign, and form lifecycle OK");
  }
 }
@@ -737,6 +879,56 @@ sealed partial class Flick {
             if(!String.IsNullOrEmpty(f.quickHotkeyError))throw new Exception("Disabling hotkey left error");
             f.ApplyQuickAssignHotkey("Ctrl+Alt+F");
             if(!String.IsNullOrEmpty(f.quickHotkeyError))throw new Exception("Restoring default hotkey left error");
+
+            try{
+                Style.SetTheme(ThemeMode.Dark);
+                var cfg=new Settings{Theme=ThemeMode.Dark};
+                var exType=typeof(Studio).GetNestedType("ExcludedAppsDialog",System.Reflection.BindingFlags.NonPublic);
+                var hkType=typeof(Studio).GetNestedType("HotkeyDialog",System.Reflection.BindingFlags.NonPublic);
+                if(exType==null || hkType==null)throw new Exception("Studio dialog types not found");
+                using(var qa=new QuickAssign(cfg,"TestApp",cfg.Find("@all"),Command.Open,new System.Drawing.Point(400,300),new System.Drawing.Rectangle(0,0,1280,720)))
+                using(var gd=new Guide(true,56,false,true))
+                using(var ex=(Form)Activator.CreateInstance(exType,new object[]{cfg,"TestApp"}))
+                using(var hk=(Form)Activator.CreateInstance(hkType,new object[]{"Ctrl+Alt+F"})){
+                    Form[] forms=new Form[]{qa,gd,ex,hk};
+                    for(int i=0;i<forms.Length;i++){
+                        forms[i].StartPosition=FormStartPosition.Manual;
+                        forms[i].Location=new System.Drawing.Point(-30000,-30000);
+                        forms[i].ShowInTaskbar=false;
+                        forms[i].Show();
+                    }
+                    Application.DoEvents();
+
+                    Style.SetTheme(ThemeMode.Light);
+                    f.RefreshTheme();
+
+                    var qaBox=System.Linq.Enumerable.Single(System.Linq.Enumerable.OfType<TextBox>(qa.Controls));
+                    if(qa.BackColor!=Style.Paper || qaBox.BackColor!=Style.InputBg || qaBox.ForeColor!=Style.Ink)
+                        throw new Exception("QuickAssign did not refresh on theme change");
+
+                    if(gd.BackColor!=Style.Paper || gd.ForeColor!=Style.Ink)
+                        throw new Exception("Guide did not refresh on theme change");
+                    foreach(var lbl in System.Linq.Enumerable.OfType<Label>(gd.Controls)){
+                        if(lbl.BackColor!=Style.Paper)throw new Exception("Guide label BackColor did not refresh on theme change");
+                    }
+
+                    var exBox=System.Linq.Enumerable.Single(System.Linq.Enumerable.OfType<TextBox>(ex.Controls));
+                    var exList=System.Linq.Enumerable.Single(System.Linq.Enumerable.OfType<ListBox>(ex.Controls));
+                    if(ex.BackColor!=Style.Paper || exBox.BackColor!=Style.InputBg || exList.BackColor!=Style.Surface)
+                        throw new Exception("ExcludedAppsDialog did not refresh on theme change");
+
+                    if(hk.BackColor!=Style.Paper || hk.ForeColor!=Style.Ink)
+                        throw new Exception("HotkeyDialog did not refresh on theme change");
+                    bool foundReadout=false;
+                    foreach(var lbl in System.Linq.Enumerable.OfType<Label>(hk.Controls)){
+                        if(lbl.BackColor==Style.InputBg && lbl.ForeColor==Style.Ink)foundReadout=true;
+                    }
+                    if(!foundReadout)throw new Exception("HotkeyDialog readout did not refresh on theme change");
+                }
+            }finally{
+                Style.SetTheme(ThemeMode.Dark);
+                f.RefreshTheme();
+            }
         }
     }
     static readonly System.Collections.Generic.List<ushort> capturedTabs=new System.Collections.Generic.List<ushort>();
