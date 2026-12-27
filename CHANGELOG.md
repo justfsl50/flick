@@ -1,3 +1,12 @@
+# Flick 1.10.0
+
+- **Per-app exclusions:** Disable or re-enable Flick for the active app directly from the tray menu (`Disable Flick in <App>`), and manage custom exclusions from **About & Utilities → Excluded applications**. Built-in safety exclusions for password managers, security/UAC prompts, and anti-cheat games remain always on.
+- **Timed pause:** Pause gestures for **15 minutes**, **1 hour**, or **Until resumed** from the tray menu. Uses a distinct dimmed/amber paused tray icon, displays remaining time in the tray tooltip, and tracks UTC time accurately across sleep and wake with no extra timers.
+- **Configurable QuickAssign shortcut:** Change, disable, or restore the global QuickAssign shortcut (default `Ctrl+Alt+F`) with conflict detection and fallback reminders for **Hold right-click + E** and the tray menu.
+- **About & Utilities page:** Shows app version and distribution channel (`Microsoft Store` vs `Standalone GitHub`), standalone update check (compiled out in the Store build), Microsoft Store & Windows Startup Apps links (in the Store build), **Show Quick setup at launch** toggle, **Open settings folder**, **User guide**, **Privacy policy**, and **Report an issue**.
+- **Backup, import & reset safety:** Validates imported settings before touching active settings, saves verified timestamped local backups (retaining the 5 most recent) before import or reset, aborts cleanly if backup or save fails without overwriting existing settings, and asks for confirmation before resetting to defaults.
+- **DPI & first-launch polish:** Scales sidebar navigation and button fonts cleanly across 100%, 125%, 150%, and 200% DPI (clamped to the screen working area), fixes a slight checkbox/button spacing overlap on Preferences, and clarifies how to pause, configure, and quit Flick on first launch.
+
 # Flick 1.9.2
 
 - Fix launch flow so clicking **Launch** after install (or opening from Start Menu / Microsoft Store) brings **Quick setup** or **Settings** cleanly to the foreground instead of blinking behind other windows or staying hidden in the system tray.
