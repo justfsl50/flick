@@ -1,4 +1,4 @@
-# Flick 1.9 | One movement, many apps
+# Flick 1.10.0 | One movement, many apps
 
 A movement expresses an intent. The focused window supplies the command. For example, dragging up can create a tab or a document. A universal input convention is possible. Complete shortcut discovery depends on what each app publishes.
 

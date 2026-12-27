@@ -66,11 +66,10 @@ Mouse gestures run locally. No analytics, automatic clipboard capture or input h
 
 ## Build and test
 
-Run `build.cmd` on Windows with .NET Framework 4.8. Build the installer with `dotnet build installer/Flick.wixproj -c Release`, then run `python verify.py` and `python installer/verify-ui.py`. Run `dotnet run --project portable/checks` with .NET 8. Set `FLICK_BENCH=1` and run `bin/Smoke.exe` for a 30-second idle sample in the test process.
+Run `build.cmd` on Windows with .NET Framework 4.8. Build the standalone installer with `dotnet build installer/Flick.wixproj -c Release`, then run `python verify.py` and `python installer/verify-ui.py`. Build the Microsoft Store MSIX package with `powershell -ExecutionPolicy Bypass -File .\store\build-msix.ps1`. Run `dotnet run --project portable/checks` with .NET 8. Set `FLICK_BENCH=1` and run `bin/Smoke.exe` for a 30-second idle sample, or trigger the `Gesture checks` GitHub Actions workflow with `soak_minutes=30` for a 30-minute resource soak test.
 
 ## Other platforms
 
 See the [macOS](../ports/mac/README.md) and [Linux X11](../ports/linux/README.md) instructions. Both are experimental command-line helpers. Native testing is pending.
 
-
-For preview downloads, run python package_downloads.py after verifying the MSI. Set FLICK_TEST_RENDER=1 before building to generate bin/shortcuts.md and the UI previews. For signed releases use [the signing instructions](signing.md).
+For preview downloads, run `python package_downloads.py` after verifying the MSI and MSIX. Set `FLICK_TEST_RENDER=1` before running `bin\Smoke.exe` to generate `bin/shortcuts.md` and the UI previews. For signed releases use [the signing instructions](signing.md).
