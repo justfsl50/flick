@@ -827,6 +827,7 @@ sealed class Studio : Form, IThemeAware
         StyleCheck(updates, "Check GitHub for updates on launch", options.CheckUpdates);
         storeStartupNote.ForeColor = Style.Subtle;
         storeStartupNote.TextAlign = ContentAlignment.MiddleLeft;
+        storeStartupNote.UseMnemonic = false;
         Place(storeStartupNote, "Startup & updates are managed in Windows Settings and Microsoft Store.");
         storeStartupNote.BackColor = Style.Surface;
 
@@ -1833,6 +1834,7 @@ sealed class Studio : Form, IThemeAware
             note.Bounds = new Rectangle(18, 252, 384, 30);
             note.ForeColor = Style.Subtle;
             note.Font = Style.Font(11f, false);
+            note.UseMnemonic = false;
             note.Text = "Password managers, security prompts, and anti-cheat games are always excluded automatically.";
             Controls.Add(note);
 
@@ -1947,6 +1949,7 @@ sealed class Studio : Form, IThemeAware
             status.Bounds = new Rectangle(20, 112, 340, 26);
             status.ForeColor = Style.Subtle;
             status.Font = Style.Font(11f, false);
+            status.UseMnemonic = false;
             status.Text = "Hold Ctrl, Alt, or Shift with A–Z, 0–9, or F1–F16.";
             Controls.Add(status);
 
