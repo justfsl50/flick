@@ -8,6 +8,9 @@ Flick is packaged as a **Win32 Desktop Bridge MSIX** (`.NET Framework 4.0`, `x64
 - **`Package/Identity/Name`:** `FaisalAnsari.FlickGestureControl`
 - **`Package/Identity/Publisher`:** `CN=000657AC-E11D-41EC-88D2-DF61BA551E07`
 - **`Package/Properties/PublisherDisplayName`:** `Faisal Ansari`
+- **Status:** Live on Microsoft Store (Submission 1 certified December 28, 2026)
+- **Store Product ID:** `9N0KDKG5RKD3`
+- **Microsoft Store URL:** `https://apps.microsoft.com/detail/9N0KDKG5RKD3`
 
 These exact values are configured in [store/AppxManifest.xml](../store/AppxManifest.xml) and [app.manifest](../app.manifest).
 
@@ -22,7 +25,7 @@ When built with `store/build-msix.ps1` (`/define:FLICK_STORE`) or running with M
   - All input injection uses modern `SendInput` (legacy `keybd_event` and `mouse_event` imports removed).
   - Password managers, UAC/security prompts, Windows Security, and anti-cheat games are explicitly blocked in `BlockedSet`.
   - GitHub Actions runs an on-demand **Microsoft Defender** scan (`MpCmdRun.exe -Scan -ScanType 3`) on `Flick.exe`, `Flick-Store.exe`, `.msi`, and `.msix` on every build.
-  - Note: Unsigned standalone `.exe`/`.msi` builds downloaded from GitHub can still trigger Windows **SmartScreen** reputation warnings until code-signed with a trusted certificate. Microsoft Store builds are automatically signed by Microsoft after certification, eliminating SmartScreen warnings.
+  - Note: Unsigned standalone `.exe`/`.msi` builds downloaded from GitHub can still trigger Windows **SmartScreen** reputation warnings until code-signed with a trusted certificate. Microsoft Store builds are signed by Microsoft, eliminating SmartScreen warnings.
 
 ## 3. Build the MSIX on Windows
 1. Ensure `VERSION` (3-part, e.g., `1.10.0`) maps to a newer 4-part MSIX version (`1.10.0.0`, `1.10.1.0`, etc., with the 4th segment set to `0` per Microsoft Store rules) on each Store upload.
@@ -33,7 +36,7 @@ When built with `store/build-msix.ps1` (`/define:FLICK_STORE`) or running with M
    (Optional overrides `-IdentityName`, `-Publisher`, `-PublisherDisplayName`, and `-CertThumbprint` are supported if needed.)
 3. For local sideload testing before upload, pass `-CertThumbprint <thumbprint>` with a trusted dev certificate matching `CN=000657AC-E11D-41EC-88D2-DF61BA551E07`, then install via `Add-AppxPackage`. Do **not** commit private keys.
 4. Run **Windows App Certification Kit (WACK)** locally against the generated `.msix`.
-5. Upload the unsigned `bin\store\Flick-1.10.0-x64.msix` (or `dist/Flick-1.10.0-x64.msix`) directly to Partner Center — Microsoft re-signs the package after certification.
+5. For future releases, click **Start update** in Partner Center and upload the unsigned `bin\store\Flick-<version>-x64.msix` (or `dist/Flick-<version>-x64.msix`) — Microsoft signs each updated package upon certification.
 
 ## 4. Partner Center checklist
 See the full copy-paste kit in [partner-center-submission-kit.md](partner-center-submission-kit.md).

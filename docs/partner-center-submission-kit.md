@@ -1,11 +1,14 @@
 # Microsoft Partner Center Submission Kit — Flick Gesture Control v1.10.0
 
-Prepared for the first Microsoft Store submission (`1.10.0.0`, `x64`, Desktop Bridge MSIX). Review every field before clicking **Submit to the Store** in Partner Center.
+Submission 1 (`1.10.0.0`, `x64`, Desktop Bridge MSIX) passed certification on December 28, 2026 and is live on the Microsoft Store at `https://apps.microsoft.com/detail/9N0KDKG5RKD3`. Keep this kit as the reference for future Store updates.
 
 ## 1. App Identity & Package
 
 | Field | Value |
 | --- | --- |
+| **Status** | Live on Microsoft Store — Submission 1 certified 2026-12-28 |
+| **Store Product ID** | `9N0KDKG5RKD3` |
+| **Microsoft Store URL** | `https://apps.microsoft.com/detail/9N0KDKG5RKD3` |
 | **Product / reserved name** | `Flick Gesture Control` |
 | **Package/Identity/Name** | `FaisalAnsari.FlickGestureControl` |
 | **Package/Identity/Publisher** | `CN=000657AC-E11D-41EC-88D2-DF61BA551E07` |
@@ -122,17 +125,17 @@ All screenshots are real Windows renders framed on clean `1920×1080` PNG canvas
 
 Note: `store/build-msix.ps1` automatically excludes `StoreListing-*.png` from the `.msix` package.
 
-## 5. Remaining Partner Center Configuration Steps (Manual)
+## 5. Partner Center Update Checklist (Reference)
 
-These actions require your Microsoft Partner Center session and cannot be automated from this environment:
+Submission 1 (`1.10.0.0`) is published and live on the Microsoft Store. For subsequent updates, start via **Start update** in Partner Center with an incremented 4-part version (e.g., `1.10.1.0`):
 
-1. **Create a new submission** under your reserved app **Flick Gesture Control**.
-2. **Pricing and availability:** Choose markets (e.g., all markets), visibility (Public), pricing (`Free`), and schedule.
-3. **Properties:** Select category (`Utilities & tools`), enter the Privacy Policy URL, Support URL, and Website URL from Section 2.
-4. **Age ratings:** Complete the IARC questionnaire (no UGC, no ads, no purchases, no mature content, no data sharing).
-5. **Packages:** Upload `dist/Flick-1.10.0-x64.msix` (confirm Partner Center accepts `FaisalAnsari.FlickGestureControl`, `1.10.0.0`, `x64`, `runFullTrust`).
-6. **Store listings (English):** Paste the short description, full description, product features, keywords, copyright, and release notes from Section 2; upload the 5 `StoreListing-*.png` screenshots and optionally `StoreListing-300x300.png`.
-7. **Submission options:** Paste the `runFullTrust` justification and testing steps from Section 3 into **Notes for certification**.
+1. **Start an update** under **Flick Gesture Control** in Partner Center.
+2. **Pricing and availability:** Confirm markets (e.g., all markets), visibility (Public), pricing (`Free`), and schedule.
+3. **Properties:** Verify category (`Utilities & tools`), Privacy Policy URL, Support URL, and Website URL from Section 2.
+4. **Age ratings:** Update the IARC questionnaire only if app features or data practices change.
+5. **Packages:** Upload the new `dist/Flick-<version>-x64.msix` (confirm Partner Center accepts `FaisalAnsari.FlickGestureControl`, the incremented 4-part version, `x64`, `runFullTrust`).
+6. **Store listings (English):** Update release notes (and descriptions/screenshots if changed); `store/Assets/StoreListing-*.png` and `store/Assets/StoreListing-300x300.png` hold the current assets.
+7. **Submission options:** Keep the `runFullTrust` justification and testing steps from Section 3 in **Notes for certification**.
 8. **Run local Windows checks before clicking Submit:**
    - Install and test the exact RC installer/portable build and (if you have a local dev cert) sideload-test the `.msix`.
    - Run **Windows App Certification Kit (`appcert.exe`)** against the installed package on your Windows PC.

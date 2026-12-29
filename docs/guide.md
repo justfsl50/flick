@@ -2,7 +2,7 @@
 
 ## First minute
 
-Quit the older copy from its tray icon after saving anything in Pocket. Install the x64 MSI or extract the portable ZIP and start Flick.exe (or install from the Microsoft Store). Keep Defender enabled. Standalone GitHub builds are unsigned; Microsoft Store builds are signed by Microsoft after certification.
+Install **Flick Gesture Control** from the [Microsoft Store](https://apps.microsoft.com/detail/9N0KDKG5RKD3) (recommended — signed by Microsoft with automatic updates). Alternatively, save anything in Pocket, quit the older copy from its tray icon, and install the standalone x64 MSI or extract the portable ZIP and start Flick.exe. Keep Defender enabled for unsigned standalone GitHub builds.
 
 Start with a right-button drag up. The same motion opens a tab in a browser, a file in a supported editor or a tab in a supported terminal. Try one upward drag in Quick setup. Practice leaves your tabs and windows alone. Right-click the Flick tray icon anytime to pause, open settings, assign a key, or quit Flick. Open Quick setup again from Settings → About or Quick start at any time.
 

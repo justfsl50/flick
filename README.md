@@ -2,23 +2,31 @@
 
 Flick turns right-button mouse gestures into shortcuts for the app in focus. Use the same upward drag to open a browser tab, create a file in an editor, or start a chat in a supported desktop app. Flick needs no account.
 
+<a href="https://apps.microsoft.com/detail/9N0KDKG5RKD3">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20light.svg" />
+    <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" width="200" />
+  </picture>
+</a>
+
 ## Download Flick
 
 | Platform | Download | What you get |
 | --- | --- | --- |
-| Windows 10 and 11 x64 | **[Installer](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.10.0-x64.msi)** or [portable ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.10.0-Windows.zip) · [Store MSIX](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.10.0-x64.msix) | Windows 1.10.0, unsigned (MSIX is for Partner Center upload) |
+| Windows 10 and 11 x64 *(recommended)* | **[Microsoft Store](https://apps.microsoft.com/detail/9N0KDKG5RKD3)** | Windows 1.10.0, Microsoft-signed with automatic updates |
+| Windows 10 and 11 x64 *(standalone)* | [Installer (MSI)](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.10.0-x64.msi) or [portable ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.10.0-Windows.zip) · [Store MSIX](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.10.0-x64.msix) | Windows 1.10.0, unsigned standalone builds (MSIX is the Partner Center archive) |
 | macOS | [Swift source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.10.0-macOS.zip) | Experimental command-line helper. [Build and run](ports/mac/README.md) |
 | Linux X11 | [Python source ZIP](https://github.com/justfsl50/flick/raw/main/dist/Flick-1.10.0-Linux-X11.zip) | Experimental wheel and side-button helper. [Setup](ports/linux/README.md) |
 
-The Windows standalone downloads are unsigned. Keep Defender enabled. Standalone `.exe`/`.msi` and Store `.msix` builds are scanned by Microsoft Defender in CI; Microsoft Store builds are automatically signed by Microsoft upon certification. Previous release: [v1.9.2](https://github.com/justfsl50/flick/releases/tag/v1.9.2). The Mac and Linux downloads require local setup and native testing.
+Microsoft Store builds are signed by Microsoft and update automatically. The Windows standalone downloads remain unsigned — keep Defender enabled. Standalone `.exe`/`.msi` and Store `.msix` builds are scanned by Microsoft Defender in CI. Previous release: [v1.9.2](https://github.com/justfsl50/flick/releases/tag/v1.9.2). The Mac and Linux downloads require local setup and native testing.
 
-[What's new](CHANGELOG.md) · [User guide](docs/guide.md) · [Microsoft Store](docs/microsoft-store.md) · [Submission kit](docs/partner-center-submission-kit.md) · [Privacy policy](docs/privacy.md) · [Verify downloads](dist/SHA256SUMS.txt)
+[Microsoft Store listing](https://apps.microsoft.com/detail/9N0KDKG5RKD3) · [What's new](CHANGELOG.md) · [User guide](docs/guide.md) · [Store packaging](docs/microsoft-store.md) · [Submission kit](docs/partner-center-submission-kit.md) · [Privacy policy](docs/privacy.md) · [Verify downloads](dist/SHA256SUMS.txt)
 
 ![Flick compass at rest, opening a tab and closing a tab](docs/compass.png)
 
 ## Quick start on Windows
 
-1. Save your Pocket items and quit any older Flick instance from its tray icon. Install the MSI or extract the portable ZIP and run `Flick.exe`.
+1. Install **Flick Gesture Control** from the [Microsoft Store](https://apps.microsoft.com/detail/9N0KDKG5RKD3) (recommended). If upgrading a standalone copy, save your Pocket items and quit any older Flick instance from its tray icon first, or install the standalone MSI / extract the portable ZIP and run `Flick.exe`.
 2. Open two disposable browser tabs. Start each gesture inside the page, away from the tab strip and address bar.
 
 | Gesture | Expected result |
